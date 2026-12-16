@@ -163,6 +163,26 @@ def castFromA (perm : Zone → Nat → Option Cost) (req : Zone → Nat → List
           let s1 : WG := { s0 with g := recorded, stack := (s0.g.fresh, 0) :: s0.stack }
           { ps := { c.ps with s := s1, passes := 0 }, pools := c.pools.set pl p', snow := snowAfter c pl k.snowS }
 
+/-- A failed action payment rolls back a cast regardless of whether the
+seat, permission, timing, and mana checks succeed. -/
+theorem castFromA_payment_failed (perm req sorc main) (c : CS) (z : Zone)
+    (pl i : Nat) (acts : List CAct) (spell : GO)
+    (found : findIn c.ps.s.g z pl i = some spell)
+    (failed : payAll (toStackFrom c.ps.s.g spell) pl acts = none) :
+    castFromA perm req sorc main c z pl i acts = c := by
+  simp only [castFromA, found]
+  split
+  · rfl
+  · split
+    · rfl
+    · cases permission : perm z spell.p.name with
+      | none => simp [permission]
+      | some cost =>
+        simp only [permission]
+        split
+        · rfl
+        · cases payment : payS c pl cost <;> simp [payment, failed]
+
 /-- 727: if the action costs can't all be paid, nothing at all happens (mana not spent either) -/
 theorem castFromA_unpaid (perm req sorc m) (c : CS) (z : Zone) (pl i : Nat) (acts : List CAct) (o : GO) (k : Cost) (p' : Mana)
     (hh : c.ps.holder = pl) (hf : findIn c.ps.s.g z pl i = some o) (hr : req z o.p.name acts = true)
@@ -271,13 +291,9 @@ theorem castRetrace_bad_discard (hasRetrace isLand : Nat → Bool) (mana : Nat �
     (unpayable : qualifiedDiscardOK (toStackFrom c.ps.s.g spell) pl payment
       (fun card => isLand card.p.name) = false) :
     castRetrace hasRetrace isLand mana sorc main c pl source payment = c := by
-  unfold castRetrace castFromA
-  split
-  · rfl
-  · rw [found]
-    cases granted : hasRetrace spell.p.name <;>
-      simp [granted, payAll, canPay, unpayable]
-    cases payS c pl (mana spell.p.name) <;> simp
+  unfold castRetrace
+  apply castFromA_payment_failed _ _ _ _ _ _ _ _ _ spell found
+  simp [payAll, canPay, unpayable]
 
 /-- After a legal announcement and payment, retrace leaves the spell on the
 stack and commits the state produced by the discard, including its events. -/
@@ -306,6 +322,25 @@ theorem castRetrace_paid (hasRetrace isLand : Nat → Bool) (mana : Nat → Cost
 def jumpStartReq : List CAct → Bool
   | [.discard _] => true
   | _ => false
+
+/-- Jump-start pays the selected hand card in the same transaction as
+announcing the spell and paying its mana cost. The leave-stack replacement
+is a separate part of the keyword. -/
+def castJumpStart (hasJumpStart : Nat → Bool) (mana : Nat → Cost) (sorc : Nat → Bool)
+    (main : Bool) (c : CS) (pl source payment : Nat) : CS :=
+  let permitted := fun (zone : Zone) name =>
+    if zone == .graveyard && hasJumpStart name then some (mana name) else none
+  castFromA permitted (fun _ _ => jumpStartReq) sorc main c .graveyard pl source
+    [.discard payment]
+
+theorem castJumpStart_bad_discard (hasJumpStart : Nat → Bool) (mana : Nat → Cost)
+    (sorc : Nat → Bool) (main : Bool) (c : CS) (pl source payment : Nat) (spell : GO)
+    (found : findIn c.ps.s.g .graveyard pl source = some spell)
+    (unpayable : canPay (toStackFrom c.ps.s.g spell) pl (.discard payment) = false) :
+    castJumpStart hasJumpStart mana sorc main c pl source payment = c := by
+  unfold castJumpStart
+  apply castFromA_payment_failed _ _ _ _ _ _ _ _ _ spell found
+  simp [payAll, unpayable]
 
 /-- 702.138a escape: exile exactly `n` OTHER cards from your graveyard (distinct, not the card itself) -/
 def escapeReq (self n : Nat) (acts : List CAct) : Bool :=
