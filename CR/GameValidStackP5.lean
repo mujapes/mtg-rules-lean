@@ -268,7 +268,7 @@ theorem resolvedPermanent_after_entry (g : Game) (t : Nat) (o : GO)
     unfold stackMoveEvents
     split
     · cases left : p.des.contains roomLeftUnlocked <;> cases right : p.des.contains roomRightUnlocked <;>
-        simp [left, right, permanentOfSpell]
+        simp [left, right, permanentOfSpell, List.findSome?]
     · simp [permanentOfSpell]
   simp [resolvedPermanent, moveStackObj, found, List.reverse_append, List.findSome?_append, entry]
 
