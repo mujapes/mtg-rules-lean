@@ -66,7 +66,12 @@ theorem attack_no_unblocked (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) (a
     | pl player => simp [target] at event
     | pw walker => simp [target] at event
     | battle battle => cases defender : blkDef s1 id <;> simp [target, defender] at event
-  simp [declEvs, attackDeclarationEvs, attackEvs, attackPlayerEvs, attackedTargetEvs, creatureAttackEvs, absent, noBattle]
+  have noPlayer (declared : List Nat) :
+      Event.unblocked a ∉ declaredPlayerAttackEvs s0.c.ps.s.g ap declared s1.dfd := by
+    unfold declaredPlayerAttackEvs
+    split <;> simp [attackPlayerEvs]
+  simp [declEvs, attackDeclarationEvs, attackEvs, attackedTargetEvs, creatureAttackEvs,
+    absent, noBattle, noPlayer]
 
 theorem player_attacks_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) (a : Nat)
     (ha : a ∈ s1.atk) (hn : a ∉ s0.atk) : Event.playerAttacks ap ∈ declEvs (.attackAt ap as) s0 s1 := by
@@ -99,14 +104,32 @@ theorem creature_target_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) 
   apply List.mem_append_right
   exact List.mem_map.mpr ⟨a, List.mem_eraseDups.mpr (by simp [ha, hn]), rfl⟩
 
+private theorem declaration_includes_player_attack_events (ap : Nat) (as : List (Nat × ATgt))
+    (before after : CC) (event : Event)
+    (emitted : event ∈ declaredPlayerAttackEvs before.c.ps.s.g ap
+      (after.atk.filter (!before.atk.contains ·)) after.dfd) :
+    event ∈ declEvs (.attackAt ap as) before after := by
+  simp only [declEvs, attackDeclarationEvs, List.mem_append]
+  exact Or.inr (.inl (.inl (.inl (.inl (.inl (.inr emitted))))))
+
 theorem player_attacked_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) (a p : Nat)
-    (ha : a ∈ s1.atk) (hn : a ∉ s0.atk) (hp : s1.dfd a = .pl p) :
+    (ha : a ∈ s1.atk) (hn : a ∉ s0.atk) (hp : s1.dfd a = .pl p)
+    (individualTurn : teamTurns s0.c.ps.s.g = false) :
     Event.playerAttacksPlayer ap p ∈ declEvs (.attackAt ap as) s0 s1 := by
-  simp only [declEvs, attackDeclarationEvs, attackPlayerEvs]
-  apply List.mem_append_right
-  apply List.mem_append_left
-  apply List.mem_append_left
-  apply List.mem_append_left
-  apply List.mem_append_left; apply List.mem_append_left; apply List.mem_append_right
-  exact List.mem_map.mpr ⟨p, List.mem_eraseDups.mpr (List.mem_filterMap.mpr ⟨a, by simp [ha, hn], by simp [hp, directPlayer]⟩), rfl⟩
+  apply declaration_includes_player_attack_events
+  simp only [declaredPlayerAttackEvs, individualTurn, Bool.false_eq_true, ite_false, attackPlayerEvs]
+  exact List.mem_map.mpr ⟨p, List.mem_eraseDups.mpr (List.mem_filterMap.mpr
+    ⟨a, by simp [ha, hn], by simp [hp, directPlayer]⟩), rfl⟩
+
+theorem team_player_attacked_event (ap : Nat) (choices : List (Nat × ATgt)) (before after : CC)
+    (attacker player defender : Nat) (creature : GO)
+    (declared : attacker ∈ after.atk) (fresh : attacker ∉ before.atk)
+    (aim : after.dfd attacker = .pl defender) (sharedTurn : teamTurns before.c.ps.s.g = true)
+    (found : findBf before.c.ps.s.g attacker = some creature)
+    (controller : ctlLive before.c.ps.s.g creature = player) :
+    Event.playerAttacksPlayer player defender ∈ declEvs (.attackAt ap choices) before after := by
+  apply declaration_includes_player_attack_events
+  apply (team_player_attack_event_iff _ _ _ _ _ _ sharedTurn).mpr
+  exact ⟨attacker, by simp [declared, fresh], aim, creature, found, controller⟩
+
 end CR.KwR110d

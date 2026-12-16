@@ -47,6 +47,9 @@ theorem prior_attackers_quiet (before after : CC) (ap : Nat) (decl : List (Nat Ã
     have hm := h a (List.mem_filter.mp ha).1
     simp [hm] at ha
   simp only [declEvs, attackDeclarationEvs, hempty, requiredAttackEvents_nil]
+  have quiet : declaredPlayerAttackEvs before.c.ps.s.g ap [] after.dfd = [] := by
+    simp [declaredPlayerAttackEvs, attackPlayerEvs]
+  rw [quiet]
   unfold attackExertEvs
   rw [hempty]
   split <;> rfl
@@ -56,7 +59,7 @@ theorem one_declared_with_prior (before after : CC) (ap prior a : Nat) (decl : L
     (hbefore : before.atk = [prior]) (hafter : after.atk = [prior, a]) (hne : a â‰  prior) :
     declEvs (.attackAt ap decl) before after =
       attackExertEvs before after ++
-        ([.attacks a, .attacksAlone a ap, .playerAttacks ap] ++ attackPlayerEvs ap [a] after.dfd ++
+        ([.attacks a, .attacksAlone a ap, .playerAttacks ap] ++ declaredPlayerAttackEvs before.c.ps.s.g ap [a] after.dfd ++
           attackedTargetEvs [a] after.dfd ++ creatureAttackEvs ap [a] after.dfd ++ battleDefenderEvents after [a] ++
           requiredAttackEvents before [a] ++ attacksPlayerAloneEvs [a] after.dfd) := by
   simp [declEvs, attackDeclarationEvs, hbefore, hafter, hne, attackEvs, CR.Exal.alone, List.eraseDups_cons]

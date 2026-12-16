@@ -842,6 +842,19 @@ private def alternatingTeamDamage : FC :=
     cc.dfd := fun id => if id == 5 then .pl 1 else .pl 3
     cc.c.ps.s.g := board }
 
+private def teammateAttackDeclaration : FC :=
+  let start := { alternatingTeamDamage with
+    pos.step := .attackers, cc.atk := [], cc.blk := [],
+    cc.attacksDeclared := false, cc.blocksDeclared := false }
+  let rules := { reselectionRules (.pl 2) with table := ⟨4, by decide⟩ }
+  Canon.crun rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+    (fun _ => []) (fun _ _ => true) {} false [.attack [(7, .pl 3)]]
+    (fun _ => (3, 3)) (fun _ => []) (fun _ => none) start
+
+#guard teammateAttackDeclaration.cc.atk == [7]
+#guard teammateAttackDeclaration.cc.c.ps.s.g.evs.contains (.playerAttacksPlayer 2 3)
+#guard !teammateAttackDeclaration.cc.c.ps.s.g.evs.contains (.playerAttacksPlayer 0 3)
+
 private def alternatingTeamBlocks : FC :=
   { alternatingTeamDamage with pos.step := .blockers, cc.blk := [], cc.blocksDeclared := false }
 

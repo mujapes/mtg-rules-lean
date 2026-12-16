@@ -1086,6 +1086,37 @@ def directPlayer : ATgt → Option Nat
 def attackPlayerEvs (ap : Nat) (attackers : List Nat) (target : Nat → ATgt) : List Event :=
   ((attackers.filterMap fun a => directPlayer (target a)).eraseDups).map (Event.playerAttacksPlayer ap)
 
+/-- 805.4 and 508.3e: the team declares together, but the history of
+an attack on a player belongs to the seat that controlled the creature. -/
+def declaredPlayerAttackEvs (g : Game) (ap : Nat) (attackers : List Nat)
+    (target : Nat → ATgt) : List Event :=
+  if teamTurns g then
+    let attacks := attackers.filterMap fun attacker => do
+      let player ← directPlayer (target attacker)
+      let creature ← findBf g attacker
+      pure (ctlLive g creature, player)
+    attacks.eraseDups.map fun (player, defender) => .playerAttacksPlayer player defender
+  else attackPlayerEvs ap attackers target
+
+theorem team_player_attack_event_iff (g : Game) (ap player defender : Nat) (attackers : List Nat)
+    (target : Nat → ATgt) (sharedTurn : teamTurns g = true) :
+    Event.playerAttacksPlayer player defender ∈ declaredPlayerAttackEvs g ap attackers target ↔
+      ∃ attacker ∈ attackers, target attacker = .pl defender ∧
+        ∃ creature, findBf g attacker = some creature ∧ ctlLive g creature = player := by
+  simp only [declaredPlayerAttackEvs, sharedTurn, ite_true, List.mem_map, List.mem_eraseDups,
+    List.mem_filterMap]
+  constructor
+  · rintro ⟨⟨controller, opponent⟩, ⟨attacker, present, emitted⟩, event⟩
+    have names : controller = player ∧ opponent = defender := by simpa using event
+    obtain ⟨rfl, rfl⟩ := names
+    cases aim : target attacker <;> simp [aim, directPlayer] at emitted
+    rename_i targetPlayer
+    cases found : findBf g attacker <;> simp [found] at emitted
+    exact ⟨attacker, present, by simp [aim, emitted.2], _, found, emitted.1⟩
+  · rintro ⟨attacker, present, aim, creature, found, controlled⟩
+    refine ⟨(player, defender), ⟨attacker, present, ?_⟩, rfl⟩
+    simp [aim, directPlayer, found, controlled]
+
 /-- Done by Codex (508.3b). Each distinct attacked player or permanent emits one event. -/
 def attackedTargetEvs (attackers : List Nat) (target : Nat → ATgt) : List Event :=
   ((attackers.map target).eraseDups).map Event.targetAttacked
@@ -1182,7 +1213,7 @@ def attacksPlayerAloneEvs (attackers : List Nat) (target : Nat → ATgt) : List 
 
 def attackDeclarationEvs (ap : Nat) (before after : CC) : List Event :=
   let declared := after.atk.filter (!before.atk.contains ·)
-  attackEvs ap declared ++ attackPlayerEvs ap declared after.dfd ++ attackedTargetEvs declared after.dfd ++
+  attackEvs ap declared ++ declaredPlayerAttackEvs before.c.ps.s.g ap declared after.dfd ++ attackedTargetEvs declared after.dfd ++
     creatureAttackEvs ap declared after.dfd ++ battleDefenderEvents after declared ++
     requiredAttackEvents before declared ++ attacksPlayerAloneEvs declared after.dfd
 
