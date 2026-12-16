@@ -16,19 +16,31 @@ namespace CR.Gm
 def onObj (g : Game) (i : Nat) (f : GO → GO) : Game :=
   { g with objs := g.objs.map fun o => if o.p.id == i && o.zone == .battlefield then f o else o }
 
-/-- 120.3c/e/h: damage to a permanent. A planeswalker loses that many loyalty counters and a
-Siege battle that many defense counters; damage is marked on everything else, and on a
-planeswalker that is also a creature (`creatureOrBattle`) -/
+/-- Damage can mark a creature even when it is also a battle or planeswalker.
+The compact creature-or-battle bit is sufficient for nonbattle planeswalkers. -/
+def damageMarks (p : SB.Perm) : Bool :=
+  if p.siege || p.battleNS then p.ctype.testBit SB.CT.creature
+  else !p.pw || p.creatureOrBattle
+
+/-- 120.3c/e/h: apply the appropriate damage results to a permanent. -/
 def hurt (n : Nat) (p : SB.Perm) : SB.Perm :=
-  { p with damage := if (p.pw || p.siege) && !(p.pw && p.creatureOrBattle) then p.damage else p.damage + n,
+  { p with damage := if damageMarks p then p.damage + n else p.damage,
            loyalty := if p.pw then p.loyalty - n else p.loyalty,
-           defense := if p.siege then p.defense - n else p.defense }
+           defense := if p.siege || p.battleNS then p.defense - n else p.defense }
+
+/-- 120.3h: defense counters are removed for either kind of battle. -/
+theorem hurt_battle_defense (n : Nat) (p : SB.Perm)
+    (battle : (p.siege || p.battleNS) = true) :
+    (hurt n p).defense = p.defense - n := by
+  simp [hurt, battle]
 
 @[simp] theorem hurt_id (n : Nat) (p : SB.Perm) : (hurt n p).id = p.id := rfl
 
 theorem hurt_comm (n m : Nat) (p : SB.Perm) : hurt m (hurt n p) = hurt n (hurt m p) := by
   unfold hurt
-  cases hp : p.pw <;> cases hs : p.siege <;> cases hc : p.creatureOrBattle <;> simp <;> omega
+  cases hp : p.pw <;> cases hs : p.siege <;> cases hb : p.battleNS <;>
+    cases hc : p.creatureOrBattle <;> cases ht : p.ctype.testBit SB.CT.creature <;>
+    simp [damageMarks, hp, hs, hb, hc, ht] <;> omega
 
 
 def present (g : Game) (i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.zone == .battlefield
@@ -464,5 +476,20 @@ theorem dmg_unshielded (src : Nat) (g : Game) (t n : Nat) (hn : n ≠ 0) (hp : d
     · rename_i hc; simp at hc; show ({ o with p := hit n o.p } : GO) = { o with p := hurt n o.p }; rw [hit_unshielded _ _ (h o ho hc.1 hc.2)]
     · rfl
   simp [prim, hn, hp, hs, e]
+
+example :
+    let battle : SB.Perm :=
+      { id := 1, ctrl := 0, tough := 0, damage := 0, dt := false, legend := false, name := 1,
+        creatureOrBattle := true, ctype := 2 ^ SB.CT.battle, battleNS := true, defense := 4 }
+    let g : Game := { objs := [{ zone := .battlefield, p := battle }], pls := [], fresh := 2 }
+    let result := prim 0 g (.dmg 1 3)
+    (objById result 1).map (fun o => (o.p.defense, o.p.damage)) = some (1, 0) := by decide
+
+example :
+    let battleCreature : SB.Perm :=
+      { id := 1, ctrl := 0, tough := 5, damage := 0, dt := false, legend := false, name := 1,
+        creatureOrBattle := true, ctype := 2 ^ SB.CT.battle + 2 ^ SB.CT.creature,
+        siege := true, defense := 5 }
+    ((hurt 2 battleCreature).defense, (hurt 2 battleCreature).damage) = (3, 2) := by decide
 
 end CR.Gm

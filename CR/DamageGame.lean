@@ -24,9 +24,9 @@ theorem damage_no_destroy (src : Nat) (g : Game) (t n : Nat) :
   (prim_keeps_ids src g (.dmg t n)).1
 
 /-- 120.3e: damage to a permanent that is not a planeswalker or battle is marked on it -/
-theorem damage_marked (n : Nat) (p : SB.Perm) (hp : p.pw = false) (hs : p.siege = false) :
+theorem damage_marked (n : Nat) (p : SB.Perm) (hp : p.pw = false) (hs : p.siege = false) (hb : p.battleNS = false) :
     (hurt n p).damage = p.damage + n := by
-  simp [hurt, hp, hs]
+  simp [hurt, damageMarks, hp, hs, hb]
 
 /-- 120.6: the untap step does not remove marked damage -/
 theorem untap_keeps_damage (ap : Nat) (o : GO) : (untapGO ap o).p.damage = o.p.damage := by

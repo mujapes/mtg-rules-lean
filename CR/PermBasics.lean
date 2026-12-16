@@ -17,27 +17,28 @@ namespace CR.PermBasics
 open CR CR.Gm CR.SB
 
 /-- 302.7/120.3e: damage marked on a creature that is no planeswalker or battle; counters untouched -/
-theorem hurt_creature (n : Nat) (p : Perm) (hp : p.pw = false) (hs : p.siege = false) :
+theorem hurt_creature (n : Nat) (p : Perm) (hp : p.pw = false) (hs : p.siege = false) (hb : p.battleNS = false) :
     (hurt n p).damage = p.damage + n ∧ (hurt n p).loyalty = p.loyalty ∧ (hurt n p).defense = p.defense := by
-  simp [hurt, hp, hs]
+  simp [hurt, damageMarks, hp, hs, hb]
 
 /-- 306.8/120.3c: damage removes loyalty counters from a planeswalker -/
 theorem hurt_pw (n : Nat) (p : Perm) (hp : p.pw = true) : (hurt n p).loyalty = p.loyalty - n := by
   simp [hurt, hp]
 
 /-- 120.3c: damage to a noncreature planeswalker is not marked -/
-theorem hurt_pw_nomark (n : Nat) (p : Perm) (hp : p.pw = true) (hc : p.creatureOrBattle = false) :
+theorem hurt_pw_nomark (n : Nat) (p : Perm) (hp : p.pw = true) (hc : p.creatureOrBattle = false)
+    (ht : p.ctype.testBit SB.CT.creature = false) :
     (hurt n p).damage = p.damage := by
-  simp [hurt, hp, hc]
+  cases hs : p.siege <;> cases hb : p.battleNS <;> simp [hurt, damageMarks, hp, hc, hs, hb, ht]
 
 /-- 310.6/120.3h: damage removes defense counters from a battle -/
 theorem hurt_battle (n : Nat) (p : Perm) (hs : p.siege = true) : (hurt n p).defense = p.defense - n := by
   simp [hurt, hs]
 
 /-- 120.3h: damage to a battle that is no planeswalker is not marked -/
-theorem hurt_battle_nomark (n : Nat) (p : Perm) (hs : p.siege = true) (hp : p.pw = false) :
+theorem hurt_battle_nomark (n : Nat) (p : Perm) (hs : p.siege = true) (ht : p.ctype.testBit SB.CT.creature = false) :
     (hurt n p).damage = p.damage := by
-  simp [hurt, hs, hp]
+  simp [hurt, damageMarks, hs, ht]
 
 /-- 302.4b/704.5g: a creature with toughness above 0 and lethal damage marked is put into the
 graveyard by SBA unless it is indestructible -/

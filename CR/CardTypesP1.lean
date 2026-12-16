@@ -153,13 +153,14 @@ theorem pw_enters_with_L (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y ∈ (m
 
 /-- THEOREM (306.5c/120.3c, 310.4c/120.3h): damage to a planeswalker (not a creature) removes
 that many loyalty counters and marks no damage; to a Siege, that many defense counters -/
-theorem pw_damage_loyalty (n : Nat) (p : SB.Perm) (hp : p.pw = true) (hc : p.creatureOrBattle = false) :
+theorem pw_damage_loyalty (n : Nat) (p : SB.Perm) (hp : p.pw = true) (hc : p.creatureOrBattle = false)
+    (ht : p.ctype.testBit SB.CT.creature = false) :
     (hurt n p).loyalty = p.loyalty - n ∧ (hurt n p).damage = p.damage := by
-  simp [hurt, hp, hc]
+  cases hs : p.siege <;> cases hb : p.battleNS <;> simp [hurt, damageMarks, hp, hc, hs, hb, ht]
 
-theorem battle_damage_defense (n : Nat) (p : SB.Perm) (hs : p.siege = true) (hp : p.pw = false) :
+theorem battle_damage_defense (n : Nat) (p : SB.Perm) (hs : p.siege = true) (ht : p.ctype.testBit SB.CT.creature = false) :
     (hurt n p).defense = p.defense - n ∧ (hurt n p).damage = p.damage := by
-  simp [hurt, hs, hp]
+  simp [hurt, damageMarks, hs, ht]
 
 /-! ## 310.9-310.12 battles
 

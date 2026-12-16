@@ -10,21 +10,20 @@ pre-damage game (510.2; 702.15c/702.90d last known information):
 
 * 120.3a/702.90b to a player: life loss, or (infect) that many poison counters and no life loss
 * 120.3d/702.80/702.90 to a creature from a wither/infect source: minus-one counters, no marked damage
-* 120.3e otherwise marked damage; 120.3c/h planeswalker loyalty / Siege defense as `hurt` says
+* 120.3e otherwise marked damage; 120.3c/h loss of planeswalker loyalty and battle defense
 * 702.2b deathtouch: the creature is marked `dt` (read by 704.5h)
 * 120.3f/702.15b lifelink: the source's controller gains that much life, in addition
 * 615.6/122.1c: an event prevented (replaced by nothing, or stopped by a shield counter) is not
   dealt: NONE of these results (only the shield counter comes off)
 
-"Creature" for 120.3d/702.2b is `marks` (the permanent on which `hurt` marks damage: not a
-planeswalker/Siege battle, or a planeswalker creature). Toxic (120.3g) has no source field in
-the loop yet (DmgResult.results covers it standalone).
+The wither, infect and deathtouch paths use the same `damageMarks` test as ordinary damage.
+A creature battle also loses defense counters.
 -/
 namespace CR.Gm
 open CR
 
 /-- the permanent takes marked damage (hurt's condition): a creature for 120.3d/702.2b -/
-def marks (p : SB.Perm) : Bool := !((p.pw || p.siege) && !(p.pw && p.creatureOrBattle))
+abbrev marks := damageMarks
 
 /-- 120.3d/e: wither/infect (w) puts minus-one counters where plain damage would be marked -/
 def hurtR (w : Bool) (n : Nat) (p : SB.Perm) : SB.Perm :=

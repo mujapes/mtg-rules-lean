@@ -425,12 +425,12 @@ rule	class	status	theorem	needs	note
 120.3	behaviour	proved	GameEff.hit_unshielded		
 120.3a	behaviour	proved	Gm.rd_plain_player		An allowed damage result loses life. When life loss is prohibited, Gm.damagePlayer_blocked_events retains the damage event.
 120.3b	behaviour	proved	DmgLoop.rd_infect_player		
-120.3c	behaviour	proved	PermBasics.hurt_pw_nomark		
+120.3c	behaviour	proved	PermBasics.hurt_pw		Damage removes loyalty counters equal to the damage dealt.
 120.3d	behaviour	proved	DmgLoop.hurtR_wither		
 120.3e	behaviour	proved	DamageGame.damage_marked		
 120.3f	behaviour	proved	DmgLoop.rd_lifelink_player		
 120.3g	behaviour	proved	Cov701a.results_noncombat_tox		
-120.3h	behaviour	proved	PermBasics.hurt_battle_nomark		
+120.3h	behaviour	proved	Gm.hurt_battle_defense		Damage removes defense counters from either kind of battle.
 120.4	behaviour	proved	DmgProcess.dmgPl_objs		
 120.4a	behaviour	partial	ExcessCombat.excess_initial_split	R101 (c) needs excess-damage redirection	A one-source damage instruction can split its initial damage before applying replacement and prevention. Redirecting damage in batches from multiple sources still needs coverage.
 120.4b	behaviour	proved	CovW1c_K19.replaced_then_dealt	R101 (c) theorem credited to 120.2b; needs replacement/prevention step order	R101 (c) theorem credited to 120.2b; needs replacement/prevention step order | W1 open: replacement/prevention step order for EFFECT damage: EffI.prims has no RCtx (combat only) (W6) | W1c: effect damage: replacement/prevention from the game first, then dealt (EffDmg.dmgRE = primRD)
