@@ -271,6 +271,17 @@ def carrySpellPrevention (spell permanent : Nat) (ext : Nat → List (List Int))
     (other : tag ≠ ReplGame.rTag) : carrySpellPrevention spell permanent ext tag = ext tag := by
   simp [carrySpellPrevention, other]
 
+def stackMoveEvents (spell next : Nat) (z : Zone) (original : GO) (entering : SB.Perm) : List Event :=
+  [.zone spell next .stack z] ++
+    if z == .battlefield && original.lay == Lay.split && !entering.nonperm then
+      (if entering.des.contains roomLeftUnlocked then [.ext 7095 [next, 0]] else []) ++
+        (if entering.des.contains roomRightUnlocked then [.ext 7095 [next, 1]] else [])
+    else []
+
+theorem stack_move_has_zone (spell next : Nat) (z : Zone) (original : GO) (entering : SB.Perm) :
+    .zone spell next .stack z ∈ stackMoveEvents spell next z original entering := by
+  simp [stackMoveEvents]
+
 def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
   match g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
   | none => g
@@ -286,7 +297,7 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
       dkwp := if z = .battlefield then rekey t g.fresh g.dkwp else g.dkwp
       tback := entTb g o g.fresh
       joinAtk := g.joinAtk ++ entJA g o z g.fresh
-      evs := g.evs ++ [event]
+      evs := g.evs ++ stackMoveEvents t g.fresh z o entering
       ext := if z = .battlefield then battlefieldEntryExt entering g.cleanups (carrySpellPrevention t g.fresh (rkX t g.fresh g.ext))
         else if z = .graveyard then descentExt g.tbase g.cleanups g.ext [card] [event]
         else g.ext

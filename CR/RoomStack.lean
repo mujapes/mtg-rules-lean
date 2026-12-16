@@ -1,16 +1,103 @@
-/-!
-# GAP 235 (709.5b vs 709.3b): a Room spell on the stack has only the half being cast; the other
-half's characteristics are absent there (explicit exception). On the battlefield both halves
-exist, each locked/unlocked.
--/
+import CR.GameValidStackP3
+
+/-! # 709.5 Rooms and their shared type line -/
 namespace CR.RoomStack
+open CR CR.Gm CR.GameValidStack
 
-inductive Zone | stack | battlefield | other deriving DecidableEq
+/-- The two door profiles exist independently of which door's
+characteristics the spell is using. Both use the card's shared type line. -/
+def roomDoors (o : GO) : List SB.Perm :=
+  let shared := o.nrm.getD o.p
+  (o.alt.take 2).map fun door =>
+    { door with
+      ctype := shared.ctype
+      creatureOrBattle := shared.creatureOrBattle
+      subs := shared.subs
+      tyP := shared.tyP }
 
-def halves (z : Zone) (cast : Nat) : List Nat :=
-  if z = .stack then [cast] else [0, 1]
+def doorAt (o : GO) (side : Nat) : Option SB.Perm := (roomDoors o)[side]?
 
-theorem stack_one_half (c : Nat) : (halves .stack c).length = 1 := by simp [halves]
-theorem bf_both : halves .battlefield 0 = [0, 1] := rfl
+/-- 709.5: the printed names, mana costs, and rules text of a Room
+on the battlefield come from the unlocked doors. -/
+def unlockedDoors (o : GO) : List SB.Perm :=
+  ([roomLeftUnlocked, roomRightUnlocked].zip (roomDoors o)).filterMap fun (door, profile) =>
+    if o.p.des.contains door then some profile else none
+
+def roomRulesText {α : Type} (lookup : Nat → List α) (o : GO) : List α :=
+  (unlockedDoors o).flatMap (fun face => lookup face.name)
+
+theorem room_locked_rules_text_empty {α : Type} (lookup : Nat → List α) (o : GO)
+    (left : o.p.des.contains roomLeftUnlocked = false)
+    (right : o.p.des.contains roomRightUnlocked = false) :
+    roomRulesText lookup o = [] := by
+  have leftLocked : roomLeftUnlocked ∉ o.p.des := by simpa using left
+  have rightLocked : roomRightUnlocked ∉ o.p.des := by simpa using right
+  unfold roomRulesText unlockedDoors
+  cases roomDoors o with
+  | nil => rfl
+  | cons first rest => cases rest <;> simp [leftLocked, rightLocked]
+
+theorem room_door_shared_type_line (o : GO) (side : Nat) (door : SB.Perm)
+    (found : doorAt o side = some door) :
+    let shared := o.nrm.getD o.p
+    (door.ctype, door.subs, door.tyP) = (shared.ctype, shared.subs, shared.tyP) := by
+  simp only [doorAt, roomDoors, List.getElem?_map, Option.map_eq_some_iff] at found
+  obtain ⟨_, _, rfl⟩ := found
+  rfl
+
+theorem room_cast_retains_doors (o : GO) (side : Nat) (shared : o.nrm.isSome = true) :
+    roomDoors (o.showAlt side) = roomDoors o := by
+  unfold GO.showAlt
+  split <;> cases hn : o.nrm <;> simp_all [roomDoors]
+
+/-- 709.5b: a face-up Room spell copy retains both doors independently
+of the face currently supplying its spell characteristics. -/
+theorem room_spell_copy_doors (s : WG) (c : Option Nat) (o : GO)
+    (up : downNow s.g o.p.id = false) (shared : o.nrm.isSome = true) :
+    roomDoors (spellCopyObject s c o) = roomDoors o := by
+  cases hn : o.nrm <;> simp_all [roomDoors, spellCopyObject]
+
+theorem room_enters_from_elsewhere_locked (g : Game) (o : GO) (p : SB.Perm)
+    (layout : o.lay = Lay.split) (permanent : p.nonperm = false)
+    (visible : faceDownEntry g o = false) (origin : o.zone ≠ .stack) :
+    (entO g o .battlefield p).des.contains roomLeftUnlocked = false ∧
+      (entO g o .battlefield p).des.contains roomRightUnlocked = false := by
+  have lr : roomLeftUnlocked ≠ roomRightUnlocked := by decide
+  simp [entO, roomEntryDesignations, layout, permanent, visible, origin, lr, Ne.symm lr]
+
+theorem room_enters_from_left_spell (g : Game) (o : GO) (p : SB.Perm)
+    (layout : o.lay = Lay.split) (permanent : p.nonperm = false)
+    (visible : faceDownEntry g o = false) (origin : o.zone = .stack)
+    (castDoor : o.alt[0]?.any (fun door => door.name == o.p.name) = true) :
+    (entO g o .battlefield p).des.contains roomLeftUnlocked = true ∧
+      (entO g o .battlefield p).des.contains roomRightUnlocked = false := by
+  have lr : roomLeftUnlocked ≠ roomRightUnlocked := by decide
+  simp [entO, roomEntryDesignations, layout, permanent, visible, origin, castDoor, lr, Ne.symm lr]
+
+theorem room_enters_from_right_spell (g : Game) (o : GO) (p : SB.Perm)
+    (layout : o.lay = Lay.split) (permanent : p.nonperm = false)
+    (visible : faceDownEntry g o = false) (origin : o.zone = .stack)
+    (castLeft : o.alt[0]?.any (fun door => door.name == o.p.name) = false)
+    (castRight : o.alt[1]?.any (fun door => door.name == o.p.name) = true) :
+    (entO g o .battlefield p).des.contains roomLeftUnlocked = false ∧
+      (entO g o .battlefield p).des.contains roomRightUnlocked = true := by
+  have lr : roomLeftUnlocked ≠ roomRightUnlocked := by decide
+  simp [entO, roomEntryDesignations, layout, permanent, visible, origin, castLeft, castRight,
+    lr, Ne.symm lr]
+
+private def roomExample : GO :=
+  let face : SB.Perm :=
+    { id := 0, ctrl := 0, tough := 0, damage := 0, dt := false, legend := false, name := 1,
+      ctype := 2 ^ SB.CT.enchantment }
+  { zone := .stack, token := false, copy := false, owner := 0,
+    lay := Lay.split, p := face, nrm := some { face with name := 3 },
+    alt := [face, { face with name := 2 }] }
+
+example :
+    let g : Game := { objs := [roomExample.showAlt 2], pls := [], fresh := 1 }
+    let settled := moveStackObj g 0 .battlefield
+    (settled.objs.head?.map (·.p.des), settled.evs) =
+      (some [roomRightUnlocked], [.zone 0 1 .stack .battlefield, .ext 7095 [1, 1]]) := by
+  decide
 
 end CR.RoomStack

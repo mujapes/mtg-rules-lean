@@ -125,8 +125,8 @@ theorem spell_copy_token (s : WG) (t : Nat) (c : Option Nat) (o : GO)
       x.token = true ∧ x.zone = .battlefield ∧ x.p.id = s.g.fresh + 1 ∧
       x.p.name = o.p.name ∧ x.p.power = o.p.power ∧ x.p.tough = o.p.tough ∧ x.p.ctype = o.p.ctype ∧
       x.p.subs = o.p.subs ∧ x.p.color = o.p.color ∧ x.nrm = o.nrm ∧ x.alt = o.alt) ∧
-    (moveStackObj (copyWG s t c).g s.g.fresh .battlefield).evs =
-      s.g.evs ++ [.zone s.g.fresh (s.g.fresh + 1) .stack .battlefield] := by
+    (moveStackObj (copyWG s t c).g s.g.fresh .battlefield).evs[s.g.evs.length]? =
+      some (.zone s.g.fresh (s.g.fresh + 1) .stack .battlefield) := by
   have hz := (List.find?_some hf); simp only [Bool.and_eq_true, beq_iff_eq] at hz
   have hn : s.g.objs.find? (fun o => o.p.id == s.g.fresh && o.zone == .stack) = none := by
     rw [List.find?_eq_none]; intro y hy; simp [hfr y hy]
@@ -143,7 +143,7 @@ theorem spell_copy_token (s : WG) (t : Nat) (c : Option Nat) (o : GO)
   · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj, spellCopyObject, spellCopyValues, faceUp]
   · simp [copyObj, spellCopyObject, faceUp]
   · simp [copyObj, spellCopyObject, faceUp]
-  · rw [copyWG_eq s t c o hc hf] at h2 ⊢; simp [moveStackObj, h2]
+  · rw [copyWG_eq s t c o hc hf] at h2 ⊢; simp [moveStackObj, h2, stackMoveEvents]
 
 /-- THEOREM (707.10g): a copy of a spell of a card printed with alternative sets (a double-faced
 permanent spell) is itself such a spell: it has the same printed sets and layout, and the same set

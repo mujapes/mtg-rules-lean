@@ -595,13 +595,28 @@ def Game.entJ (_g : Game) : (Nat → List (List Int)) → GO → Option (Nat × 
 def entryLore (g : Game) (o : GO) (p : Perm) : Nat :=
   if faceDownEntry g o then 0 else EntR.loreAdd g.ext o p.kwp
 
+def roomLeftUnlocked : SB.Desig := .other 7091
+def roomRightUnlocked : SB.Desig := .other 7092
+
+/-- 709.5d: a Room entering from the stack unlocks its chosen door.
+An ordinary battlefield entry starts with both doors locked. -/
+def roomEntryDesignations (g : Game) (o : GO) (p : Perm) : List SB.Desig :=
+  if o.lay == Lay.split && !p.nonperm && !faceDownEntry g o then
+    let rest := p.des.filter (fun d => d != roomLeftUnlocked && d != roomRightUnlocked)
+    if o.zone != .stack then rest
+    else if o.alt[0]?.any (fun door => door.name == o.p.name) then roomLeftUnlocked :: rest
+    else if o.alt[1]?.any (fun door => door.name == o.p.name) then roomRightUnlocked :: rest
+    else rest
+  else p.des
+
 /-- 614.1c/614.12 (R27, GAPS 326): the entering permanent as modified by the "enters tapped / enters
 with counters" replacement effects in force for o; any other destination zone: (R96, 709.4/716.4/721.4)
 an object printed with alternative sets of characteristics has only its normal set there -/
 def entO (g : Game) (o : GO) (z : Zone) (p : Perm) : Perm :=
   if z = .battlefield then
     { p with tapped := p.tapped || g.entT o, plus := p.plus + g.entP1 o,
-             lore := p.lore + if o.zone = .stack then 0 else entryLore g o p }
+             lore := p.lore + (if o.zone = .stack then 0 else entryLore g o p),
+             des := roomEntryDesignations g o p }
   else nrmP o p
 
 /-- R54 (GAPS 340): the resolving-spell entry hook (Game.entH) on the loop's own path (moveStackObj):

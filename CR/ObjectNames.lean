@@ -6,8 +6,7 @@ namespace CR.ObjectNames
 open CR.Gm
 
 private def namesOfRoom (o : GO) : List Nat :=
-  ([CR.CovW0_K13.leftU, CR.CovW0_K13.rightU].zip (o.alt.take 2)).filterMap fun (door, face) =>
-    if o.p.des.contains door then some face.name else none
+  (CR.RoomStack.unlockedDoors o).map (·.name)
 
 /-- A split card outside the stack offers both names. A split spell uses
 the cast half unless it was fused. An unlocked Room supplies the names
