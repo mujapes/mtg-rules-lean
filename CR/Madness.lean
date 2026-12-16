@@ -27,9 +27,6 @@ theorem second_draw_no (r : Bool) (k : Nat) : miracleOK (k+1) r = false := by si
 theorem first_draw_ok : miracleOK 0 true = true := rfl
 open CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
 
-def madnessExiledEvent (card flag costKey : Nat) : Event :=
-  .ext madnessExiledEventTag [Int.ofNat card, Int.ofNat flag, Int.ofNat costKey]
-
 /-- Attach this pattern to the exiled card's configured madness slot. -/
 def madnessExiledPat (flag costKey : Nat) : GPat := fun card event =>
   match event with
@@ -39,19 +36,8 @@ def madnessExiledPat (flag costKey : Nat) : GPat := fun card event =>
   | _ => false
 
 private def recordMadnessExile (start original flag costKey : Nat) : EffI :=
-  .book (fun g =>
-    match (g.evs.drop start).find? (fun event => match event with
-          | .zone old _ .hand .exile => old == original
-          | _ => false) with
-    | some (.zone _ fresh .hand .exile) =>
-      if (objById g fresh).any (fun o => o.zone == .exile)
-      then { g with evs := g.evs ++ [madnessExiledEvent fresh flag costKey] } else g
-    | _ => g)
-    (fun g => by
-      dsimp only
-      split
-      · split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
-      · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+  .book (recordMadnessExileAt start original flag costKey)
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- Apply a configured madness replacement to this discard instruction.
 The trigger event identifies the actual card that arrived in exile. -/
@@ -91,38 +77,16 @@ def offerMadnessCast (player card : Nat) (cost : Cost) (variableSymbols : Nat :=
     then 1 else 0) fun present =>
       if present = 1 then offerResolutionCast player card cost (some .graveyard) variableSymbols else .prims 0 []
 
-def madnessFlagsTag : Nat := 208
-
-private def registeredMadnessSlot (g : Game) (flag : Nat) : Option Nat :=
-  (g.ext madnessFlagsTag).findSome? fun
-    | [registered, index] =>
-      if registered == Int.ofNat flag && 0 ≤ index &&
-          (g.kwT[index.toNat]?).any (fun row => row.flag == flag && row.zone == .exile)
-      then some index.toNat else none
-    | _ => none
-
-/-- A discard uses the affected player's choice only when several live
-registered madness instances are available. The first is the default. -/
-def madnessDiscardChoiceKey (card : Nat) : Nat := 2 ^ 61 + card
-
-def madnessDiscardOptions (g : Game) (player card : Nat) : List (Nat × Nat) :=
-  match findHand g player card with
-  | none => []
-  | some o => ((kwP6 g o).filter fun (flag, key) =>
-      key < 1024 && (registeredMadnessSlot g flag).isSome).eraseDups
-
 def discardWithRegisteredMadness (player card : Nat) : EffI :=
   ReplGame.lookL (fun g =>
-    let options := madnessDiscardOptions g player card
-    let choice := (options[g.picks (player, madnessDiscardChoiceKey card)]?).or options.head?
-    choice.toList.flatMap fun (flag, cost) => [flag, cost]) fun
+    (chooseMadnessDiscard g player card).toList.flatMap fun (flag, cost) => [flag, cost]) fun
     | [flag, cost] => discardWithMadness player card flag (some cost)
     | _ => discardEffect player card
 
 theorem discardWithRegisteredMadness_no_option (g : Game) (player card : Nat)
     (ordinary : madnessDiscardOptions g player card = []) :
     (discardWithRegisteredMadness player card).run g = (discardEffect player card).run g := by
-  simp [discardWithRegisteredMadness, ReplGame.lookL_run, ordinary]
+  simp [discardWithRegisteredMadness, ReplGame.lookL_run, chooseMadnessDiscard, ordinary]
 
 /-- Install the exile trigger and dispatch its selected keyword parameter to
 the card data's alternative-cost table. -/
@@ -233,5 +197,43 @@ private def madnessExample : Game :=
       (objById after 3).any (fun o => o.zone == .command) &&
       (after.ext ReplGame.rTag).isEmpty &&
       (objById (followup.run after) 4).any (fun o => o.zone == .exile)
+
+#guard
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := fun _ => { colored := {}, generic := 0 }, sorc := fun _ => true,
+      ab := fun _ => [], mab := fun _ => [], main := false, maxHand := fun _ _ => some 0 }
+  let before := { madnessExample with pls := madnessExample.pls ++ madnessExample.pls, kwT := [] }
+  (configureMadness rules before 260 (fun _ => ⟨{}, 0, 0, {}⟩)).any fun (r, prepared) =>
+    let start (g : Game) : FC :=
+      { pos := ⟨0, 0, .cleanup⟩, cc := { c := { pools := [{}, {}], ps := {
+        s := { g := g }, active := 0, holder := 0, passes := 0, stepDone := true } } } }
+    let discard (s : FC) (ids : List Nat) := discStep r (fun _ => none) (fun _ => none)
+      (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) {} s (.discard ids)
+    let run (g : Game) := discard (start g) [1]
+    let replacement := [-1, 0, 6, 1, 1, 3, 2, 6, 0, -1, 1]
+    let competing := { prepared with ext := fun tag =>
+      if tag = ReplGame.rTag then [replacement] else prepared.ext tag }
+    let picks (slot : Nat) (key : Nat × Nat) : Nat :=
+      if key = (0, madnessDiscardChoiceKey 1) then 1
+      else if key = (0, ReplGame.rKey + competing.evs.length) then slot else 0
+    let redirected := run { competing with picks := picks 0 }
+    let exiled := run { competing with picks := picks 1 }
+    let win := exiled.cc.c.ps.s
+    let other := redirected.cc.c.ps.s
+    let second := prepared.objs.map fun o => { o with p := { o.p with id := 2, kwp := [] } }
+    let twoCards := { prepared with objs := prepared.objs ++ second, fresh := 3 }
+    let firstBatch := run twoCards
+    let completed := discard firstBatch [2]
+    (objById win.g 2).any (fun o => o.zone == .exile) &&
+      win.g.evs.contains (madnessExiledEvent 2 260 1) &&
+      win.stack.map (fun key => (key.1, ktP key)) == [(2, 1)] &&
+      exiled.again && !exiled.cc.c.ps.stepDone &&
+      (objById other.g 2).any (fun o => o.zone == .command) &&
+      other.stack.isEmpty && !other.g.evs.contains (madnessExiledEvent 2 260 1) &&
+      (other.g.ext ReplGame.rTag).isEmpty &&
+      firstBatch.cc.c.ps.stepDone && firstBatch.cc.c.ps.s.stack.isEmpty &&
+      firstBatch.cc.c.ps.s.pend.length == 1 &&
+      completed.again && completed.cc.c.ps.s.stack.map (·.1) == [3]
 
 end CR.Mad

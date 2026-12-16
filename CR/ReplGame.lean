@@ -1043,3 +1043,90 @@ def moveOK (g : Game) (i : Nat) (fr to : Zone) : Bool := (moveDest g i fr to).is
 def castOK (g : Game) (i : Nat) (fr : Zone) : Bool := moveDest g i fr .stack == some .stack
 
 end CR.ReplGame
+
+namespace CR.Mad
+open CR.Gm
+
+def madnessExiledEvent (card flag costKey : Nat) : Event :=
+  .ext madnessExiledEventTag [Int.ofNat card, Int.ofNat flag, Int.ofNat costKey]
+
+def madnessFlagsTag : Nat := 208
+
+def registeredMadnessSlot (g : Game) (flag : Nat) : Option Nat :=
+  (g.ext madnessFlagsTag).findSome? fun
+    | [registered, index] =>
+      if registered == Int.ofNat flag && 0 ≤ index &&
+          (g.kwT[index.toNat]?).any (fun row => row.flag == flag && row.zone == .exile)
+      then some index.toNat else none
+    | _ => none
+
+/-- A discard uses the affected player's choice only when several live
+registered madness instances are available. The first is the default. -/
+def madnessDiscardChoiceKey (card : Nat) : Nat := 2 ^ 61 + card
+
+def madnessDiscardOptions (g : Game) (player card : Nat) : List (Nat × Nat) :=
+  match findHand g player card with
+  | none => []
+  | some o => ((kwP6 g o).filter fun (flag, key) =>
+      key < 1024 && (registeredMadnessSlot g flag).isSome).eraseDups
+
+def recordMadnessExileAt (start original flag costKey : Nat) (g : Game) : Game :=
+  { g with evs := match (g.evs.drop start).find? (fun event => match event with
+      | .zone old _ .hand .exile => old == original
+      | _ => false) with
+    | some (.zone _ fresh .hand .exile) =>
+      if (objById g fresh).any (fun o => o.zone == .exile)
+      then g.evs ++ [madnessExiledEvent fresh flag costKey] else g.evs
+    | _ => g.evs }
+
+def chooseMadnessDiscard (g : Game) (player card : Nat) : Option (Nat × Nat) :=
+  let options := madnessDiscardOptions g player card
+  (options[g.picks (player, madnessDiscardChoiceKey card)]?).or options.head?
+
+end CR.Mad
+
+namespace CR.ReplGame
+open CR.Gm CR.ReplOne
+
+private def discardMadness (g : Game) (card : Nat) : Option (Nat × Nat) :=
+  (objById g card).bind fun o => Mad.chooseMadnessDiscard g o.owner card
+
+-- Stored rows use a multiple of three. Keep the temporary row outside
+-- that range so write-back cannot consume an unrelated stored row.
+private def madnessReplacementTag (normal : List (Rep REv)) : Nat :=
+  3 * (normal.foldl (fun largest row => max largest row.tag) 0 + 1) + 1
+
+private def discardRows (g : Game) (card : Nat) : List (Rep REv) :=
+  let normal := rows g
+  if (discardMadness g card).isSome then
+    normal ++ [{
+      tag := madnessReplacementTag normal
+      tier := 5
+      applies := fun event => match event with
+        | .move i .hand .graveyard _ => i == card
+        | _ => false
+      rewrite := fun event => match event with
+        | .move i .hand .graveyard mods => some (.move i .hand .exile mods)
+        | _ => some event }]
+  else normal
+
+private def pickDiscard (g : Game) (card : Nat) (candidates : List (Rep REv)) (event : REv) : Nat :=
+  match objById g card with
+  | some object => g.picks (object.owner, rKey + g.evs.length)
+  | none => pickG g candidates event
+
+def discardTrace (g : Game) (card : Nat) : List (Nat × Nat × Nat) :=
+  let rs := discardRows g card
+  traceF (pickDiscard g card) rs.length rs (.move card .hand .graveyard {})
+
+def replacedDiscard (g : Game) (card : Nat) : Option REv :=
+  (repl (pickDiscard g card) (discardRows g card) (.move card .hand .graveyard {})).1
+
+def recordReplacedDiscardMadness (before after : Game) (card : Nat) : Game :=
+  { after with evs := match discardMadness before card with
+    | some (flag, cost) =>
+      if (discardTrace before card).any (fun row => row.1 == madnessReplacementTag (rows before))
+      then (Mad.recordMadnessExileAt before.evs.length card flag cost after).evs else after.evs
+    | none => after.evs }
+
+end CR.ReplGame

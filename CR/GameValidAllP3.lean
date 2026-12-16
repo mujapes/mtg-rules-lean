@@ -315,14 +315,14 @@ def disc1 (pl i : Nat) (z : Zone := .graveyard) : EffI := .first (fun o => o.p.i
 replacement step on the game's rows: it goes where a row sends it, unless that is the battlefield, the stack or
 outside the game (OWN CALL: then as written) -/
 def discZ (g : Game) (i : Nat) : Zone :=
-  match ReplGame.replG g (.move i .hand .graveyard {}) with
+  match ReplGame.replacedDiscard g i with
   | some (.move _ _ z _) => if z = .battlefield ∨ z = .stack ∨ z = .outside then .graveyard else z
   | _ => .graveyard
 
 /-- the rows that applied to the discard write back (only when the card is in pl's hand: an event) -/
 def discWb (g : Game) (pl i : Nat) : Game :=
   { g with ext := if g.objs.any (fun o => o.p.id == i && isZ .hand pl o)
-      then (ReplGame.wbG (ReplGame.traceG g (.move i .hand .graveyard {})) g).ext else g.ext }
+      then (ReplGame.wbG (ReplGame.discardTrace g i) g).ext else g.ext }
 
 theorem discZ_ok (g : Game) (i : Nat) : discZ g i ≠ .battlefield ∧ discZ g i ≠ .stack ∧ discZ g i ≠ .outside := by
   unfold discZ; split
@@ -332,7 +332,8 @@ theorem discZ_ok (g : Game) (i : Nat) : discZ g i ≠ .battlefield ∧ discZ g i
   · exact ⟨by decide, by decide, by decide⟩
 
 def discardWithReplacement (g : Game) (player id : Nat) : Game :=
-  recordDiscard g ((disc1 player id (discZ g id)).run (discWb g player id)) player id
+  let after := recordDiscard g ((disc1 player id (discZ g id)).run (discWb g player id)) player id
+  ReplGame.recordReplacedDiscardMadness g after id
 
 /-- 514.1: pl discards the chosen cards, one by one, only while over the maximum
 (choices past the maximum, or not in pl's hand, are ignored); each discard through the game's rows -/
@@ -382,18 +383,36 @@ theorem discTeamG_preserves (R : Rules) (ap : Nat) (ids : List Nat) (g : Game) (
 /-- 514.1: cleanup waits for every player taking this turn to meet their hand limit. -/
 def holdC (R : Rules) (s : FC) : Bool := s.pos.step == .cleanup && turnOverMax R s.cc.c.ps.s.g s.pos.active
 
+/-- Queue madness from each cleanup discard batch. An incomplete batch
+retains the waits until discarding is complete. -/
+def cleanupMadnessWaits (R : Rules) (before : Game) (cc : CC) : CC :=
+  let state := cc.c.ps.s
+  let events := (state.g.evs.drop before.evs.length).filter fun event => match event with
+    | .ext tag _ => tag == madnessExiledEventTag
+    | _ => false
+  let waits := (trigNew R.abil R.tmore R.tonce before state.g events).filter (fun w => state.wif w.ab state.g)
+  { cc with c := { cc.c with ps := { cc.c.ps with s := { state with pend := state.pend ++ waits } } } }
+
+theorem cleanupMadnessWaits_ok (R : Rules) (before : Game) (cc : CC) (h : Inv cc.c) :
+    Inv (cleanupMadnessWaits R before cc).c := by
+  refine ⟨h.1, ⟨h.2.1.1, h.2.1.2.1, ?_⟩, h.2.2⟩
+  intro w hw
+  rcases List.mem_append.mp hw with old | fresh
+  · exact h.2.1.2.2 w old
+  · exact collect_not_spell _ _ _ _ w (trigNew_sub _ _ _ _ _ _ w (List.mem_filter.mp fresh).1)
+
 /-- 514.1 + 514.3a: after the required discards, check for SBAs and triggers.
-If the shared discard is incomplete, stay in cleanup without offering priority. -/
+If discarding is incomplete, stay in cleanup without offering priority. -/
 def discStep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) : FIn → FC
   | .discard ids =>
     let ap := s.pos.active
     let cleanup := discTeamG R ap ids s.cc.c.ps.s.g
-    let c1 := setGame cleanup.1 s.cc.c
-    if cleanup.2 then
-      { s with cc := prune { s.cc with c := { c1 with ps := { c1.ps with stepDone := true } } } }
+    let cc1 := cleanupMadnessWaits R s.cc.c.ps.s.g { s.cc with c := setGame cleanup.1 s.cc.c }
+    if cleanup.2 || overMax R cleanup.1 ap then
+      { s with cc := prune { cc1 with c := { cc1.c with ps := { cc1.c.ps with stepDone := true } } } }
     else
-      let cc2 := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X { s.cc with c := c1 }
+      let cc2 := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X cc1
       let quiet := cc2.c.ps.s.stack.isEmpty
       { s with cc := { cc2 with c := { cc2.c with ps := { cc2.c.ps with stepDone := quiet, passes := 0 } } }, again := !quiet }
   | _ => s
@@ -463,6 +482,7 @@ theorem discardWithReplacement_ok (player id : Nat) (s : WG) (h : DQ s) :
   let before := discWb s.g player id
   have ready : DQ { s with g := before } := h
   have done := disc1_ok player id z (discZ_ok s.g id) { s with g := before } ready
+  unfold discardWithReplacement ReplGame.recordReplacedDiscardMadness recordDiscard recordDiscardAt
   exact ⟨done.1, done.2.1, done.2.2.1, done.2.2.2⟩
 
 theorem discardTo_ok (R : Rules) (pl : Nat) : ∀ (ids : List Nat) (s : WG), DQ s → DQ { s with g := discardTo R pl ids s.g }
@@ -536,11 +556,13 @@ theorem discStep_ok (R ctr cpy dest tgt legal X) (s : FC) (i : FIn)
   unfold discStep; split
   · rename_i ids
     have d := discTeamG_ok R s.pos.active ids s.cc.c h.1 h.2.1
+    let cc1 := { s.cc with c := setGame (discTeamG R s.pos.active ids s.cc.c.ps.s.g).1 s.cc.c }
+    have waits := cleanupMadnessWaits_ok R s.cc.c.ps.s.g cc1 d.1
     dsimp only
     split
-    · exact ⟨d.1, d.2, prune_ok _⟩
+    · exact ⟨waits, d.2, prune_ok _⟩
     · have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
-        { s.cc with c := setGame (discTeamG R s.pos.active ids s.cc.c.ps.s.g).1 s.cc.c } d.1 d.2
+        (cleanupMadnessWaits R s.cc.c.ps.s.g cc1) waits d.2
       exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
   · exact h
 
@@ -552,7 +574,8 @@ theorem discStep_prio (R ctr cpy dest tgt legal X) (s : FC) (i : FIn) (h : PrioO
     split
     · exact h
     · have hp := cmove_prio R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
-        { s.cc with c := setGame (discTeamG R s.pos.active ids s.cc.c.ps.s.g).1 s.cc.c } h
+        (cleanupMadnessWaits R s.cc.c.ps.s.g
+          { s.cc with c := setGame (discTeamG R s.pos.active ids s.cc.c.ps.s.g).1 s.cc.c }) h
       exact ⟨hp.1, hp.2.1, R.table.hn⟩
   · exact h
 
