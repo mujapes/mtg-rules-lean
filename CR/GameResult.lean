@@ -1,4 +1,5 @@
-import CR.GameValidAll
+import CR.GameLeaveAll
+import CR.ReplGame
 /-!
 # 104 game results
 
@@ -23,6 +24,49 @@ def result (n : Nat) (s : FC) : Result :=
     | [] => .draw
     | w :: _ => if s.cc.c.ps.s.g.team.isSome then .teamWin (teamOf s.cc.c.ps.s.g w) else .win w
   else .ongoing
+
+/-- 407.4: the instruction moves an object only for its owner. -/
+def anteObject (player id : Nat) : EffI :=
+  .look (fun g => if anteEnabled g && (objById g id).any (fun o => o.owner == player && o.zone != .ante)
+      then 1 else 0) fun allowed =>
+    if allowed == 1 then ReplGame.replT (.move id .ante) else .prims id []
+
+/-- Physical cards that change legal ownership at the end. A card
+removed by terminal two-player pruning retains its last in-game ID. -/
+def anteAwards (n : Nat) (s : FC) : List (Nat × Nat) :=
+  match result n s with
+  | .win player =>
+    let g := s.cc.c.ps.s.g
+    let retained := g.objs.filterMap fun o =>
+      if o.zone == .ante && !o.token && !o.copy && !o.emblem then some o.p.id else none
+    let removed := (g.ext GameLeaveAll.removedAnteTag).filterMap fun
+      | [id, _] => some id.toNat
+      | _ => none
+    (retained ++ removed).eraseDups.map fun id => (id, player)
+  | _ => []
+
+theorem ante_awards_individual_winner (n : Nat) (s : FC) (card player : Nat)
+    (award : (card, player) ∈ anteAwards n s) : result n s = .win player := by
+  unfold anteAwards at award
+  split at award
+  · rename_i winner outcome
+    obtain ⟨_, _, equal⟩ := List.mem_map.mp award
+    have same : winner = player := congrArg Prod.snd equal
+    exact outcome.trans (congrArg Result.win same)
+  all_goals simp at award
+
+private def anteExample : Game :=
+  let card : SB.Perm :=
+    { id := 0, ctrl := 1, name := 1, tough := 2, damage := 0, dt := false,
+      legend := false, creatureOrBattle := true }
+  enableAnte { objs := [{ zone := .hand, p := card, owner := 1 }], fresh := 1, pls := [] }
+
+theorem only_owner_antes :
+    let attempted := (anteObject 0 0).run anteExample
+    let accepted := (anteObject 1 0).run anteExample
+    attempted.evs = [] ∧ accepted.evs = [.zone 0 1 .hand .ante] ∧
+      (objById accepted 1).any (fun o => o.owner == 1 && o.zone == .ante) = true := by
+  decide
 
 /-- 104.4a: a finished game with nobody left in it is a draw -/
 theorem all_lost_draw (n : Nat) (s : FC) (h2 : 2 ≤ n) (h : alive n s.cc.c.ps.s.g = []) :
@@ -106,5 +150,21 @@ theorem emperor_draw_team (n : Nat) (before after : Game) (team : Nat) (emperor 
     | cons => rfl
   change (before.team.isSome && !members.isEmpty && (_ || (empG before && before.emp.any _))) = true
   simp [ht, nonempty, he, hemp, hd]
+
+theorem terminal_ante_awards_loser_card :
+    let alivePlayer : SB.Pl := { life := 9, poison := 0, drewEmpty := false, lost := false }
+    let lostPlayer : SB.Pl := { alivePlayer with lost := true }
+    let card : SB.Perm :=
+      { id := 0, ctrl := 1, name := 1, tough := 2, damage := 0, dt := false,
+        legend := false, creatureOrBattle := true }
+    let game : Game :=
+      { objs := [{ zone := .ante, p := card, owner := 1 },
+                 { zone := .ante, p := { card with id := 1, ctrl := 0 }, owner := 0 }]
+        fresh := 2, pls := [alivePlayer, lostPlayer] }
+    let after := GameLeaveAll.purge 1 { g := enableAnte game }
+    let priority : PS := { s := after, active := 0, holder := 0, passes := 0 }
+    let finished : FC := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps := priority, pools := [] } } }
+    anteAwards 2 finished = [(1, 0), (0, 0)] := by
+  decide
 
 end CR.GameResult

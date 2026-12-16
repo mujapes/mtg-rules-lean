@@ -69,6 +69,10 @@ theorem graveyard_before_uses_owner_rank (g : Game) (a b : GO) (batch left right
 def graveyardFaces (g : Game) (viewer owner : Nat) : List Nat :=
   (graveyardCards g owner).filterMap (faceName g viewer)
 
+theorem ante_face_visible (g : Game) (viewer : Nat) (o : GO) (zone : o.zone = .ante)
+    (up : downNow g o.p.id = false) : faceName g viewer o = some o.p.name := by
+  simp [faceName, faceVisible, zone, up, publicZ]
+
 theorem graveyard_face_visible (g : Game) (viewer : Nat) (o : GO) (zone : o.zone = .graveyard)
     (up : downNow g o.p.id = false) : faceName g viewer o = some o.p.name := by
   simp [faceName, faceVisible, zone, up, publicZ]

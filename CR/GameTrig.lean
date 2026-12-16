@@ -45,7 +45,7 @@ theorem primCounter_crosses (source : Nat) (g : Game) (id kind amount threshold 
 /-- 603.10a (R23, GAPS 318): zones visible to all players (400.2); an object leaving one of them for a
 hand or library "that all players can see" looks back (face-down exile is not separated: OWN CALL R23-2) -/
 def publicZ : Zone → Bool
-  | .battlefield | .graveyard | .stack | .exile | .command => true
+  | .battlefield | .graveyard | .stack | .exile | .command | .ante => true
   | _ => false
 
 /-- 603.10a: leaves-the-battlefield (incl. sacrifice), a card leaving a graveyard, and a visible object

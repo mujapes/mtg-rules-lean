@@ -76,6 +76,8 @@ def MatchStart.chooser : MatchStart → Nat
   | .afterDraw previousChooser => previousChooser
 
 structure Cfg where
+  ante : Bool := false              -- 407.2: use the first card of each supplied random deck order as ante
+  anteOnly : GO → Bool := fun _ => false -- 407.3: printed ante-only cards
   v : V := .normal
   multi : Bool := false             -- a multiplayer game (800)
   start : Nat := 0                  -- 103.1 result of the random method (team games: first player of the chosen team, 805.3)
@@ -811,12 +813,53 @@ def mullsTeamV (c : Cfg) (n : Nat) (ml : Nat → List (List Nat) × List Nat) (g
     let seats := mulliganSeatOrder c n state round
     mullRoundV c limited seats round state) g
 
+/-- 407.3: ante-only cards are removed from the available card supply
+before the starting deck, sideboard and outside permissions are processed. -/
+def anteCardSupply (c : Cfg) (g : Game) : Game :=
+  if c.ante then g else
+    { g with objs := g.objs.filter (fun o => !c.anteOnly o),
+             outside := g.outside.filter (fun o => !c.anteOnly o) }
+
+theorem ante_only_unavailable (c : Cfg) (g : Game) (disabled : c.ante = false) :
+    (∀ o ∈ (anteCardSupply c g).objs, c.anteOnly o = false) ∧
+      (∀ o ∈ (anteCardSupply c g).outside, c.anteOnly o = false) := by
+  simp only [anteCardSupply, disabled, Bool.false_eq_true, if_false]
+  exact ⟨fun _ present => by simpa using (List.mem_filter.mp present).2,
+    fun _ present => by simpa using (List.mem_filter.mp present).2⟩
+
 /-- Place variant cards, draw opening hands and run the supplied mulligan decisions. -/
 def pregameHands (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=
-  let g1 := setupD c n (setupZFor c n (setupTeams c g))
-  let g2 := (List.range n).foldl (fun state p => drawN p (handN c p) (shuffle p (sh0 p) state)) g1
+  let g1 := setupD c n (setupZFor c n (setupTeams c (anteCardSupply c g)))
+  let g2 := if c.ante then
+    let selected := enableAnte { g1 with apl := startOf c % n }
+    let antes := (List.range n).foldl (fun state p =>
+      moveFirst (isLib p) .ante (shuffle p (sh0 p) state)) selected
+    (List.range n).foldl (fun state p => drawN p (handN c p) state) antes
+  else
+    (List.range n).foldl (fun state p => drawN p (handN c p) (shuffle p (sh0 p) state)) g1
   if teamTurns g2 then mullsTeamV c n ml g2
   else (List.range n).foldl (fun state p => mullsV c p (ml p).1 (ml p).2 state) g2
+
+private def anteDeckExample : Game :=
+  let card : SB.Perm :=
+    { id := 0, ctrl := 0, name := 1, tough := 2, damage := 0, dt := false,
+      legend := false, creatureOrBattle := true }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  { objs := [{ zone := .library, p := card },
+             { zone := .library, p := { card with id := 1 } },
+             { zone := .library, owner := 1, p := { card with id := 2, ctrl := 1 } },
+             { zone := .library, owner := 1, p := { card with id := 3, ctrl := 1 } }]
+    fresh := 4, pls := [player, player] }
+
+theorem ante_precedes_opening_draws :
+    let after := pregameHands { ante := true, start := 1 } 2
+      (fun _ => [1, 0]) (fun _ => ([], [])) anteDeckExample
+    after.apl = 1 ∧ (after.evs.filter (fun
+      | .zone .. => true
+      | _ => false)).take 4 =
+      [.zone 1 4 .library .ante, .zone 3 5 .library .ante,
+       .zone 0 6 .library .hand, .zone 2 7 .library .hand] := by
+  decide
 
 structure OpeningState where
   g : Game

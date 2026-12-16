@@ -3180,11 +3180,11 @@ open CR CR.Gm CR.ReplOne
 
 def zc : Zone → Nat
   | .library => 0 | .hand => 1 | .battlefield => 2 | .graveyard => 3 | .stack => 4 | .exile => 5
-  | .command => 6 | .outside => 7 | .phased => 8
+  | .command => 6 | .outside => 7 | .phased => 8 | .ante => 9
 
 def zd : Nat → Zone
   | 0 => .library | 1 => .hand | 2 => .battlefield | 3 => .graveyard | 4 => .stack | 5 => .exile
-  | 6 => .command | 7 => .outside | _ => .phased
+  | 6 => .command | 7 => .outside | 9 => .ante | _ => .phased
 
 end CR.ReplGame
 namespace CR.Gm
@@ -3591,11 +3591,11 @@ open CR.SB
 /-- W1b: zone codes (SB.G.partDest carries a zone as a number) -/
 def zcode : Zone → Nat
   | .library => 0 | .hand => 1 | .battlefield => 2 | .graveyard => 3 | .stack => 4 | .exile => 5 | .command => 6
-  | .outside => 7 | .phased => 8
+  | .outside => 7 | .phased => 8 | .ante => 9
 
 def zdec : Nat → Zone
   | 0 => .library | 1 => .hand | 2 => .battlefield | 3 => .graveyard | 4 => .stack | 5 => .exile | 6 => .command
-  | 7 => .outside | _ => .phased
+  | 7 => .outside | 9 => .ante | _ => .phased
 
 @[simp] theorem zdec_zcode (z : Zone) : zdec (zcode z) = z := by cases z <;> rfl
 
@@ -3657,6 +3657,14 @@ theorem entCtl_cases (g : Game) (o : GO) (z : Zone) : entCtl g o z = zctl o z �
 /-- 400.3 + 108.3: whose zone an object is in. On the battlefield and the stack: its controller;
 anywhere else (hand, library, graveyard, exile, command): its owner -/
 def holderOf (o : GO) : Nat := if o.zone == .battlefield || o.zone == .stack then o.p.ctrl else o.owner
+
+def anteTag : Nat := 196
+
+def anteEnabled (g : Game) : Bool := (g.ext anteTag).contains [1]
+
+def enableAnte (g : Game) : Game :=
+  { g with ext := fun tag => if tag = anteTag then [[1]] else g.ext tag }
+
 
 @[simp] theorem zctl_stack_bf (o : GO) (h : o.zone = .stack) : zctl o .battlefield = o.p.ctrl := by simp [zctl, h]
 @[simp] theorem zctl_gy (o : GO) : zctl o .graveyard = o.owner := rfl

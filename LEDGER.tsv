@@ -789,7 +789,7 @@ rule	class	status	theorem	needs	note
 315.5b	behaviour	open		B3	
 315.6	behaviour	proved-guarded	CovW4_K36.conspiracy_owner_controls; CovW4_K36.command_control_stable	B3	Eligible conspiracies enter command under their supplying owner’s control. Layer-two recalculation preserves objects in the command zone.
 315.7	behaviour	open		B3	
-400.1	none	open		S400-General	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+400.1	none	open	Zones.Zone	S400-General	Models the seven ordinary zones and the optional ante zone.
 400.2	behaviour	partial	Visibility.library_card_requires_permission; Visibility.opponent_hand_card_requires_permission; Visibility.private_look_visible	S400-General	The card-face observation reads public, private-look, and face-down permissions. Full player-information noninterference remains open.
 400.3	behaviour	proved	ZoneOwner.sba_death_owner		
 400.4	behaviour	proved	CardTypesP3.instant_sorcery_stays; HubR111.nontrad_stays	S400-General	Zone restrictions for instants, sorceries and nontraditional command-zone cards follow from card types and are enforced by the effect movers.
@@ -861,9 +861,9 @@ rule	class	status	theorem	needs	note
 406.7	behaviour	proved	Zones4.exile_again		
 406.8	none	open			
 407.1	none	open			
-407.2	behaviour	open		S407-Ante	W1 open: ante: ante zone not modelled (casual variant, W4)
-407.3	none	open		S407-Ante	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-407.4	behaviour	open		S407-Ante	W1 open: to ante: ante zone not modelled (W4)
+407.2	behaviour	partial	PregameV.ante_precedes_opening_draws; Visibility.ante_face_visible; GameResult.terminal_ante_awards_loser_card	S407-Ante	Configured pregame antes from each shuffled deck before any draw. Ante faces are public. The individual-win result exposes legal ownership awards, including both players’ cards after terminal two-player pruning. Team wins and persistent deck ownership remain open.
+407.3	behaviour	partial	PregameV.ante_only_unavailable	S407-Ante	Configured printed ante-only cards are removed from the starting and outside supply when ante is disabled. Automatic printed permission and source eligibility for all ante-zone changes remain open.
+407.4	behaviour	partial	GameResult.only_owner_antes	S407-Ante	A configured resolution instruction checks the owner before moving the object into ante through the ordinary replacement path. Stack and outside-zone paths remain open.
 408.1	behaviour	proved	Emblem.emblem_cant_be_destroyed		
 408.2	behaviour	proved	SplitR101b.emblem_command	S408-Command	specialisation of EmblemLoop.run_new
 408.3	none	open		B3	R108 reclass: not machine behaviour (setup)

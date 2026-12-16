@@ -69,12 +69,25 @@ private def rememberDepartedInfo (g : Game) (player : Nat) : List (List Int) :=
     g.ext departedInfoTag ++ [[(player : Int), info.life, (info.poison : Int),
       (info.handSize : Int), (info.librarySize : Int)]]
 
+def removedAnteTag : Nat := 197
+
+/-- In a two-player game the terminal action may prune the losing
+player's cards before the result is read. Retain their legal ownership
+records for settlement. Earlier multiplayer departures remove the cards. -/
+def removedAnteAtEnd (g : Game) (player : Nat) : List (List Int) :=
+  if anteEnabled g && g.pls.length == 2 && terminalDeparture g then
+    g.ext removedAnteTag ++ (g.objs.filterMap fun o =>
+      if o.zone == .ante && o.owner == player && !o.token && !o.copy && !o.emblem then
+        some [(o.p.id : Int), (o.owner : Int)] else none)
+  else g.ext removedAnteTag
+
 /-- 800.4a for one player on the stack/trigger state -/
 def purge (pl : Nat) (s : WG) : WG :=
   let revealed := revealDepartingForetold s.g pl (terminalDeparture s.g)
   let records := fun tag =>
     if tag == RevealLoop.revTag then revealed.ext tag
     else if tag == departedInfoTag then rememberDepartedInfo s.g pl
+    else if tag == removedAnteTag then removedAnteAtEnd s.g pl
     else s.g.ext tag
   let g' : Game := { s.g with objs := leaveObjs pl s.g.objs, evs := revealed.evs, ext := records }
   { s with g := g', stack := s.stack.filter (fun x => !owns s.g pl x.1 && !(!isSpell x && ctrls s.g pl x.1)), pend := s.pend.filter (fun w => w.ctrl != pl) }
