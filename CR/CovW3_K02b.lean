@@ -188,12 +188,12 @@ theorem decl_triggers (R : Rules) (ctr cpy dest tgt legal X) (ap : Nat) (m : CMo
     (hi : let cc1 := annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X cc) (moveEvents tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))
       cc1.c.ps.s.wif w.ab (GameValidAll.phEnd (EnterTF.postMove cc1.c.ps.s.g cc.c.ps.s.g.evs.length)) = true)
     (hw : let cc1 := annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X cc) (moveEvents tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))
-      let s := (trigC R.abil R.tmore R.tonce cc.c.ps.s.g cc1).c.ps.s
+      let s := syncSiegePending (trigC R.abil R.tmore R.tonce cc.c.ps.s.g cc1).c.ps.s
       let stable := sbaFix (wsys R.abil).toSBASys s
       waitingAccepted stable (lay stable.tyOf stable.ty stable.pt stable.g) w = true) :
     let cc1 := annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X cc) (moveEvents tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))
     ∃ top, w.ab ∈ top ∧ (fcRound R ctr cpy dest tgt legal X ap cc cc1).c.ps.s.stack =
-      top ++ (sbaFix (wsys R.abil).toSBASys (trigC R.abil R.tmore R.tonce cc.c.ps.s.g cc1).c.ps.s).stack := by
+      top ++ (sbaFix (wsys R.abil).toSBASys (syncSiegePending (trigC R.abil R.tmore R.tonce cc.c.ps.s.g cc1).c.ps.s)).stack := by
   intro cc1
   obtain ⟨l1, e1⟩ := prep_pre tgt legal R.trinst (m.apply R ctr cpy dest tgt legal X cc) (moveEvents tgt m cc (m.apply R ctr cpy dest tgt legal X cc))
   obtain ⟨l2, e2⟩ := postMove_pre cc1.c.ps.s.g cc.c.ps.s.g.evs.length

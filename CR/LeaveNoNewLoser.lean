@@ -118,9 +118,8 @@ theorem purgeFC_pls (R : Rules) (s : FC) (hs : s.cc.c.ps.stepDone = false → No
     show (window (wsys R.abil) _ _ (syncSiegePending (pcs s).ps.s)).g.pls = _
     have view : plView (pcs s).ps.s.g = plView s.cc.c.ps.s.g :=
       plView_congr (purgeAll_pls _) (purgeAll_team _).1 (purgeAll_team _).2.1 (purgeAll_team _).2.2
-    rw [window_pls _ _ _ _ (fun p hp => hn p (by
-      change p ∈ plView (pcs s).ps.s.g at hp
-      rwa [view] at hp))]
+    rw [window_pls R.abil R.table.n (pcs s).ps.active (syncSiegePending (pcs s).ps.s) (fun p hp =>
+      hn p (view ▸ mem_pv (g := (pcs s).ps.s.g) hp rfl rfl rfl rfl))]
     exact purgeAll_pls _
 
 /-- the announce rounds after a settled state leave every player record unchanged -/
