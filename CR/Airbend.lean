@@ -100,9 +100,14 @@ theorem findLast_found (g : Game) (pl i : Nat) (k : Cost) (o : GO) (hl : (pl, i,
 exile, the permission gives nothing -/
 theorem findLast_gone (g : Game) (pl i : Nat) (h : ∀ o ∈ g.objs, o.p.id = i → o.zone ≠ .exile) :
     findLast g pl i = none := by
-  unfold findLast; split
-  · rw [List.find?_eq_none]; intro o ho; have := h o ho; simp only [Bool.and_eq_true, beq_iff_eq, not_and]
-    intro hi hz; exact this hi hz
+  unfold findLast
+  dsimp only
+  split
+  · rw [List.find?_eq_none]
+    intro o ho
+    simp only [Bool.and_eq_true, beq_iff_eq, not_and]
+    intro selected _
+    exact False.elim (h o ho selected.1 selected.2)
   · rfl
 
 /-- THEOREM (701.65a, 118.9, 601.2f): cast under the permission (not a free cast now), the spell's

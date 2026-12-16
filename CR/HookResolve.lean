@@ -20,7 +20,7 @@ theorem resolveTop_spell (abil) (tbl : (Nat × Nat) → EffI × Option Nat × Op
     (n a : Nat) (s : WG) (x : Nat × Nat) (rest : List (Nat × Nat))
     (hs : s.stack = x :: rest) (hx : isSpell x = true) :
     resolveTopPrepared abil (effF tbl dest) n a s =
-      window (wsys abil) n a (leaveStack (sxoRun (effCC tbl x { s with stack := rest })) x.1 (spellResolutionZone s.g x.1 (dest x.1))) := by
+      window (wsys abil) n a (resolveSpellExit s.g (sxoRun (effCC tbl x { s with stack := rest })) x.1 (dest x.1)) := by
   unfold resolveTopPrepared; rw [hs]; simp only [effF, hx, if_true]
 
 /-- the game component of leaving the stack, when no row of the game applies to the move (614.1 bridge) -/
@@ -42,7 +42,8 @@ theorem resolveTop_perm (abil tbl dest n a s x rest) (hs : s.stack = x :: rest) 
       window (wsys abil) n a (leaveStack (sxoRun (effCC tbl x { s with stack := rest })) x.1 .battlefield) := by
   have hz : spellResolutionZone s.g x.1 (dest x.1) = .battlefield := by
     rw [hd, spellResolutionZone_battlefield]
-  rw [resolveTop_spell abil tbl dest n a s x rest hs hx, hz]
+  rw [resolveTop_spell abil tbl dest n a s x rest hs hx,
+    resolveSpellExit_other _ _ _ _ (.inl (hd ▸ (by decide : Zone.battlefield ≠ .graveyard))), hz]
 
 /-- THEOREM (117.4 lift): the pass completing the round on a permanent spell on top -/
 theorem gpass_perm (t : CR.Table) (abil tbl dest) (p : PS) (x rest)
@@ -53,6 +54,7 @@ theorem gpass_perm (t : CR.Table) (abil tbl dest) (p : PS) (x rest)
       window (wsys abil) t.n p.active
         (logResolution x (leaveStack (sxoRun (effCC tbl x { p.s with stack := rest })) x.1 .battlefield)) := by
   unfold gpassPrepared; rw [if_neg hn, hs]
-  simp [resolveTopPrepared, hs, effF, hx, hd, spellResolutionZone_battlefield]
+  simp [resolveTopPrepared, hs, effF, hx, hd,
+    resolveSpellExit_other _ _ _ .battlefield (.inl (by decide)), spellResolutionZone_battlefield]
 
 end CR.HookResolve

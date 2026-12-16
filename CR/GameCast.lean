@@ -70,8 +70,21 @@ def laterOK (g : Game) (i : Nat) : Bool :=
 /-- 702.170d: the permission is "during their main phase while the stack is empty" (sorcery timing) -/
 def lastSorc (g : Game) (i : Nat) : Bool := ((lastRestr g i).map (·.2.2.2)).getD false
 
+/-- A resolving Adventure names the controller and the new exiled card
+identity. This permission carries no alternate mana cost. -/
+def adventurePlayTag : Nat := 214
+
+def adventureFor (g : Game) (player card : Nat) : Bool :=
+  (g.ext adventurePlayTag).contains [(player : Int), (card : Int)]
+
+def adventureFront (o : GO) : Bool :=
+  o.lay == Lay.adventure && o.nrm.isSome && !o.altUp && !o.copy && !o.token
+
 def findLast (g : Game) (pl i : Nat) : Option GO :=
-  if lastFor g pl i && laterOK g i then g.objs.find? (fun o => o.p.id == i && o.zone == .exile) else none
+  let alternate := lastFor g pl i && laterOK g i
+  if alternate || adventureFor g pl i then
+    g.objs.find? fun o => o.p.id == i && o.zone == .exile && (alternate || adventureFront o)
+  else none
 
 /-- 601.3 (R35, GAPS 344): a card's own static ability lets its owner cast it from their graveyard
 (flashback 702.34a, escape 702.138a, harmonize 702.180a, ...). The loop's cast input that uses such a
@@ -252,10 +265,13 @@ theorem cast_caster (cost sorc mp) (c : CS) (player card : Nat) :
 
 theorem findLast_spec (g : Game) (pl i : Nat) (o : GO) (h : findLast g pl i = some o) :
     o ∈ g.objs ∧ o.p.id = i ∧ o.zone = .exile := by
-  unfold findLast at h; split at h
-  · have := List.mem_of_find?_eq_some h; have hp := List.find?_some h
-    simp only [Bool.and_eq_true, beq_iff_eq] at hp
-    exact ⟨this, hp.1, hp.2⟩
+  unfold findLast at h
+  dsimp only at h
+  split at h
+  · have member := List.mem_of_find?_eq_some h
+    have selected := List.find?_some h
+    simp only [Bool.and_eq_true, beq_iff_eq] at selected
+    exact ⟨member, selected.1.1, selected.1.2⟩
   · cases h
 
 theorem findCast_spec (g : Game) (pl i : Nat) (o : GO) (h : findCast g pl i = some o) :
@@ -304,8 +320,13 @@ theorem findCast_of_hand (g : Game) (pl i : Nat) (o : GO) (h : findHand g pl i =
   unfold findCast; rw [h]
 
 /-- without a free or lasting permission, casting finds exactly the hand card -/
-theorem findCast_hand (g : Game) (pl i : Nat) (h : g.fcast = []) (hl : g.lcast = []) (he : g.ext 10 = []) : findCast g pl i = findHand g pl i := by
-  unfold findCast findFree freeFor findLast lastFor findGyc gycFor; rw [h, hl, he]; cases findHand g pl i <;> rfl
+theorem findCast_hand (g : Game) (pl i : Nat) (h : g.fcast = []) (hl : g.lcast = [])
+    (he : g.ext 10 = []) (adventure : adventureFor g pl i = false) :
+    findCast g pl i = findHand g pl i := by
+  simp only [findCast, findFree, freeFor, findLast, lastFor, findGyc, gycFor, h, hl, he,
+    adventure, List.any_nil, Bool.false_and, Bool.or_self, Bool.and_false,
+    Bool.false_eq_true, if_false]
+  cases findHand g pl i <;> simp
 
 /-! ## Theorems (all states, all cards) -/
 

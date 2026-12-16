@@ -26,7 +26,8 @@ theorem sxoRun_er (s : WG) : ER L s (sxoRun s) :=
 
 theorem effF_er (tbl dest) (x) (s : WG) : ER L s (effF tbl dest x s) := by
   unfold effF; split
-  · exact (leaveStack_er _ _ _).after ((sxoRun_er _).after (effCC_er tbl x s))
+  · simpa only [resolveSpellExit, ER] using
+      (leaveStack_er (sxoRun (effCC tbl x s)) x.1 (spellResolutionZone s.g x.1 (dest x.1))).after ((sxoRun_er _).after (effCC_er tbl x s))
   · exact (sxoRun_er _).after (effCC_er tbl x s)
 
 theorem effT0_er (tbl dest tgt L) (x) (s : WG) : ER L s (effT0 tbl dest tgt L x s) := by

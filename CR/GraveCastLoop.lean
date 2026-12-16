@@ -170,38 +170,22 @@ theorem extra_grave_cast_used (R : Rules) (g : Game) (pl i : Nat) (o : GO)
         simp [gyPermission, printed, mayhem, extra]
   simp [valid]
 
-/-- 601.3: a permission row of another board does not matter: casting looks at hand, free and lasting
-permissions first, none of which read Game.ext -/
-theorem findCast_ext (g : Game) (pl i : Nat) (e : Nat → List (List Int)) (h : findCast g pl i = none) :
+/-- Writing the graveyard permission does not change the other casting
+permissions, including permission from a resolved Adventure. -/
+theorem findCast_ext (g : Game) (pl i : Nat) (e : Nat → List (List Int))
+    (h : findCast g pl i = none) (unchanged : e adventurePlayTag = g.ext adventurePlayTag) :
     findCast { g with ext := e } pl i = findGyc { g with ext := e } pl i := by
+  have hand : findHand { g with ext := e } pl i = findHand g pl i := rfl
+  have free : findFree { g with ext := e } pl i = findFree g pl i := rfl
+  have exile : findLast { g with ext := e } pl i = findLast g pl i := by
+    have permission : adventureFor { g with ext := e } pl i = adventureFor g pl i :=
+      congrArg (fun rows : List (List Int) => rows.contains [(pl : Int), (i : Int)]) unchanged
+    simp only [findLast, permission]
+    rfl
   unfold findCast at h ⊢
+  rw [hand, free, exile]
   revert h
-  show (match findHand g pl i with
-      | some o => some o
-      | none => match findFree g pl i with
-        | some o => some o
-        | none => match findLast g pl i with
-          | some o => some o
-          | none => findGyc g pl i) = none →
-    (match findHand g pl i with
-      | some o => some o
-      | none => match findFree g pl i with
-        | some o => some o
-        | none => match findLast g pl i with
-          | some o => some o
-          | none => findGyc { g with ext := e } pl i) = findGyc { g with ext := e } pl i
-  intro h
-  cases h1 : findHand g pl i with
-  | some o => rw [h1] at h; cases h
-  | none =>
-    rw [h1] at h; simp only at h ⊢
-    cases h2 : findFree g pl i with
-    | some o => rw [h2] at h; cases h
-    | none =>
-      rw [h2] at h; simp only at h ⊢
-      cases h3 : findLast g pl i with
-      | some o => rw [h3] at h; cases h
-      | none => rfl
+  cases findHand g pl i <;> cases findFree g pl i <;> cases findLast g pl i <;> simp
 
 /-- 601.3 (702.34a ...): when the cast uses the card's own permission, the card it finds is that
 graveyard card, owned by the caster, whose card data gives the permission -/
@@ -220,7 +204,7 @@ theorem perm_found (R : Rules) (g : Game) (pl i : Nat) (h : gyUse R g pl i = tru
       have hp := List.find?_some hf
       simp only [Bool.and_eq_true, beq_iff_eq] at hp
       refine ⟨o, ?_, hp.1.2, hp.2, hp.1.1, hg⟩
-      unfold gyP; rw [if_pos hu, findCast_ext g pl i _ hn]
+      unfold gyP; rw [if_pos hu, findCast_ext g pl i _ hn (by rfl)]
       unfold findGyc gycFor; rw [if_pos (by simp)]
       exact hf
     · cases hs
@@ -373,7 +357,7 @@ theorem mayhem_cast_permission (R : Rules) (g : Game) (pl i : Nat) (o : GO)
     simp [gyUse, gyObj, noOtherCast, found, permission]
   refine ⟨?_, ?_, ?_⟩
   · unfold gyP
-    rw [if_pos used, findCast_ext g pl i _ noOtherCast]
+    rw [if_pos used, findCast_ext g pl i _ noOtherCast (by rfl)]
     unfold findGyc gycFor
     rw [if_pos (by simp)]
     exact found

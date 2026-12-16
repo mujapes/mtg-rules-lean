@@ -2708,7 +2708,7 @@ rule	class	status	theorem	needs	note
 716.3a	behaviour	proved	CovR96b.adventure_only_alt_evaluated		
 716.3b	behaviour	proved	CovR96b.adventure_spell_alt_only		
 716.3c	behaviour	proved	CovR96b.adventure_copy		
-716.3d	behaviour	partial	GameValidStackP4.effF_adventure_exile; AuraResolve.fizzle_spell	B1	Resolving an Adventure redirects its default graveyard move to exile, including for spell copies. The counter and illegal-target routes are separate. Permission to play the original card from exile remains open.
+716.3d	behaviour	partial	GameValidStackP4.effF_adventure_exile; GameValidStackP4.resolveSpellExit_permission; AuraResolve.fizzle_spell	B1	Successful resolution exiles the Adventure and lets its controller cast the front spell using normal timing and cost. Copies and cards moved elsewhere grant no permission. Playing a land front from exile remains open.
 716.4	behaviour	proved	CovR96a.off_stack_normal	sibling theorem CovR96a.off_stack_normal is this rule's content	sibling theorem CovR96a.off_stack_normal is this rule's content | W1b credit: stack path (off_stack_normal) + battlefield path (CovW1_K13.leave_normal)
 716.5	behaviour	proved	CovW1b_K08.pick_face_honored	B1	W1 open: name choice is expressible (EffI.choose + Game.picks) but there is no domain of card names (Oracle names) for its feasibility, no multi-name objects (201.2a), and text-change effects (Game.txt) are read only off the machine (TransformLoop.wordNow) | W1b: adventure name
 717.1	none	open			

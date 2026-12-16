@@ -59,8 +59,9 @@ def castIdentity (g : Game) (i : Nat) : Option (Zone × Nat) :=
 def castPlFromZone (g : Game) (holder i : Nat) (id : Option (Zone × Nat)) : Nat :=
   match id with
   | some (.exile, _) =>
-    if lastFor g holder i && laterOK g i then holder
-    else ((mates g holder).find? (fun pl => seatAllowed g holder pl && lastFor g pl i && laterOK g i)).getD holder
+    let permitted := fun pl => (lastFor g pl i && laterOK g i) || adventureFor g pl i
+    if permitted holder then holder
+    else ((mates g holder).find? (fun pl => seatAllowed g holder pl && permitted pl)).getD holder
   | some (_, owner) => if seatAllowed g holder owner then owner else holder
   | none => holder
 

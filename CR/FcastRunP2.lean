@@ -131,7 +131,8 @@ theorem sxoRun_fr (s : WG) : FR P s (sxoRun s) :=
 
 theorem effF_fr (tbl dest) (hT : ∀ y, NG P (tbl y).1) (x) (s : WG) : FR P s (effF tbl dest x s) := by
   unfold effF; split
-  · exact (leaveStack_fr _ _ _).after ((sxoRun_fr _).after (effCC_fr tbl hT x s))
+  · simpa only [resolveSpellExit, FR] using
+      (leaveStack_fr (sxoRun (effCC tbl x s)) x.1 (spellResolutionZone s.g x.1 (dest x.1))).after ((sxoRun_fr _).after (effCC_fr tbl hT x s))
   · exact (sxoRun_fr _).after (effCC_fr tbl hT x s)
 
 theorem effT0_fr (tbl dest tgt legal) (hT : ∀ y, NG P (tbl y).1) (x) (s : WG) : FR P s (effT0 tbl dest tgt legal x s) := by

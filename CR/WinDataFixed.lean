@@ -130,7 +130,8 @@ theorem sxoRun_wd (s : WG) : (sxoRun s).wd = s.wd :=
 
 theorem effF_wd (tbl dest) (x) (s : WG) : (effF tbl dest x s).wd = s.wd := by
   unfold effF; split
-  · rw [leaveStack_wd, sxoRun_wd]; exact effCC_wd tbl x s
+  · simp only [resolveSpellExit]
+    rw [leaveStack_wd, sxoRun_wd]; exact effCC_wd tbl x s
   · exact (sxoRun_wd _).trans (effCC_wd tbl x s)
 
 private theorem logResolution_wd (entry : Nat × Nat) (s : WG) :

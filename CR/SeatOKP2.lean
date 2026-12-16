@@ -228,7 +228,8 @@ theorem effF_seats {n : Nat} (tbl dest) (hT : ∀ y, (tbl y).1.seatOK n) (x) (s 
     Seats n (effF tbl dest x s).g := by
   have h1 := sxoRun_seats _ (effCC_seats tbl hT x s h)
   unfold effF; split
-  · exact leaveStack_seats _ _ _ h1
+  · simpa only [resolveSpellExit, Seats] using
+      leaveStack_seats (sxoRun (effCC tbl x s)) x.1 (spellResolutionZone s.g x.1 (dest x.1)) h1
   · exact h1
 
 theorem effT0_seats {n : Nat} (tbl dest tgt legal) (hT : ∀ y, (tbl y).1.seatOK n) (x) (s : WG) (h : Seats n s.g) :

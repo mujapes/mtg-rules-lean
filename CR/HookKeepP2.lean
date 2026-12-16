@@ -118,7 +118,14 @@ theorem sxoRun_hk (s : WG) : WK s (sxoRun s) :=
 
 theorem effF_hk (tbl dest) (hT : ∀ y, HKD (tbl y).1) (x) (s : WG) : WK s (effF tbl dest x s) := by
   unfold effF; split
-  · exact ((effCC_hk tbl hT x s).trans (sxoRun_hk _)).trans (leaveStack_hk _ _ _)
+  · let post := sxoRun (effCC tbl x s)
+    let destination := spellResolutionZone s.g x.1 (dest x.1)
+    have keep : WK (leaveStack post x.1 destination) (resolveSpellExit s.g post x.1 (dest x.1)) := by
+      simp only [WK, HK, resolveSpellExit, destination,
+        if_neg (show KwSneak.sneakTgtTag ≠ adventurePlayTag by decide)]
+      exact ⟨rfl, rfl, List.prefix_refl _⟩
+    exact ((effCC_hk tbl hT x s).trans (sxoRun_hk _)).trans
+      ((leaveStack_hk post x.1 destination).trans keep)
   · exact (effCC_hk tbl hT x s).trans (sxoRun_hk _)
 
 theorem mask_HKD (ok okP : Nat → Bool) : ∀ (e : EffI), HKD e → HKD (e.mask ok okP)

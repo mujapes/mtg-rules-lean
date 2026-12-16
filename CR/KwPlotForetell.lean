@@ -50,13 +50,16 @@ theorem grantR_restr (t k later sorc) (g : Game) (o : GO)
 /-- THEOREM (702.170d / 702.143a "after the current turn has ended"): in the same turn (no cleanup
 since) the permission finds nothing -/
 theorem not_now (t k sorc) (g : Game) (pl : Nat) (o : GO)
-    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .exile) = some o) :
+    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .exile) = some o)
+    (adventure : adventureFor g pl t = false) :
     findLast (grantR t k true sorc g) pl t = none := by
   have h := (grantR_restr t k true sorc g o hf).1
   have : laterOK (grantR t k true sorc g) t = false := by
     have hc : (grantR t k true sorc g).cleanups = g.cleanups := by unfold grantR; rw [hf]
     unfold laterOK; rw [h, hc]; simp
-  simp [findLast, this]
+  have noAdventure : adventureFor (grantR t k true sorc g) pl t = false := by
+    simpa [grantR, hf, adventureFor] using adventure
+  simp [findLast, this, noAdventure]
 
 /-- THEOREM (702.170d, 702.143a): on a later turn (a cleanup since) the owner's permission finds it
 while it remains in exile -/

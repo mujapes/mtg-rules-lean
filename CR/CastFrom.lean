@@ -81,10 +81,10 @@ theorem findIn_zone (g : Game) (z : Zone) (pl i : Nat) (o : GO) (h : findIn g z 
 
 /-- 601.3 for the hand: ordinary casting (GameCast.cast) with no effect-granted permission
 waiting IS the general rule with "from hand, pay the mana cost" as the permission. -/
-theorem cast_general (cost : Nat → Cost) (sorc m) (c : CS) (pl i : Nat) (hf0 : c.ps.s.g.fcast = []) (hl0 : c.ps.s.g.lcast = []) (he0 : c.ps.s.g.ext 10 = []) :
+theorem cast_general (cost : Nat → Cost) (sorc m) (c : CS) (pl i : Nat) (hf0 : c.ps.s.g.fcast = []) (hl0 : c.ps.s.g.lcast = []) (he0 : c.ps.s.g.ext 10 = []) (ha : adventureFor c.ps.s.g pl i = false) :
     cast cost sorc m c pl i = castFrom (fun z n => if z = .hand then some (cost n) else none) sorc m c .hand pl i := by
   have hfr : freeFor c.ps.s.g pl i = false := by simp [freeFor, hf0]
-  unfold cast castFrom; rw [findCast_hand _ _ _ hf0 hl0 he0, findHand_general, hfr]
+  unfold cast castFrom; rw [findCast_hand _ _ _ hf0 hl0 he0 ha, findHand_general, hfr]
   simp only [and_true]
   split
   · rfl

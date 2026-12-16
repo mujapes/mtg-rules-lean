@@ -49,7 +49,7 @@ it is in its owner's graveyard -/
 theorem sorcery_resolves (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone) (x : Nat × Nat) (s : WG)
     (h : isSpell x = true) (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
-    effF tbl dest x s = leaveStack (sxoRun (effCC tbl x s)) x.1 (spellResolutionZone s.g x.1 (dest x.1)) ∧
+    effF tbl dest x s = resolveSpellExit s.g (sxoRun (effCC tbl x s)) x.1 (dest x.1) ∧
     ∃ o' ∈ (moveStackObj g t .graveyard).objs, o'.zone = .graveyard ∧ o'.owner = o.owner :=
   ⟨SpellResolveLoop.effect_then_moved tbl dest x s h,
    let ⟨o', h1, h2, h3, _⟩ := SpellResolveLoop.to_owner_graveyard g t o hf; ⟨o', h1, h2, h3⟩⟩

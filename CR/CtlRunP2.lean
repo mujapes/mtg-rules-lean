@@ -150,7 +150,8 @@ theorem sxoRun_or (s : WG) : OR s (sxoRun s) :=
 
 theorem effF_or (tbl dest) (x) (s : WG) : OR s (effF tbl dest x s) := by
   unfold effF; split
-  · exact (leaveStack_or _ _ _).after ((sxoRun_or _).after (effCC_or tbl x s))
+  · simpa only [resolveSpellExit, OR] using
+      (leaveStack_or (sxoRun (effCC tbl x s)) x.1 (spellResolutionZone s.g x.1 (dest x.1))).after ((sxoRun_or _).after (effCC_or tbl x s))
   · exact (sxoRun_or _).after (effCC_or tbl x s)
 
 theorem effT0_or (tbl dest tgt legal) (x) (s : WG) : OR s (effT0 tbl dest tgt legal x s) := by

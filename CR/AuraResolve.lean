@@ -100,7 +100,7 @@ theorem sequence_before_sbas (abil : GO → List GPat) (n active : Nat)
     let complete := { started with g := second.run (first.run started.g) }
     let postEffect := sxoRun (resolveTriggeredCopies x complete)
     let resolved := if isSpell x then
-      leaveStack postEffect x.1 (spellResolutionZone s.g x.1 (dest x.1))
+      resolveSpellExit s.g postEffect x.1 (dest x.1)
       else postEffect
     resolveTopPrepared abil (effT0 tbl dest tgt legal) n active s =
       window (wsys abil) n active (logResolution x resolved) := by

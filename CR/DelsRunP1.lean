@@ -115,7 +115,8 @@ theorem sxoRun_dr (s : WG) : DR s (sxoRun s) :=
 
 theorem effF_dr (tbl dest) (x) (s : WG) : DR s (effF tbl dest x s) := by
   unfold effF; split
-  · exact (leaveStack_dr _ _ _).after ((sxoRun_dr _).after (effCC_dr tbl x s))
+  · simpa only [resolveSpellExit, DR] using
+      (leaveStack_dr (sxoRun (effCC tbl x s)) x.1 (spellResolutionZone s.g x.1 (dest x.1))).after ((sxoRun_dr _).after (effCC_dr tbl x s))
   · exact (sxoRun_dr _).after (effCC_dr tbl x s)
 
 theorem effT0_dr (tbl dest tgt legal) (x) (s : WG) : DR s (effT0 tbl dest tgt legal x s) := by

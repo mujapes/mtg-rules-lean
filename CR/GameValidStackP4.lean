@@ -478,17 +478,66 @@ theorem spellResolutionZone_battlefield (g : Game) (spell : Nat) :
   · rfl
   · rfl
 
+/-- Grant play permission only when this resolution's own stack exit
+actually exiles the original card. A copy receives no permission. -/
+def adventureExitRows (before leaving after : Game) (spell : Nat) (destination : Zone) : List (List Int) :=
+  if destination == .graveyard && resolvingAdventure before spell &&
+      (after.evs.drop leaving.evs.length).contains (.zone spell leaving.fresh .stack .exile) then
+    match objById leaving spell with
+    | some source =>
+      if source.copy || source.token then after.ext adventurePlayTag
+      else [(source.p.ctrl : Int), (leaving.fresh : Int)] :: after.ext adventurePlayTag
+    | none => after.ext adventurePlayTag
+  else after.ext adventurePlayTag
+
+def resolveSpellExit (before : Game) (s : WG) (spell : Nat) (destination : Zone) : WG :=
+  let moved := leaveStack s spell (spellResolutionZone before spell destination)
+  let ext := fun tag =>
+    if tag = adventurePlayTag then adventureExitRows before s.g moved.g spell destination
+    else moved.g.ext tag
+  { moved with g := { moved.g with ext } }
+
+/-- The permission belongs to the resolving spell's controller and
+identifies the card's new exile object. -/
+theorem resolveSpellExit_permission (before : Game) (s : WG) (spell : Nat) (source : GO)
+    (adventure : resolvingAdventure before spell = true)
+    (found : objById s.g spell = some source)
+    (card : source.copy = false ∧ source.token = false)
+    (moved : let after := leaveStack s spell (spellResolutionZone before spell .graveyard)
+      (after.g.evs.drop s.g.evs.length).contains (.zone spell s.g.fresh .stack .exile) = true) :
+    adventureFor (resolveSpellExit before s spell .graveyard).g source.p.ctrl s.g.fresh = true := by
+  dsimp only at moved
+  simp only [List.contains_iff_mem] at moved
+  simp [resolveSpellExit, adventureFor, adventureExitRows, adventure, found, card.1, card.2, moved]
+
+theorem resolveSpellExit_other (before : Game) (s : WG) (spell : Nat) (destination : Zone)
+    (ordinary : destination ≠ .graveyard ∨ resolvingAdventure before spell = false) :
+    resolveSpellExit before s spell destination =
+      leaveStack s spell (spellResolutionZone before spell destination) := by
+  let moved := leaveStack s spell (spellResolutionZone before spell destination)
+  have extSame : (fun tag => if tag = adventurePlayTag then
+      adventureExitRows before s.g moved.g spell destination else moved.g.ext tag) = moved.g.ext := by
+    funext tag
+    by_cases equal : tag = adventurePlayTag
+    · subst tag
+      rcases ordinary with different | noAdventure
+      · simp [adventureExitRows, different]
+      · simp [adventureExitRows, noAdventure]
+    · simp [equal]
+  change { moved with g := { moved.g with ext := _ } } = moved
+  rw [extSame]
+
 def effF (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone) : (Nat × Nat) → WG → WG :=
   fun x s => let s' := sxoRun (effCC tbl x s)
-    if isSpell x then leaveStack s' x.1 (spellResolutionZone s.g x.1 (dest x.1)) else s'
+    if isSpell x then resolveSpellExit s.g s' x.1 (dest x.1) else s'
 
-/-- A successful Adventure resolution uses the normal replacement-aware
-spell exit with exile in place of its graveyard destination. -/
+/-- A successful Adventure resolution keeps its normal stack move
+and records the option to play the exiled card. -/
 theorem effF_adventure_exile (tbl dest) (x : Nat × Nat) (s : WG)
     (spell : isSpell x = true) (up : spellUsesFaceDownProfile s.g x.1 = false)
     (adventure : resolvingAdventure s.g x.1 = true) (graveyard : dest x.1 = .graveyard) :
-    effF tbl dest x s = leaveStack (sxoRun (effCC tbl x s)) x.1 .exile := by
-  simp [effF, spell, spellResolutionZone, up, adventure, graveyard]
+    (effF tbl dest x s).g.objs = (leaveStack (sxoRun (effCC tbl x s)) x.1 .exile).g.objs := by
+  simp [effF, spell, resolveSpellExit, spellResolutionZone, up, adventure, graveyard]
 
 #guard
   let front : SB.Perm :=
@@ -502,15 +551,25 @@ theorem effF_adventure_exile (tbl dest) (x : Nat × Nat) (s : WG)
   let resolved := effect cast
   let countered := counterWG cast 2
   let copied := effect (onStack { adventure with copy := true })
+  let alternate := { resolved.g with objs := resolved.g.objs.map (GO.showAlt 1) }
+  let redirected := effect { cast with g := { cast.g with ext := fun tag =>
+    if tag == ReplGame.rTag then
+      [[-1, 0, 6, 2, ReplGame.zc .stack, ReplGame.zc .exile, 2, ReplGame.zc .hand, 0, -1, 0]]
+    else [] } }
   (objById resolved.g 3).any (fun o => o.zone == .exile && o.p.name == 1) &&
-    (objById countered.g 3).any (·.zone == .graveyard) &&
-    (objById copied.g 3).any (fun o => o.zone == .exile && ceases o)
+    (findCast resolved.g 0 3).isSome && (findCast resolved.g 1 3).isNone &&
+    (findCast alternate 0 3).isNone && (findCast copied.g 0 3).isNone &&
+    (objById countered.g 3).any (·.zone == .graveyard) && !adventureFor countered.g 0 3 &&
+    (objById copied.g 3).any (fun o => o.zone == .exile && ceases o) &&
+    (objById redirected.g 3).any (·.zone == .hand) && !adventureFor redirected.g 0 3
 
 theorem effF_T2 (tbl dest) : ∀ x s, T2 s → T2 (effF tbl dest x s) := by
   intro x s h
   have h1 := sxoRun_T2 _ (effCC_T2 tbl x s h)
   unfold effF; split
-  · exact leave_inv _ _ _ (spellResolutionZone_ne_stack _ _ _) (spellResolutionZone_ne_outside _ _ _) h1.1 h1.2
+  · simpa only [resolveSpellExit, T2, Valid12, Valid₁, Valid₂, WinOK, Valid₄, Valid₅] using
+      leave_inv (sxoRun (effCC tbl x s)) x.1 (spellResolutionZone s.g x.1 (dest x.1))
+        (spellResolutionZone_ne_stack _ _ _) (spellResolutionZone_ne_outside _ _ _) h1.1 h1.2
   · exact h1
 
 def TMove.applyF (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone) : TMove → CS → CS

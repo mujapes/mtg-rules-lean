@@ -19,7 +19,8 @@ def bbDest (paid : Nat → Bool) (base : Nat → Zone) : Nat → Zone :=
 theorem paid_to_hand (tbl) (paid : Nat → Bool) (base : Nat → Zone) (x : Nat × Nat) (s : WG)
     (hs : isSpell x = true) (hp : paid x.1 = true) (up : spellUsesFaceDownProfile s.g x.1 = false) :
     effF tbl (bbDest paid base) x s = leaveStack (sxoRun (effCC tbl x s)) x.1 .hand := by
-  simp [effF, hs, bbDest, hp, spellResolutionZone, up, safeZ]
+  simp [effF, hs, bbDest, hp, resolveSpellExit_other _ _ _ .hand (.inl (by decide)),
+    spellResolutionZone, up, safeZ]
 
 /-- unpaid: nothing changes -/
 theorem unpaid_same (tbl) (paid : Nat → Bool) (base : Nat → Zone) (x : Nat × Nat) (s : WG)
