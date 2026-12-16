@@ -1866,7 +1866,7 @@ rule	class	status	theorem	needs	note
 702.34	heading	open			cited only in module header GameFlashback
 702.34a	behaviour	proved	CastFrom.castFb_general		
 702.35	heading	open			cited only in module header Madness
-702.35a	behaviour	open		BK/702.35-Madness	cited only in module header Madness | W2 open: madness: discard replaced by exile + trigger: no discard replacement on the discard paths (W6) and the trigger is W3
+702.35a	behaviour	partial	Mad.madnessExiledPat_matches; Mad.declineMadnessCast_missing	BK/702.35-Madness	A configured discard replacement exiles the card and emits its native keyword trigger event. Declining the cast moves the tracked exiled card to the graveyard through the ordinary resolution path. Automatic selection on general discards and the paid cast branch remain open.
 702.35b	behaviour	open		BK/702.35-Madness	cited only in module header CostCompose | W2 open: casting via madness = an alternative cost while the trigger resolves: Game.fcast permissions are free casts only (no "cast for [cost]" variant of fcast)
 702.35c	behaviour	partial	ZoneFind.withMadnessPublicSuccessor_run; ZoneFind.madnessPublicSuccessor_found; ZoneFind.madnessPublicSuccessor_cast	BK/702.35-Madness	Given the madness trigger’s exile identity and resolution events, a dependent effect can find the resulting public object. Automatic capture and delivery of those events by madness resolution remain open.
 702.36	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
