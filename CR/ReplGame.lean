@@ -443,13 +443,25 @@ def tokenCreationView (g : Game) (p : SB.Perm) : Game :=
           | none => raw)
       else g.ext tag }
 
+def creationOwnerLeft (g : Game) (owner : Nat) : Bool :=
+  (g.pls[owner]?).any (·.lost)
+
 def tokenReplacementCount (p : SB.Perm) (g : Game) : Nat :=
-  match replG (tokenCreationView g p) (.create p.ctrl 1) with
-  | some (.create _ n) => n
-  | _ => 0
+  if creationOwnerLeft g p.ctrl then 0 else
+    match replG (tokenCreationView g p) (.create p.ctrl 1) with
+    | some (.create _ n) => n
+    | _ => 0
 
 def tokenCreationWriteBack (p : SB.Perm) (g : Game) : Game :=
-  wbG (traceG (tokenCreationView g p) (.create p.ctrl 1)) g
+  if creationOwnerLeft g p.ctrl then g else
+    wbG (traceG (tokenCreationView g p) (.create p.ctrl 1)) g
+
+theorem tokenCreationWriteBack_book (p : SB.Perm) : BookOnly (tokenCreationWriteBack p) := by
+  intro g
+  unfold tokenCreationWriteBack
+  split
+  · exact id_book g
+  · exact wbG_book _ g
 
 /-- A Commander game has a format row. Additional rows authorize one
 particular outside card for an effect that specifically imports it. -/
@@ -480,8 +492,9 @@ def withCommanderOutsideAuthorization (player card : Nat) (effect : EffI) : EffI
 
 private def authorizedOutsideCard (player : Nat) (query : GO → Bool) (dest : Zone)
     (g : Game) : Option GO :=
-  (pickOut player (fun card => nbf dest card && query card && commanderOutsideAllowed g player card)
-    g.outside).map Prod.fst
+  if creationOwnerLeft g player then none else
+    (pickOut player (fun card => nbf dest card && query card && commanderOutsideAllowed g player card)
+      g.outside).map Prod.fst
 
 def replFromOut (player : Nat) (query : GO → Bool) (dest : Zone) : EffI :=
   .look (fun g => ((authorizedOutsideCard player query dest g).map (fun card => card.p.id + 1)).getD 0) fun
@@ -494,11 +507,15 @@ def replFromOut (player : Nat) (query : GO → Bool) (dest : Zone) : EffI :=
         (dkG (fun i zone => .fromOut player (fun card => selected card && card.p.id == i) zone)
           (fun _ => .fromOut player selected dest)) (.fromOut player selected dest)
 
+theorem departed_owner_no_outside_entry (player : Nat) (query : GO → Bool) (dest : Zone) (g : Game)
+    (departed : creationOwnerLeft g player = true) : (replFromOut player query dest).run g = g := by
+  simp [replFromOut, authorizedOutsideCard, departed, EffI.run, runPrims]
+
 /-- The creation stage reads the fixed template before any continuous
 effects. Each surviving token then goes through its entry stage. -/
 def replToken (p : SB.Perm) : EffI :=
   .look (tokenReplacementCount p) fun count =>
-    .seq (.book (tokenCreationWriteBack p) (fun g => wbG_book _ g)) (rep (.token p) count)
+    .seq (.book (tokenCreationWriteBack p) (tokenCreationWriteBack_book p)) (rep (.token p) count)
 
 /-- Effect damage considers absorb in the same ordering decision as
 stored prevention and redirection, including redirection to another recipient. -/

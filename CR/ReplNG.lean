@@ -35,8 +35,10 @@ private theorem replToken_NG (P) (p : SB.Perm) : NG P (replToken p) := by
   refine ⟨?_, rep_NG P (.token p) trivial n⟩
   intro g x found
   have same : (tokenCreationWriteBack p g).fcast = g.fcast := by
-    unfold tokenCreationWriteBack ReplGame.wbG
-    split <;> rfl
+    unfold tokenCreationWriteBack
+    split
+    · rfl
+    · unfold ReplGame.wbG; split <;> rfl
   exact .inl (same ▸ found)
 
 /-! ## NG -/

@@ -45,21 +45,15 @@ theorem sbaFix_keeps_pend (abil : GO → List GPat) (s : WG) (w : Waiting (Nat �
 on the recomputed board) is on the stack, above the stack the window started with, and nothing is
 left waiting -/
 theorem window_stacks (abil : GO → List GPat) (n active : Nat) (s : WG) (w : Waiting (Nat × Nat)) (hw : w ∈ s.pend)
-    (hl : s.wlegal (lay (sbaFix (wsys abil).toSBASys s).tyOf (sbaFix (wsys abil).toSBASys s).ty
-      (sbaFix (wsys abil).toSBASys s).pt (sbaFix (wsys abil).toSBASys s).g) w.ab = true) :
+    (hl : let stable := sbaFix (wsys abil).toSBASys s
+      waitingAccepted stable (lay stable.tyOf stable.ty stable.pt stable.g) w = true) :
     ∃ top, w.ab ∈ top ∧ (window (wsys abil) n active s).stack = top ++ (sbaFix (wsys abil).toSBASys s).stack ∧
       (window (wsys abil) n active s).pend = [] := by
   have hp := sbaFix_keeps_pend abil s w hw
-  have hwl : (sbaFix (wsys abil).toSBASys s).wlegal = s.wlegal := by
-    refine sbaFix_pres (wsys abil).toSBASys (fun t => t.wlegal = s.wlegal) (fun t ht => ?_) s rfl
-    show (wstepL abil t).wlegal = s.wlegal
-    unfold wstepL; split
-    · unfold wstep; split <;> exact ht
-    · exact ht
   have hm : w ∈ (wsys abil).pend (sbaFix (wsys abil).toSBASys s) := by
     show w ∈ chosen _ ((sbaFix (wsys abil).toSBASys s).pend.filter _)
     unfold chosen
-    exact (List.mergeSort_perm _ _).mem_iff.mpr (List.mem_filter.mpr ⟨hp, by rw [hwl]; exact hl⟩)
+    exact (List.mergeSort_perm _ _).mem_iff.mpr (List.mem_filter.mpr ⟨hp, hl⟩)
   let key := (wsys abil).orderKey (sbaFix (wsys abil).toSBASys s) n active
   let ordered := orderWaiting key ((wsys abil).pend (sbaFix (wsys abil).toSBASys s))
   have hw' : w ∈ ordered := (List.mergeSort_perm _ _).mem_iff.mpr hm
@@ -82,8 +76,8 @@ round ends; nothing is left waiting -/
 theorem round_stacks (R : Rules) (ctr cpy dest tgt legal X) (ap : Nat) (pre cc : CC) (w : Waiting (Nat × Nat))
     (hw : w ∈ (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s.pend)
     (hl : let s := (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s
-      s.wlegal (lay (sbaFix (wsys R.abil).toSBASys s).tyOf (sbaFix (wsys R.abil).toSBASys s).ty
-        (sbaFix (wsys R.abil).toSBASys s).pt (sbaFix (wsys R.abil).toSBASys s).g) w.ab = true) :
+      let stable := sbaFix (wsys R.abil).toSBASys s
+      waitingAccepted stable (lay stable.tyOf stable.ty stable.pt stable.g) w = true) :
     ∃ top, w.ab ∈ top ∧
       (fcRound R ctr cpy dest tgt legal X ap pre cc).c.ps.s.stack =
         top ++ (sbaFix (wsys R.abil).toSBASys (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s).stack ∧
@@ -101,8 +95,8 @@ theorem kt_round_stacks (R : Rules) (ctr cpy dest tgt legal X) (ap : Nat) (pre c
     (hk : w ∈ tabFires (lookIn pre.c.ps.s.g (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.c.ps.s.g.evs.length)) e) e)
     (ho : R.tonce w.ab = false) (hi : cc.c.ps.s.wif w.ab (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.c.ps.s.g.evs.length)) = true)
     (hl : let s := (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s
-      s.wlegal (lay (sbaFix (wsys R.abil).toSBASys s).tyOf (sbaFix (wsys R.abil).toSBASys s).ty
-        (sbaFix (wsys R.abil).toSBASys s).pt (sbaFix (wsys R.abil).toSBASys s).g) w.ab = true) :
+      let stable := sbaFix (wsys R.abil).toSBASys s
+      waitingAccepted stable (lay stable.tyOf stable.ty stable.pt stable.g) w = true) :
     ∃ top, w.ab ∈ top ∧
       (fcRound R ctr cpy dest tgt legal X ap pre cc).c.ps.s.stack =
         top ++ (sbaFix (wsys R.abil).toSBASys (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s).stack := by
@@ -144,7 +138,7 @@ theorem delayed_round_stacks (R : Rules) (ctr cpy dest tgt legal X)
     (repeatable : R.tonce w.ab = false)
     (legalAtAnnouncement : let s := (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s
       let after := sbaFix (wsys R.abil).toSBASys s
-      s.wlegal (lay after.tyOf after.ty after.pt after.g) w.ab = true) :
+      waitingAccepted after (lay after.tyOf after.ty after.pt after.g) w = true) :
     w.ab ∈ (fcRound R ctr cpy dest tgt legal X ap pre cc).c.ps.s.stack := by
   have pending := (delayed_event_pending R.abil R.tmore R.tonce pre.c.ps.s.g cc d w
     registered alive fires repeatable).1

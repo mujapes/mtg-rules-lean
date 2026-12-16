@@ -405,16 +405,25 @@ theorem token_creation_resolved (p : SB.Perm) (g : Game) :
   exact rep_token_run _ _ _
 
 theorem token_creation_before_entry (p : SB.Perm) (g : Game) (n : Nat)
+    (present : creationOwnerLeft g p.ctrl = false)
     (h : replG (tokenCreationView g p) (.create p.ctrl 1) = some (.create p.ctrl n)) :
     (replT (.token p)).run g = createN p n (tokenCreationWriteBack p g) := by
   rw [token_creation_resolved]
-  simp [tokenReplacementCount, h]
+  simp [tokenReplacementCount, present, h]
 
 /-- The first token's entry reader uses the creation write-back. -/
 theorem token_first_entry_after_replacement (p : SB.Perm) (g : Game) (n : Nat)
+    (present : creationOwnerLeft g p.ctrl = false)
     (h : replG (tokenCreationView g p) (.create p.ctrl 1) = some (.create p.ctrl (n + 1))) :
     (replT (.token p)).run g = createN p n (create (tokenCreationWriteBack p g) p) :=
-  token_creation_before_entry p g (n + 1) h
+  token_creation_before_entry p g (n + 1) present h
+
+/-- 800.4d: no token or replacement write-back is produced for
+an owner who has already left the game. -/
+theorem departed_token_owner (p : SB.Perm) (g : Game) (departed : creationOwnerLeft g p.ctrl = true) :
+    (replT (.token p)).run g = g := by
+  rw [token_creation_resolved]
+  simp [tokenReplacementCount, tokenCreationWriteBack, departed, createN]
 
 private theorem row_create_result (g : Game) (r : Rep REv) (hr : r ∈ rows g)
     (pl n : Nat) (out : REv) (h : r.rewrite (.create pl n) = some out) :
@@ -487,8 +496,10 @@ theorem token_creation_resolved_fresh (p : SB.Perm) (g : Game) :
     ((replT (.token p)).run g).fresh = g.fresh + tokenReplacementCount p g := by
   rw [token_creation_resolved, createN_fresh]
   have same : (tokenCreationWriteBack p g).fresh = g.fresh := by
-    unfold tokenCreationWriteBack wbG
-    split <;> rfl
+    unfold tokenCreationWriteBack
+    split
+    · rfl
+    · unfold wbG; split <;> rfl
   rw [same]
 
 /-- 616.1g and 701.36a: select the token template before the replacement

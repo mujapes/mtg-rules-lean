@@ -63,10 +63,11 @@ theorem ward_on_announce (cc : CC) (w : Waiting (Nat × Nat)) (j : Nat) (o : GO)
     (ho : o ∈ cc.c.ps.s.g.objs) (hb : onBf o = true) (within : combatSeatInRange cc.c.ps.s.g o.p.ctrl w.ctrl = true)
     (hc : w.ctrl ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
     (hk : k ∈ wardCosts (GameValidAll.phEnd cc.c.ps.s.g) o) (hok : trigOK (wtg tgt (tchPrune R.trinst cc).c.ps.s (cc.c.ps.s.ann + j) w) legal cc.c.ps.s.g w = true)
+    (present : waitingControllerPresent (fcAgain R ctr cpy dest tgt legal X ap cc).c.ps.s.g o.p.ctrl = true)
     (hwl : ∀ g e, cc.c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
     (hwi : ∀ g e, cc.c.ps.s.wif (o.p.id, wardKey e k) g = true) :
     (o.p.id, wardKey (ecode (w.ab.1, cc.c.ps.s.efresh + j + 1)) k) ∈ (fcAgain R ctr cpy dest tgt legal X ap cc).c.ps.s.stack :=
-  ward_on_trigger R ctr cpy dest tgt legal X ap cc w j o k hl ht ho hb within hc hno hk hok hwl hwi
+  ward_on_trigger R ctr cpy dest tgt legal X ap cc w j o k hl ht ho hb within hc hno hk hok present hwl hwi
 
 /-- THEOREM: the same at the end of the whole announce loop (any fuel ≥ 1), whichever round or
 window logged w: ward from triggers is never late -/
@@ -75,6 +76,7 @@ theorem ward_in_annLoop (n : Nat) (cc : CC) (w : Waiting (Nat × Nat)) (j : Nat)
     (ho : o ∈ cc.c.ps.s.g.objs) (hb : onBf o = true) (within : combatSeatInRange cc.c.ps.s.g o.p.ctrl w.ctrl = true)
     (hc : w.ctrl ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
     (hk : k ∈ wardCosts (GameValidAll.phEnd cc.c.ps.s.g) o) (hok : trigOK (wtg tgt (tchPrune R.trinst cc).c.ps.s (cc.c.ps.s.ann + j) w) legal cc.c.ps.s.g w = true)
+    (present : waitingControllerPresent (fcAgain R ctr cpy dest tgt legal X ap cc).c.ps.s.g o.p.ctrl = true)
     (hwl : ∀ g e, cc.c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
     (hwi : ∀ g e, cc.c.ps.s.wif (o.p.id, wardKey e k) g = true) :
     (o.p.id, wardKey (ecode (w.ab.1, cc.c.ps.s.efresh + j + 1)) k) ∈ (annLoop R ctr cpy dest tgt legal X ap (n + 1) cc).c.ps.s.stack := by
@@ -82,7 +84,7 @@ theorem ward_in_annLoop (n : Nat) (cc : CC) (w : Waiting (Nat × Nat)) (j : Nat)
     intro h; simp only [newW, List.drop_eq_nil_of_le h] at hl; cases hl
   rw [annLoop_succ, if_neg hnd]
   exact annLoop_keeps R ctr cpy dest tgt legal X ap n _ _
-    (ward_on_announce R ctr cpy dest tgt legal X ap cc w j o k hl ht ho hb within hc hno hk hok hwl hwi)
+    (ward_on_announce R ctr cpy dest tgt legal X ap cc w j o k hl ht ho hb within hc hno hk hok present hwl hwi)
     (by simp [isWard, wardKey, wardRaw]; omega)
 end loop
 

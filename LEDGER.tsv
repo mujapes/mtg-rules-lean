@@ -2885,7 +2885,7 @@ rule	class	status	theorem	needs	note
 800.4a	behaviour	proved	EffLoseLeave.lose_lostAt		
 800.4b	behaviour	proved	HubR111.under_left	B2	R111 hub: EffI.control/.under check liveP: control to a left player and tokens/objects put under a left player do nothing (control_left, under_left; under_live = old effect)
 800.4c	behaviour	open	DefaultController.dropOverridesOf	needs control return on player leaving	needs control return on player leaving
-800.4d	behaviour	open		B2	
+800.4d	behaviour	partial	WinTrigRules.departed_trigger_skips_stack_and_log; ReplTrace.departed_token_owner; ReplGame.departed_owner_no_outside_entry	B2	The priority window rejects a departed controller’s trigger. Canonical token creation and outside-card entry skip departed owners before replacement write-back. Other object-creation routes remain open.
 800.4e	behaviour	proved	CovR95a.combat_damage_departed		
 800.4f	behaviour	partial	WardCost.ward_departed_payer	B2	Ward payments use the targeted stack entry’s controller when available and keep the ward cost unpaid if that player left. Other cost choices still need coverage.
 800.4g	behaviour	partial	EffLoseLeave.departed_chooser_prefers_opponent; EffLoseLeave.reassigned_effect_runs_choice	B2	A configured effect can reassign a departure-related choice through the resolving object’s controller. The candidate list prefers live opponents for an opponent’s choice. Other effect choice sites still need wiring.

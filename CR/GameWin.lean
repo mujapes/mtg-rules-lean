@@ -194,16 +194,24 @@ def wnew (s : WG) (g' : Game) (l : List (Waiting (Nat × Nat))) : List (Waiting 
 theorem wnew_sub (s : WG) (g' : Game) (l : List (Waiting (Nat × Nat))) (w) (h : w ∈ wnew s g' l) : w ∈ l :=
   (List.mem_filter.mp (TrigMulti.more_sub _ _ w (List.mem_filter.mp h).1)).1
 
+/-- 800.4d: a player who left the game can no longer put a trigger
+on the stack. An unset seat in an intermediate state has not left. -/
+def waitingControllerPresent (g : Game) (player : Nat) : Bool :=
+  !(g.pls[player]?).any (·.lost)
+
+def waitingAccepted (s : WG) (g : Game) (w : Waiting (Nat × Nat)) : Bool :=
+  waitingControllerPresent g w.ctrl && s.wlegal g w.ab
+
 /-- 603.3c: the modes of the modal triggers about to be put on the stack, chosen on the board they are put from -/
 def modeRec (s : WG) (g : Game) : List (Waiting (Nat × Nat) × Nat) :=
-  (s.pend.filter fun w => s.wlegal g w.ab).filterMap fun w => (s.wmode g w.ab).map fun m => (w, m)
+  (s.pend.filter (waitingAccepted s g)).filterMap fun w => (s.wmode g w.ab).map fun m => (w, m)
 
 def dilemmaTag : Nat := 131
 
 /-- The index is in the public trigger log, after removing entries that
 have no legal mode. Each accepted trigger contributes at most one choice. -/
 def modalAnnouncements (s : WG) (g : Game) : List (Nat × Nat) :=
-  ((s.pend.filter fun w => s.wlegal g w.ab).zipIdx s.plog.length).filterMap fun (w, index) =>
+  ((s.pend.filter (waitingAccepted s g)).zipIdx s.plog.length).filterMap fun (w, index) =>
     if (s.wmode g w.ab).isSome then some (index, w.ctrl) else none
 
 def triggerDilemmaEvents (s : WG) : List Event :=
@@ -343,12 +351,12 @@ def wsys (abil : GO → List GPat) : WinSys WG (Nat × Nat) where
     unfold wstepL; rw [if_pos h]; unfold wstep; simp only; rw [if_pos h, ← μ_setTY s.tyOf s.ty s.g, ← μ_setPT s.pt (setTY s.tyOf s.ty s.g)]; exact dec _ h
   idle := fun s h => by unfold wstepL; rw [if_neg (by simp [h])]
   orderKey := fun s => triggerOrderKey s.g
-  pend := fun s => chosen s.g (s.pend.filter fun w => s.wlegal (lay s.tyOf s.ty s.pt s.g) w.ab)   -- 603.3c (R34): a modal trigger with no legal mode is removed
+  pend := fun s => chosen s.g (s.pend.filter (waitingAccepted s (lay s.tyOf s.ty s.pt s.g)))   -- 603.3c (R34): a modal trigger with no legal mode is removed
   stackOf := (·.stack)
   -- the window ends on the recomputed board (so the stored P/T are the layered ones)
   withStack := fun s st =>
     let g := lay s.tyOf s.ty s.pt s.g
-    { s with g, stack := st, pend := [], plog := s.plog ++ s.pend.filter (fun w => s.wlegal g w.ab),
+    { s with g, stack := st, pend := [], plog := s.plog ++ s.pend.filter (waitingAccepted s g),
              modes := s.modes ++ modeRec s g, modalAnn := s.modalAnn ++ modalAnnouncements s g }
   pend_clear := fun _ _ => by simp [chosen]
   putIdle := fun s _ h => by show applies (lay s.tyOf s.ty s.pt (lay s.tyOf s.ty s.pt s.g)) = false; rw [lay_idem _ _ _ s.tyS s.ptIdem]; exact h

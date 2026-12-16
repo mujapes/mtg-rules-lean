@@ -57,10 +57,11 @@ theorem put_modes (abil : GO → List GPat) (s : WG) (st : List (Nat × Nat)) :
 
 /-- THEOREM (603.3c): a waiting modal trigger is recorded with the mode its controller chose -/
 theorem put_mode_of (abil : GO → List GPat) (s : WG) (st : List (Nat × Nat)) (w : Waiting (Nat × Nat)) (m : Nat)
-    (hw : w ∈ s.pend) (hl : s.wlegal (lay s.tyOf s.ty s.pt s.g) w.ab = true) (hm : s.wmode (lay s.tyOf s.ty s.pt s.g) w.ab = some m) :
+    (hw : w ∈ s.pend)
+    (present : waitingControllerPresent (lay s.tyOf s.ty s.pt s.g) w.ctrl = true) (hl : s.wlegal (lay s.tyOf s.ty s.pt s.g) w.ab = true) (hm : s.wmode (lay s.tyOf s.ty s.pt s.g) w.ab = some m) :
     (w, m) ∈ ((wsys abil).withStack s st).modes := by
   rw [put_modes]; refine List.mem_append_right _ ?_
-  simp only [modeRec, List.mem_filterMap]; exact ⟨w, List.mem_filter.mpr ⟨hw, hl⟩, by simp [hm]⟩
+  simp only [modeRec, List.mem_filterMap]; exact ⟨w, List.mem_filter.mpr ⟨hw, by simp [waitingAccepted, present, hl]⟩, by simp [hm]⟩
 
 /-- THEOREM: non-modal triggers record nothing -/
 theorem put_nonmodal (s : WG) (g : Game) (h : ∀ k, s.wmode g k = none) : modeRec s g = [] := by
@@ -78,13 +79,13 @@ theorem nomode_not_put (abil : GO → List GPat) (s : WG) (w : Waiting (Nat × N
     (hl : s.wlegal (lay s.tyOf s.ty s.pt s.g) w.ab = false) : w ∉ (wsys abil).pend s := by
   intro h
   have h' := (chosen_perm s.g _).mem_iff.mp h
-  have := (List.mem_filter.mp h').2
-  rw [hl] at this; exact Bool.false_ne_true this
+  simpa [waitingAccepted, hl] using (List.mem_filter.mp h').2
 
 /-- THEOREM (603.3c): a waiting trigger with a legal mode (or not modal) is put as before -/
 theorem legal_put (abil : GO → List GPat) (s : WG) (w : Waiting (Nat × Nat)) (hw : w ∈ s.pend)
+    (present : waitingControllerPresent (lay s.tyOf s.ty s.pt s.g) w.ctrl = true)
     (hl : s.wlegal (lay s.tyOf s.ty s.pt s.g) w.ab = true) : w ∈ (wsys abil).pend s :=
-  (chosen_perm s.g _).mem_iff.mpr (List.mem_filter.mpr ⟨hw, hl⟩)
+  (chosen_perm s.g _).mem_iff.mpr (List.mem_filter.mpr ⟨hw, by simp [waitingAccepted, present, hl]⟩)
 
 /-- THEOREM (603.3c, 603.3d): the removed trigger is not logged as put on the stack, and gets no mode -/
 theorem nomode_not_logged (abil : GO → List GPat) (s : WG) (st : List (Nat × Nat)) (w : Waiting (Nat × Nat))
@@ -94,20 +95,21 @@ theorem nomode_not_logged (abil : GO → List GPat) (s : WG) (st : List (Nat × 
   · show w ∉ s.plog ++ s.pend.filter _
     intro h; rcases List.mem_append.mp h with h | h
     · exact hn h
-    · have := (List.mem_filter.mp h).2; rw [hl] at this; exact Bool.false_ne_true this
+    · simpa [waitingAccepted, hl] using (List.mem_filter.mp h).2
   · intro m h
     rw [put_modes, List.drop_left] at h
     simp only [modeRec, List.mem_filterMap] at h
     obtain ⟨x, hx, hm⟩ := h
     have hxl := (List.mem_filter.mp hx).2
     cases e : s.wmode (lay s.tyOf s.ty s.pt s.g) x.ab <;> simp [e] at hm
-    obtain ⟨rfl, -⟩ := hm; rw [hl] at hxl; exact Bool.false_ne_true hxl
+    obtain ⟨rfl, -⟩ := hm; simpa [waitingAccepted, hl] using hxl
 
 /-- THEOREM: when every trigger has a legal mode the window puts exactly what it put before R34 -/
-theorem all_legal (abil : GO → List GPat) (s : WG) (h : ∀ k, s.wlegal (lay s.tyOf s.ty s.pt s.g) k = true) :
+theorem all_legal (abil : GO → List GPat) (s : WG)
+    (h : ∀ w ∈ s.pend, waitingAccepted s (lay s.tyOf s.ty s.pt s.g) w = true) :
     (wsys abil).pend s = chosen s.g s.pend := by
   show chosen s.g (s.pend.filter _) = _
-  rw [List.filter_eq_self.mpr (fun w _ => h w.ab)]
+  rw [List.filter_eq_self.mpr h]
 
 /-- THEOREM (603.3c): the window still leaves nothing waiting before priority (117.5), removed or put -/
 theorem nomode_window_clear (abil : GO → List GPat) (n active : Nat) (s : WG) :
@@ -143,13 +145,35 @@ theorem modalTrigger_recorded (abil : GO → List GPat) (s : WG)
     (offered : (Nat × Nat) → Option (List Nat)) (choose : Game → (Nat × Nat) → Option Nat)
     (legal : Game → (Nat × Nat) → Nat → Bool) (st : List (Nat × Nat))
     (w : Waiting (Nat × Nat)) (modes : List Nat) (mode : Nat)
-    (hw : w ∈ s.pend) (hoffered : offered w.ab = some modes) (hm : mode ∈ modes)
+    (hw : w ∈ s.pend)
+    (present : waitingControllerPresent (lay s.tyOf s.ty s.pt s.g) w.ctrl = true) (hoffered : offered w.ab = some modes) (hm : mode ∈ modes)
     (hchoice : choose (lay s.tyOf s.ty s.pt s.g) w.ab = some mode)
     (hlegal : legal (lay s.tyOf s.ty s.pt s.g) w.ab mode = true)
     (hbase : s.wlegal (lay s.tyOf s.ty s.pt s.g) w.ab = true) :
     (w, mode) ∈ ((wsys abil).withStack (configureTriggerModes s offered choose legal) st).modes := by
-  apply put_mode_of abil (configureTriggerModes s offered choose legal) st w mode hw
+  apply put_mode_of abil (configureTriggerModes s offered choose legal) st w mode hw present
   · simp [configureTriggerModes, hoffered, hchoice, hm, hlegal, hbase]
   · simp [configureTriggerModes, hoffered, hchoice, hm, hlegal]
+
+theorem departed_trigger_not_put (abil : GO → List GPat) (s : WG) (w : Waiting (Nat × Nat))
+    (departed : waitingControllerPresent (lay s.tyOf s.ty s.pt s.g) w.ctrl = false) :
+    w ∉ (wsys abil).pend s := by
+  intro member
+  have accepted := List.mem_filter.mp ((chosen_perm s.g _).mem_iff.mp member)
+  simpa [waitingAccepted, departed] using accepted.2
+
+theorem departed_trigger_skips_stack_and_log :
+    let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+    let left : SB.Pl := { live with lost := true }
+    let liveTrigger : Waiting (Nat × Nat) := ⟨0, (9, 1)⟩
+    let leftTrigger : Waiting (Nat × Nat) := ⟨1, (10, 1)⟩
+    let state : WG :=
+      { g := { objs := [], pls := [live, left], fresh := 0 }
+        pend := [leftTrigger, liveTrigger] }
+    let system := wsys (fun _ => [])
+    let ready := system.pend state
+    ready.map Waiting.ab = [(9, 1)] ∧
+      ((system.withStack state (ready.map Waiting.ab)).plog.map Waiting.ab) = [(9, 1)] := by
+  simp [wsys, chosen, waitingAccepted, waitingControllerPresent, lay, setTY, setPT]
 
 end CR.WinTrigRules

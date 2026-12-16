@@ -149,6 +149,9 @@ theorem sbaFix_wlegal (abil) (s : WG) : (sbaFix (wsys abil).toSBASys s).wlegal =
 
 /-- the window puts every waiting ability that is not a modal trigger without a legal mode (603.3c, R34) -/
 theorem window_puts (abil) (n a : Nat) (s : WG) (w : Waiting (Nat × Nat)) (hw : w ∈ s.pend)
+    (present : waitingControllerPresent
+      (lay (sbaFix (wsys abil).toSBASys s).tyOf (sbaFix (wsys abil).toSBASys s).ty
+        (sbaFix (wsys abil).toSBASys s).pt (sbaFix (wsys abil).toSBASys s).g) w.ctrl = true)
     (hl : ∀ g, s.wlegal g w.ab = true) :
     w.ab ∈ (window (wsys abil) n a s).stack := by
   have h1 : w ∈ (sbaFix (wsys abil).toSBASys s).pend := by
@@ -162,7 +165,7 @@ theorem window_puts (abil) (n a : Nat) (s : WG) (w : Waiting (Nat × Nat)) (hw :
   unfold putWaiting
   apply foldl_push_mem
   refine .inr ⟨w, (List.mergeSort_perm _ _).mem_iff.mpr ((chosen_perm _ _).mem_iff.mpr (List.mem_filter.mpr ⟨h1, ?_⟩)), rfl⟩
-  rw [sbaFix_wlegal]; exact hl _
+  simp [waitingAccepted, present, sbaFix_wlegal, hl]
 
 /-- what the check move does to the stack: the window on the game -/
 theorem check_stack (R ctr cpy dest tgt legal X) (n ap : Nat) (cc : CC) :
@@ -194,7 +197,7 @@ theorem sbaFix_log (abil) (s : WG) :
 
 /-- THEOREM (603.3d): the window logs exactly the waiting abilities it puts on the stack -/
 theorem window_logs (abil) (n a : Nat) (s : WG) :
-    (window (wsys abil) n a s).plog = s.plog ++ (sbaFix (wsys abil).toSBASys s).pend.filter (fun w => (sbaFix (wsys abil).toSBASys s).wlegal (lay (sbaFix (wsys abil).toSBASys s).tyOf (sbaFix (wsys abil).toSBASys s).ty (sbaFix (wsys abil).toSBASys s).pt (sbaFix (wsys abil).toSBASys s).g) w.ab) ∧
+    (window (wsys abil) n a s).plog = s.plog ++ (sbaFix (wsys abil).toSBASys s).pend.filter (waitingAccepted (sbaFix (wsys abil).toSBASys s) (lay (sbaFix (wsys abil).toSBASys s).tyOf (sbaFix (wsys abil).toSBASys s).ty (sbaFix (wsys abil).toSBASys s).pt (sbaFix (wsys abil).toSBASys s).g)) ∧
     (window (wsys abil) n a s).ann = s.ann := by
   have := sbaFix_log abil s
   show (sbaFix (wsys abil).toSBASys s).plog ++ _ = _ ∧ _ = _
@@ -444,6 +447,9 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
       o.p.ctrl cc.c.ps.holder = true)
     (hc : cc.c.ps.holder ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
     (hk : k ∈ wardCosts (GameValidAll.phEnd (capply R ctr cpy dest tgt legal X m cc).c.ps.s.g) o)
+    (present : let moved := capply R ctr cpy dest tgt legal X m cc
+      let announced := annW tgt legal (tchPrune R.trinst (withEvs moved (moveEvents tgt m cc moved)))
+      waitingControllerPresent (fcRound R ctr cpy dest tgt legal X ap cc announced).c.ps.s.g o.p.ctrl = true)
     (hwl : ∀ g e, (capply R ctr cpy dest tgt legal X m cc).c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
     (hwi : ∀ g e, (capply R ctr cpy dest tgt legal X m cc).c.ps.s.wif (o.p.id, wardKey e k) g = true) :
     (o.p.id, wardKey (ecode (x.1, (putTs tgt (capply R ctr cpy dest tgt legal X m cc) x).1)) k) ∈
@@ -454,8 +460,9 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
   refine fcAgain_keeps _ _ _ _ _ _ _ _ _ _ ?_ (ward_not_bad _ _ _ _ (by simp [isWard, wardKey, wardRaw]; omega))
   unfold fcRound
   rw [check_stack]
+  simp only [moveEvents, noDamage, List.append_nil] at present
   generalize capply R ctr cpy dest tgt legal X m cc = c1 at *
-  refine window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode (x.1, (putTs tgt c1 x).1)) k)⟩ ?_ (fun g => hwl g _)
+  refine window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode (x.1, (putTs tgt c1 x).1)) k)⟩ ?_ present (fun g => hwl g _)
   have he := List.mem_append_left
     (castCompletionEvents m cc c1 ++
       (expenditureEvents (castCompletionEvents m cc c1) cc.c c1.c ++
@@ -500,13 +507,14 @@ theorem ward_on_trigger (R ctr cpy dest tgt legal X ap) (c3 : CC) (w : Waiting (
     (hc : w.ctrl ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
     (hk : k ∈ wardCosts (GameValidAll.phEnd c3.c.ps.s.g) o)
     (hok : trigOK (wtg tgt (tchPrune R.trinst c3).c.ps.s (c3.c.ps.s.ann + j) w) legal c3.c.ps.s.g w = true)
+    (present : waitingControllerPresent (fcAgain R ctr cpy dest tgt legal X ap c3).c.ps.s.g o.p.ctrl = true)
     (hwl : ∀ g e, c3.c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
     (hwi : ∀ g e, c3.c.ps.s.wif (o.p.id, wardKey e k) g = true) :
     (o.p.id, wardKey (ecode (w.ab.1, c3.c.ps.s.efresh + j + 1)) k) ∈ (fcAgain R ctr cpy dest tgt legal X ap c3).c.ps.s.stack := by
   have he := annEvs_obj tgt legal (tchPrune R.trinst c3).c.ps.s w j hl o.p.id ht hok
   unfold fcAgain fcRound
   rw [check_stack]
-  refine window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode (w.ab.1, c3.c.ps.s.efresh + j + 1)) k)⟩ ?_ (fun g => hwl g _)
+  refine window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode (w.ab.1, c3.c.ps.s.efresh + j + 1)) k)⟩ ?_ present (fun g => hwl g _)
   simp only [trigC, annW, withEvs, setGame, tchPrune, List.mem_append]
   refine .inr (.inl (List.mem_filter.mpr ⟨trigNew_keeps _ _ _ _ _ _ _ ?_ (hno _), by simpa using hwi _ _⟩))
   refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ w.ab.1 _ _ o k ho hb hc (by
@@ -554,6 +562,9 @@ theorem ward_on_cast (R ctr cpy dest tgt legal X ap) (pl i : Nat) (cc : CC) (x :
       o.p.ctrl cc.c.ps.holder = true)
     (hc : cc.c.ps.holder ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
     (hk : k ∈ wardCosts (GameValidAll.phEnd (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.g) o)
+    (present : let moved := capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc
+      let announced := annW tgt legal (tchPrune R.trinst (withEvs moved (moveEvents tgt (CMove.t (.base (.cast pl i))) cc moved)))
+      waitingControllerPresent (fcRound R ctr cpy dest tgt legal X ap cc announced).c.ps.s.g o.p.ctrl = true)
     (hwl : ∀ g e, (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
     (hwi : ∀ g e, (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.wif (o.p.id, wardKey e k) g = true) :
     (o.p.id, wardKey (ecode (x.1, 0)) k) ∈ (fcAct R ctr cpy dest tgt legal X ap (.t (.base (.cast pl i))) cc).c.ps.s.stack :=
@@ -575,7 +586,7 @@ theorem ward_on_cast (R ctr cpy dest tgt legal X ap) (pl i : Nat) (cc : CC) (x :
         absorb, absorbA, absorbB, keepPriorAttackers, retireWalkerControlTargets, pruneChangedCreatureControllers,
         logC, setGame, CMove.apply0, TMove.applyT,
         TMove.apply, declEvs, List.append_nil, ite_self, before, costIn] using hmove
-    have h := ward_in_loop R ctr cpy dest tgt legal X ap (CMove.t (.base (.cast pl i))) cc x o k rfl hs hev (by simp [putTs, hsp, ht]) ho hb within hc hno hk hwl hwi
+    have h := ward_in_loop R ctr cpy dest tgt legal X ap (CMove.t (.base (.cast pl i))) cc x o k rfl hs hev (by simp [putTs, hsp, ht]) ho hb within hc hno hk present hwl hwi
     simpa [putTs, hsp] using h
 
 end CR.TargetEvents

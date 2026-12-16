@@ -42,10 +42,13 @@ private theorem replToken_HKD (p : SB.Perm) : HKD (replToken p) := by
   intro n
   refine ⟨?_, rep_HKD (.token p) trivial n⟩
   intro g
-  unfold tokenCreationWriteBack ReplGame.wbG
+  unfold tokenCreationWriteBack
   split
   · exact HK.refl _
-  · exact ⟨rfl, rfl, by simp [rTag, KwSneak.sneakTgtTag]⟩
+  · unfold ReplGame.wbG
+    split
+    · exact HK.refl _
+    · exact ⟨rfl, rfl, by simp [rTag, KwSneak.sneakTgtTag]⟩
 
 /-! ## HKD -/
 
