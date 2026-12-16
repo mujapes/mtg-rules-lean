@@ -571,11 +571,20 @@ def turnUpX (g : Game) (i : Nat) : Nat :=
   ((g.ext turnUpXTag).find? (fun row => row.head? == some (i : Int))).map
     (fun row => (row.getD 1 0).toNat) |>.getD 0
 
+def attachedFaceComponent (g : Game) (permanent component : Nat) : Bool :=
+  g.objs.any (fun o => o.p.id == component && o.partOf == some permanent)
+
+def withoutFaceDownGroup (g : Game) (permanent : Nat) : List (Nat × (Int × Int) × Nat) :=
+  g.down.filter (fun row => row.1 != permanent && !attachedFaceComponent g permanent row.1)
+
+def instantOrSorceryComponent (g : Game) (permanent : Nat) : Bool :=
+  g.objs.any (fun o => o.partOf == some permanent && (o.nrm.getD o.p).nonperm)
+
 /-- 708.8: turn a permanent face up in place, using the front face of a
 double-faced card and giving the permanent a new timestamp. -/
 def upG (g : Game) (i : Nat) (choice : Option Nat := none) : Game :=
   StickerClock.renew
-    { g with down := g.down.filter (·.1 != i), tback := g.tback.filter (·.1 != i),
+    { g with down := withoutFaceDownGroup g i, tback := g.tback.filter (·.1 != i),
              objs := stampG g i, fresh := g.fresh + 1,
              ext := fun tag => if tag = turnUpXTag then
                match choice with
@@ -595,7 +604,7 @@ theorem turnUpX_chosen (g : Game) (i x : Nat) : turnUpX (upG g i (some x)) i = x
 that pl controls, and its own turn-face-up procedure is available and paid (Rules.mayUp) -/
 def upOK (R : Rules) (g : Game) (pl i : Nat) : Bool :=
   g.down.any (·.1 == i) && g.objs.any (fun o => o.p.id == i && onBf o && o.p.ctrl == pl) && R.mayUp g i &&
-    !(g.objs.any fun o => o.p.id == i && onBf o && o.p.nonperm)   -- W2 (701.40g, 701.58g): a face-down permanent represented by an instant or sorcery card is revealed and stays face down
+    !(g.objs.any fun o => o.p.id == i && onBf o && o.p.nonperm) && !instantOrSorceryComponent g i   -- W2 (701.40g, 701.58g): a face-down permanent represented by an instant or sorcery card is revealed and stays face down
 
 /-- 702.37e/702.168d (R23, GAPS 315c): paying the turn-face-up cost from pl's pool (601.2h-style, 116.2b) -/
 def upPay (R : Rules) (c : CS) (pl i : Nat) : Option Mana := CR.Gm.payS c pl (R.upCost c.ps.s.g i)   -- 107.4h (R27, GAPS 314): {S} needs snow mana

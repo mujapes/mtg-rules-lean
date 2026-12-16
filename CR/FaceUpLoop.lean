@@ -16,7 +16,9 @@ namespace CR.FaceUpLoop
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 
 /-- the loop's face-up edit is the face-down module's turnUp on the face-down record -/
-theorem upG_eq_turnUp (g : Game) (i : Nat) : (upG g i).down = (Gm.turnUp g i).down := rfl
+theorem upG_eq_turnUp (g : Game) (i : Nat) (single : ∀ j, attachedFaceComponent g i j = false) :
+    (upG g i).down = (Gm.turnUp g i).down := by
+  simp [upG, StickerClock.renew, withoutFaceDownGroup, turnUp, single]
 
 /-- 708.8: same objects in the same zones (no zone change, so no new object, 400.7) and no event (no ETB) -/
 theorem upG_objs (g : Game) (i : Nat) :
@@ -63,26 +65,41 @@ theorem upG_ts_other (g : Game) (i : Nat) (o : GO) (ho : o ∈ (upG g i).objs) (
 
 /-- 708.8: after the action i is no longer face down -/
 theorem upG_up (g : Game) (i : Nat) : (upG g i).down.any (·.1 == i) = false := by
-  simp only [upG, StickerClock.renew, List.any_eq_false, List.mem_filter]
-  intro x hx; simpa using hx.2
+  simp only [upG, StickerClock.renew, withoutFaceDownGroup, List.any_eq_false, List.mem_filter, Bool.and_eq_true]
+  intro x hx; simpa using hx.2.1
 
-/-- other face-down permanents stay face down with the same profile -/
-theorem upG_other (g : Game) (i j : Nat) (h : j ≠ i) : downOf (upG g i) j = downOf g j := by
+/-- Objects outside this merged permanent retain their face-down profiles. -/
+theorem upG_other (g : Game) (i j : Nat) (h : j ≠ i)
+    (other : attachedFaceComponent g i j = false) : downOf (upG g i) j = downOf g j := by
   have key : ∀ l : List (Nat × (Int × Int) × Nat),
-      (l.filter (·.1 != i)).find? (·.1 == j) = l.find? (·.1 == j) := by
-    intro l; induction l with
+      (l.filter (fun row => row.1 != i && !attachedFaceComponent g i row.1)).find? (·.1 == j) =
+        l.find? (·.1 == j) := by
+    intro l
+    induction l with
     | nil => rfl
     | cons x xs ih =>
       by_cases hx : x.1 = j
-      · have : x.1 ≠ i := by omega
-        simp [List.filter_cons, List.find?_cons, hx, this, h]
-      · have hij' : (i == j) = false := by simp; omega
-        by_cases hi : x.1 = i <;> simp [List.filter_cons, List.find?_cons, hx, hi, ih, hij']
-  simp only [downOf, upG, StickerClock.renew, key]
+      · simp [List.filter_cons, List.find?_cons, hx, h, other]
+      · cases keep : (x.1 != i && !attachedFaceComponent g i x.1) <;>
+          simp [List.filter_cons, List.find?_cons, hx, keep, ih]
+  simp only [downOf, upG, StickerClock.renew, withoutFaceDownGroup, key]
+
+theorem upG_component_face_up (g : Game) (i j : Nat) (part : attachedFaceComponent g i j = true) :
+    downOf (upG g i) j = none := by
+  simp only [downOf, upG, StickerClock.renew, withoutFaceDownGroup]
+  rw [Option.map_eq_none_iff]
+  apply List.find?_eq_none.mpr
+  intro row mem
+  have kept := (List.mem_filter.mp mem).2
+  by_cases atComponent : row.1 = j
+  · simp [atComponent, part] at kept
+  · simp [atComponent]
 
 /-- 708.8 with 708.2: turned face up, its base characteristics are the printed ones again -/
-theorem up_printed (base : Nat → Int × Int) (g : Game) (i : Nat) : baseFD base (upG g i) i = base i :=
-  up_base base g i
+theorem up_printed (base : Nat → Int × Int) (g : Game) (i : Nat) : baseFD base (upG g i) i = base i := by
+  have absent : ((upG g i).down.find? (·.1 == i)) = none := by
+    exact List.find?_eq_none.mpr (List.any_eq_false.mp (upG_up g i))
+  simp [baseFD, downOf, absent]
 
 /-- 116.2b: the action uses no stack: the board edit leaves the stack and the priority holder as they are -/
 theorem up_no_stack (c : CS) (i : Nat) :
@@ -167,13 +184,31 @@ theorem revealFailedTurn_only_reveal (g : Game) (source : Nat) :
   unfold revealFailedTurn RevealLoop.revealOne
   split <;> simp_all [Ext.emit, Ext.put]
 
+/-- 731.2g: reveal the represented cards without turning the
+merged permanent or any of its components face up. -/
+def revealBlockedTurn (g : Game) (source : Nat) : Game :=
+  let components := (g.objs.filter (fun o => o.partOf == some source)).map (·.p.id)
+  components.foldl RevealLoop.revealOne (revealFailedTurn g source)
+
+theorem revealBlockedTurn_book (source : Nat) : BookOnly (fun g => revealBlockedTurn g source) := by
+  intro g
+  let original := revealFailedTurn g source
+  have root := revealFailedTurn_book source g
+  have components := RevealLoop.foldl_book
+    ((g.objs.filter (fun o => o.partOf == some source)).map (·.p.id)) original
+  exact ⟨components.1.trans root.1,
+    Nat.le_trans root.2.1 (Nat.le_of_eq components.2.1.symm),
+    components.2.2.1.trans root.2.2.1,
+    components.2.2.2.1.trans root.2.2.2.1,
+    components.2.2.2.2.1.trans root.2.2.2.2⟩
+
 def turnPermanentUp (source : Nat) : EffI :=
   .look (fun g =>
     if downNow g source then
-      ((findBf g source).map fun o => if (turnPrintedFace o).nonperm then 1 else 2).getD 0
+      ((findBf g source).map fun o => if (turnPrintedFace o).nonperm || instantOrSorceryComponent g source then 1 else 2).getD 0
     else 0) fun action =>
       if action = 2 then turnByEffect source
-      else if action = 1 then .book (fun g => revealFailedTurn g source) (revealFailedTurn_book source)
+      else if action = 1 then .book (fun g => revealBlockedTurn g source) (revealBlockedTurn_book source)
       else .prims 0 []
 
 /-- 708.11: read the characteristics the permanent would have face up,
@@ -182,7 +217,7 @@ turn procedure then checks that the same permanent can still turn. -/
 def turnPermanentUpAs (source : Nat) (instruction : SB.Perm → EffI) : EffI :=
   .lookToken (fun g => do
     let card ← findBf g source
-    if downNow g source && !(turnPrintedFace card).nonperm then
+    if downNow g source && !(turnPrintedFace card).nonperm && !instantOrSorceryComponent g source then
       let faceUp := upG g source
       (findBf faceUp source).map fun permanent => l1 faceUp permanent.p
     else none) fun profile =>
@@ -193,24 +228,31 @@ def turnPermanentUpAs (source : Nat) (instruction : SB.Perm → EffI) : EffI :=
 theorem turn_as_instruction_first (g : Game) (source : Nat) (instruction : SB.Perm → EffI)
     (card permanent : GO) (down : downNow g source = true) (found : findBf g source = some card)
     (valid : (turnPrintedFace card).nonperm = false)
+    (components : instantOrSorceryComponent g source = false)
     (prospective : findBf (upG g source) source = some permanent) :
     let faceUp := upG g source
     let after := (ReplGame.replT (instruction (l1 faceUp permanent.p))).run g
     (ReplGame.replT (turnPermanentUpAs source instruction)).run g =
       (ReplGame.replT (turnPermanentUp source)).run after := by
-  simp [turnPermanentUpAs, ReplGame.replT, EffI.run, found, down, valid, prospective]
+  simp [turnPermanentUpAs, ReplGame.replT, EffI.run, found, down, valid, components, prospective]
 
 theorem turn_as_failed_reveals (g : Game) (source : Nat) (instruction : SB.Perm → EffI)
     (card : GO) (down : downNow g source = true) (found : findBf g source = some card)
     (nonpermanent : (turnPrintedFace card).nonperm = true) :
-    (turnPermanentUpAs source instruction).run g = revealFailedTurn g source := by
+    (turnPermanentUpAs source instruction).run g = revealBlockedTurn g source := by
   simp [turnPermanentUpAs, turnPermanentUp, EffI.run, found, down, nonpermanent]
 
 theorem turn_instant_or_sorcery_reveals (g : Game) (source : Nat) (o : GO)
     (down : downNow g source = true) (found : findBf g source = some o)
     (nonpermanent : (turnPrintedFace o).nonperm = true) :
-    (turnPermanentUp source).run g = revealFailedTurn g source := by
+    (turnPermanentUp source).run g = revealBlockedTurn g source := by
   simp [turnPermanentUp, EffI.run, down, found, nonpermanent]
+
+theorem instant_or_sorcery_component_reveals (g : Game) (source : Nat) (card : GO)
+    (down : downNow g source = true) (found : findBf g source = some card)
+    (blocked : instantOrSorceryComponent g source = true) :
+    (turnPermanentUp source).run g = revealBlockedTurn g source := by
+  simp [turnPermanentUp, EffI.run, down, found, blocked]
 
 theorem revealFailedTurn_keeps_face (g : Game) (source : Nat) :
     (revealFailedTurn g source).down = g.down ∧ (revealFailedTurn g source).fresh = g.fresh := by
@@ -227,7 +269,12 @@ private def liveHost (g : Game) (o : GO) : SB.Perm :=
 /-- An eligible attachment is checked using the prospective face-up Aura.
 This is an attachment choice, so protection matters but target restrictions
 such as shroud do not. -/
-private def auraAllowedFaceUp (faceUp : Game) (source : Nat) (target : Tgt) : Bool :=
+private theorem revealBlockedTurn_keeps_down (g : Game) (source : Nat) :
+    (revealBlockedTurn g source).down = g.down := by
+  unfold revealBlockedTurn
+  exact (RevealLoop.foldl_book _ _).2.2.2.2.2.trans (revealFailedTurn_keeps_face g source).1
+
+def auraAllowedFaceUp (faceUp : Game) (source : Nat) (target : Tgt) : Bool :=
   (findBf faceUp source).any fun o =>
     let aura := { l1 faceUp o.p with ctrl := ctlLive faceUp o }
     aura.aura && !(faceUp.out.any (·.1 == source)) &&
@@ -303,7 +350,8 @@ private theorem attachIfNew_run (g : Game) (source : Nat) (target : Tgt) :
 /-- Use for an effect that turns a permanent face up and permits a legal
 attachment for the resulting Aura. With no legal host, only the turn happens. -/
 def turnUpAura (source key : Nat) : EffI :=
-  .look (fun g => if downNow g source && (findBf g source).any (fun o => !(turnPrintedFace o).nonperm) then
+  .look (fun g => if downNow g source && (findBf g source).any (fun o => !(turnPrintedFace o).nonperm) &&
+      !instantOrSorceryComponent g source then
     match auraTurnChoice g source key with
     | some (.obj target) => 2 * target + 2
     | some (.pl player) => 2 * player + 3
@@ -316,6 +364,7 @@ def turnUpAura (source key : Nat) : EffI :=
 
 theorem turnUpAura_attaches (g : Game) (source key : Nat) (target : Tgt)
     (down : downNow g source = true) (permanent : (findBf g source).any (fun o => !(turnPrintedFace o).nonperm) = true)
+    (components : instantOrSorceryComponent g source = false)
     (chosen : auraTurnChoice g source key = some target) :
     let up := turnUpLogged g source
     (turnUpAura source key).run g =
@@ -325,11 +374,11 @@ theorem turnUpAura_attaches (g : Game) (source key : Nat) (target : Tgt)
   | obj id =>
     have parity : (2 * id + 2) % 2 = 0 := by omega
     have positive : 2 * id + 2 ≠ 1 := by omega
-    simp [turnUpAura, EffI.run, down, permanent, chosen, parity, positive, turnByEffect_run, attachIfNew_run]
+    simp [turnUpAura, EffI.run, down, permanent, components, chosen, parity, positive, turnByEffect_run, attachIfNew_run]
   | pl player =>
     have parity : (2 * player + 3) % 2 = 1 := by omega
     have index : (2 * player + 3) / 2 - 1 = player := by omega
     have positive : 2 * player + 3 ≠ 1 := by omega
-    simp [turnUpAura, EffI.run, down, permanent, chosen, parity, index, positive, turnByEffect_run, attachIfNew_run]
+    simp [turnUpAura, EffI.run, down, permanent, components, chosen, parity, index, positive, turnByEffect_run, attachIfNew_run]
 
 end CR.FaceUpLoop

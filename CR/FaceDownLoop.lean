@@ -73,10 +73,20 @@ private theorem downStamp_kept (i : Nat) (g : Game) : Kept (downStamp i g) := by
   unfold downStamp
   split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
+private def newlyHiddenComponents (g : Game) (i : Nat) : List Nat :=
+  (g.objs.filter (fun o => o.partOf == some i && (downOf g o.p.id).isNone)).map (·.p.id)
+
+private def hideGroup (i : Nat) (prof : (Int × Int) × Nat) (g : Game) : Game :=
+  let hidden := turnDown g i prof
+  let components := newlyHiddenComponents g i
+  { hidden with
+    down := hidden.down ++ components.map (fun component => (component, prof))
+    fresh := g.fresh + 1
+    dkwp := g.dkwp.filter (fun row => row.1 != i && !components.contains row.1) }
+
 private def downBook (i : Nat) (prof : (Int × Int) × Nat) (g : Game) : Game :=
   if canTurnDown g i then
-    StickerClock.renew
-      { turnDown g i prof with fresh := g.fresh + 1, dkwp := g.dkwp.filter (·.1 != i) } i
+    StickerClock.renew (hideGroup i prof g) i
   else g
 
 /-- 708.2b/613.7f: turning a face-up permanent face down consumes a timestamp. -/
@@ -89,8 +99,8 @@ def faceDownE (i : Nat) (prof : (Int × Int) × Nat) : EffI :=
       split
       · have h := turnDown_book i prof g
         have clock : g.fresh + 1 ≤ (StickerClock.renew
-            { turnDown g i prof with fresh := g.fresh + 1, dkwp := g.dkwp.filter (·.1 != i) } i).fresh := by
-          simp [StickerClock.renew]
+            (hideGroup i prof g) i).fresh := by
+          simp [StickerClock.renew, hideGroup]
         exact ⟨h.1, Nat.le_trans (Nat.le_succ _) clock, h.2.2⟩
       · simp)
 
@@ -112,10 +122,10 @@ theorem faceDown_timestamp (g : Game) (i : Nat) (prof : (Int × Int) × Nat) (o 
   refine ⟨?_, ?_, ?_⟩
   · refine List.mem_map.mpr ⟨o, ho, ?_⟩
     simp [downStamp, hc, hi, hb]
-  · simpa only [genRun, downBook, hc, ite_true] using
+  · simpa only [genRun, downBook, hc, ite_true, hideGroup] using
       StickerClock.renew_fresh_le
-        { turnDown g i prof with fresh := g.fresh + 1, dkwp := g.dkwp.filter (·.1 != i) } i
-  · simp [genRun, downBook, hc, turnDown_new _ _ _ hd, downOf, StickerClock.renew]
+        (hideGroup i prof g) i
+  · simp [genRun, downBook, hc, hideGroup, turnDown_new _ _ _ hd, downOf, StickerClock.renew]
 
 /-- 708.3: turning a permanent face down leaves object identities and zones intact. -/
 theorem faceDown_idz (g : Game) (i : Nat) (prof : (Int × Int) × Nat) :
@@ -134,11 +144,49 @@ theorem faceDown_evs (g : Game) (i : Nat) (prof : (Int × Int) × Nat) :
 /-- A new face-down profile with no keyword parameters does not inherit an old profile's parameters. -/
 theorem faceDown_params (g : Game) (i : Nat) (prof : (Int × Int) × Nat)
     (allowed : canTurnDown g i = true) : downKwp ((faceDownE i prof).run g) i = [] := by
-  have missing : (g.dkwp.filter (·.1 != i)).find? (·.1 == i) = none := by
+  have missing : (g.dkwp.filter (fun row => row.1 != i && !(newlyHiddenComponents g i).contains row.1)).find?
+      (·.1 == i) = none := by
     rw [List.find?_eq_none]
     intro row mem
-    simpa using (List.mem_filter.mp mem).2
-  simp [faceDownE, EffI.run, genRun, downBook, allowed, downKwp, missing, StickerClock.renew]
+    have kept := (List.mem_filter.mp mem).2
+    simp only [Bool.and_eq_true] at kept
+    simpa using kept.1
+  simp only [faceDownE, EffI.run, genRun, downBook, allowed, ite_true, hideGroup, downKwp, StickerClock.renew]
+  rw [missing]
+  rfl
+
+theorem face_down_hides_component (g : Game) (i : Nat) (prof : (Int × Int) × Nat)
+    (allowed : canTurnDown g i = true) (component : GO)
+    (present : component ∈ g.objs) (part : component.partOf = some i) :
+    downNow ((faceDownE i prof).run g) component.p.id = true := by
+  change downNow (downBook i prof g) component.p.id = true
+  unfold downBook
+  rw [ite_eq_left allowed]
+  cases already : downOf g component.p.id with
+  | none =>
+    have claimed : component.p.id ∈ newlyHiddenComponents g i :=
+      List.mem_map_of_mem (List.mem_filter.mpr ⟨present, by simp [part, already]⟩)
+    have logged : (component.p.id, prof) ∈
+        (newlyHiddenComponents g i).map (fun id => (id, prof)) := List.mem_map_of_mem claimed
+    unfold downNow hideGroup StickerClock.renew
+    exact List.any_eq_true.mpr ⟨_, List.mem_append_right _ logged, by simp⟩
+  | some old =>
+    have oldRow : (component.p.id, old) ∈ g.down := by
+      unfold downOf at already
+      obtain ⟨row, found, properties⟩ := Option.map_eq_some_iff.mp already
+      have selected : (row.1 == component.p.id) = true :=
+        List.find?_some (p := fun entry : Nat × (Int × Int) × Nat => entry.1 == component.p.id) found
+      have same : row.1 = component.p.id := beq_iff_eq.mp selected
+      have member := List.mem_of_find?_eq_some found
+      cases row
+      simp_all
+    have preserved : (component.p.id, old) ∈ (turnDown g i prof).down := by
+      unfold turnDown
+      split
+      · exact oldRow
+      · exact List.mem_cons_of_mem _ oldRow
+    unfold downNow hideGroup StickerClock.renew
+    exact List.any_eq_true.mpr ⟨_, List.mem_append_left _ preserved, by simp⟩
 
 private theorem faceDown_blocked (g : Game) (i : Nat) (prof : (Int × Int) × Nat)
     (h : canTurnDown g i = false) : (faceDownE i prof).run g = g := by
