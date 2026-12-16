@@ -93,6 +93,14 @@ def offerMadnessCast (player card : Nat) (cost : Cost) (variableSymbols : Nat :=
 
 def madnessFlagsTag : Nat := 208
 
+private def registeredMadnessSlot (g : Game) (flag : Nat) : Option Nat :=
+  (g.ext madnessFlagsTag).findSome? fun
+    | [registered, index] =>
+      if registered == Int.ofNat flag && 0 ≤ index &&
+          (g.kwT[index.toNat]?).any (fun row => row.flag == flag && row.zone == .exile)
+      then some index.toNat else none
+    | _ => none
+
 /-- A discard uses the affected player's choice only when several live
 registered madness instances are available. The first is the default. -/
 def madnessDiscardChoiceKey (card : Nat) : Nat := 2 ^ 61 + card
@@ -101,7 +109,7 @@ def madnessDiscardOptions (g : Game) (player card : Nat) : List (Nat × Nat) :=
   match findHand g player card with
   | none => []
   | some o => ((kwP6 g o).filter fun (flag, key) =>
-      key < 1024 && (g.ext madnessFlagsTag).contains [Int.ofNat flag]).eraseDups
+      key < 1024 && (registeredMadnessSlot g flag).isSome).eraseDups
 
 def discardWithRegisteredMadness (player card : Nat) : EffI :=
   ReplGame.lookL (fun g =>
@@ -120,8 +128,7 @@ theorem discardWithRegisteredMadness_no_option (g : Game) (player card : Nat)
 the card data's alternative-cost table. -/
 def configureMadness (rules : Rules) (g : Game) (flag : Nat) (cost : Nat → Cost)
     (variableSymbols : Nat → Nat := fun _ => 0) : Option (Rules × Game) :=
-  let registered := (g.ext madnessFlagsTag).contains [Int.ofNat flag]
-  let installed := if registered then g.kwT.findIdx? (fun row => row.flag == flag && row.zone == .exile) else none
+  let installed := registeredMadnessSlot g flag
   let index := installed.getD g.kwT.length
   let effect := fun key =>
     if isKT key && !isGT key && ktJ key == index then
@@ -129,8 +136,8 @@ def configureMadness (rules : Rules) (g : Game) (flag : Nat) (cost : Nat → Cos
     else rules.eff key
   if index < 64 ∧ rules.table.n ≤ 64 then
     let rows := if installed.isSome then g.kwT else g.kwT ++ [madnessRow flag]
-    let ext := fun tag => if tag = madnessFlagsTag && !registered then
-      g.ext tag ++ [[Int.ofNat flag]] else g.ext tag
+    let ext := fun tag => if tag = madnessFlagsTag && installed.isNone then
+      g.ext tag ++ [[Int.ofNat flag, Int.ofNat index]] else g.ext tag
     some ({ rules with eff := effect }, { g with kwT := rows, ext })
   else none
 
@@ -186,10 +193,13 @@ private def madnessExample : Game :=
       cost := fun _ => { colored := { u := 4 }, generic := 0 }, sorc := fun _ => true,
       ab := fun _ => [], mab := fun _ => [], main := false }
   let unconfigured := { madnessExample with
-    pls := madnessExample.pls ++ madnessExample.pls, kwT := [],
+    pls := madnessExample.pls ++ madnessExample.pls,
+    kwT := [{ flag := 260, zone := .exile, pat := fun _ _ _ _ => none }],
     objs := madnessExample.objs.map fun o => { o with p := { o.p with kwp := o.p.kwp ++ [(260, 1)] } } }
   let price (key : Nat) : Cost := ⟨{ r := key + 1 }, 0, 0, {}⟩
-  (configureMadness rules unconfigured 260 price (fun key => key)).any fun (rules, prepared) =>
+  let configured := (configureMadness rules unconfigured 260 price (fun key => key)).bind fun (r, g) =>
+    configureMadness r g 260 price (fun key => key)
+  configured.any fun (rules, prepared) =>
     let before := { prepared with picks := fun key => if key = (0, madnessDiscardChoiceKey 1) then 1 else 0 }
     let exiled := (CR.ReplGame.replT (discardWithRegisteredMadness 0 1)).run before
     let waiting := fires rules.abil before exiled (madnessExiledEvent 2 260 1)
@@ -213,8 +223,8 @@ private def madnessExample : Game :=
     let events := after.evs.drop g.evs.length
     let followup := CR.ReplGame.replT
       (CR.ZoneFind.withMadnessPublicSuccessor 2 events (fun id => .move id .exile))
-    madnessDiscardOptions before 0 1 == [(260, 0), (260, 1)] &&
-      waiting.map (fun w => ktP w.ab) == [1] && waitF offer &&
+    before.kwT.length == 2 && madnessDiscardOptions before 0 1 == [(260, 0), (260, 1)] &&
+      waiting.map (fun w => (ktJ w.ab, ktP w.ab)) == [(1, 1)] && waitF offer &&
       (objById cast.cc.c.ps.s.g 3).any (fun o => o.zone == .stack) &&
       (cast.cc.c.pools.getD 0 {}).total == 0 && !waitF cast &&
       (objById unpaid.cc.c.ps.s.g 2).any (fun o => o.zone == .exile) && waitF unpaid &&
