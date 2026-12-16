@@ -101,28 +101,23 @@ private def physicalIncubator (frontName id : Nat) (g : Game) : Bool :=
   (objById g id).any (fun o =>
     onBf o && o.token && o.lay == Lay.tdfc && o.nrm.any (·.name == frontName) && !o.alt.isEmpty)
 
-private def wearIncubatorBack (id : Nat) (g : Game) (o : GO) : GO :=
+private def refreshIncubatorCounters (id : Nat) (g : Game) (o : GO) : GO :=
   if o.p.id == id && onBf o && TransformLoop.backUp g id &&
-      !TransformFace.hasTransformComponents g id then
-    match o.alt.head? with
-    | none => o
-    | some back =>
-      let p := wear back o.p
-      { o with p := { p with power := p.plus - p.minus, tough := (p.plus : Int) - p.minus } }
+      !TransformFace.hasTransformComponents g id && o.cvo.isNone then
+    { o with p := { o.p with power := o.p.plus - o.p.minus, tough := (o.p.plus : Int) - o.p.minus } }
   else o
 
-private theorem wearIncubatorBack_kept (id : Nat) (g : Game) : Kept (wearIncubatorBack id g) := by
+private theorem refreshIncubatorCounters_kept (id : Nat) (g : Game) :
+    Kept (refreshIncubatorCounters id g) := by
   intro o
-  unfold wearIncubatorBack
-  split
-  · split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  unfold refreshIncubatorCounters
+  split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 def transformIncubator (frontName id : Nat) : EffI :=
   let allowed := fun g => physicalIncubator frontName id g && !TransformLoop.backUp g id && !downNow g id
   .look (fun g => if allowed g then 1 else 0) fun can =>
     if can = 1 then .seq (TransformFace.physicalFaceTurn (fun g t => t == id && allowed g) (fun _ _ => none) id)
-      (.gen (wearIncubatorBack id) (fun g => g) (wearIncubatorBack_kept id)
+      (.gen (refreshIncubatorCounters id) (fun g => g) (refreshIncubatorCounters_kept id)
         (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
     else .prims 0 []
 

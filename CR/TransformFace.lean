@@ -275,13 +275,66 @@ def physicalTurnAllowed (g : Game) (id : Nat) : Bool :=
   !(g.out.any (·.1 == id)) &&
     (findBf g id).any (fun o => (nextMergedFace g o).isSome)
 
+private def physicalSingleFace (g : Game) (id : Nat) (converted : Bool) : Option SB.Perm :=
+  if canTurnOver physicalTurnAllowed g id converted then
+    (findBf g id).bind (nextMergedFace g)
+  else none
+
+private def physicalSingleObject (id : Nat) (converted : Bool) (g : Game) (o : GO) : GO :=
+  if o.p.id == id && onBf o then
+    match physicalSingleFace g id converted, o.cvo with
+    | some face, none => { o with p := { wear face o.p with ts := g.fresh } }
+    | some face, some own =>
+      { o with cvo := some (wear face own), p := { o.p with ts := g.fresh } }
+    | none, _ => o
+  else o
+
+private theorem physicalSingleObject_kept (id : Nat) (converted : Bool) (g : Game) :
+    Kept (physicalSingleObject id converted g) := by
+  intro o
+  unfold physicalSingleObject
+  split
+  · cases physicalSingleFace g id converted <;> cases o.cvo <;> simp [wear]
+  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+private def physicalSingleBook (id : Nat) (converted : Bool) (g : Game) : Game :=
+  if (physicalSingleFace g id converted).isSome then
+    StickerClock.renew { turnOverG true g id with
+      evs := g.evs ++ [faceTurnEvent id converted], fresh := g.fresh + 1 } id
+  else g
+
+private theorem physicalSingleBook_only (id : Nat) (converted : Bool) :
+    BookOnly (physicalSingleBook id converted) := by
+  intro g
+  unfold physicalSingleBook
+  split
+  · have frame := turnOverG_book (fun _ _ => true) id g
+    refine ⟨frame.1, ?_, frame.2.2.1, frame.2.2.2.1, frame.2.2.2.2⟩
+    simp [StickerClock.renew]
+    omega
+  · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+
+private def transformPhysicalSingle (id : Nat) (converted : Bool) : EffI :=
+  .gen (physicalSingleObject id converted) (physicalSingleBook id converted)
+    (physicalSingleObject_kept id converted) (physicalSingleBook_only id converted)
+
+private theorem transformPhysicalSingle_no_change (id : Nat) (converted : Bool) (g : Game)
+    (noFace : physicalSingleFace g id converted = none) :
+    (transformPhysicalSingle id converted).run g = g := by
+  have unmoved : physicalSingleObject id converted g = (fun o => o) := by
+    funext o
+    simp [physicalSingleObject, noFace]
+  simp [transformPhysicalSingle, EffI.run, genRun, physicalSingleBook, noFace, unmoved, List.map_id_fun]
+
 /-- A transform or convert instruction which checks the permanent's
 physical profile as well as the effect's supplied restrictions. -/
 def physicalFaceTurn (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC)
     (id : Nat) (converted : Bool := false) : EffI :=
   .look (fun g => if can g id && !(g.out.any (·.1 == id)) then 1 else 0) fun allowed =>
     if allowed = 1 then
-      transformWithComponents physicalTurnAllowed face id converted
+      .look (fun g => if hasTransformComponents g id then 1 else 0) fun merged =>
+        if merged = 1 then transformWithComponents physicalTurnAllowed face id converted
+        else transformPhysicalSingle id converted
     else .prims 0 []
 
 /-- 712.7: an ordinary card copying a double-faced card cannot turn over.
@@ -291,10 +344,32 @@ theorem physicalFaceTurn_single_ineligible (can face) (g : Game) (id : Nat)
     (ineligible : physicalTurnAllowed g id = false) :
     (physicalFaceTurn can face id converted).run g = g := by
   by_cases allowed : (can g id && !(g.out.any (·.1 == id))) = true
-  · simp only [physicalFaceTurn, allowed, ite_true, EffI.run]
-    rw [transformWithComponents_single _ _ _ _ _ single]
-    exact tfF_cant _ _ _ _ ineligible converted
+  · simp only [physicalFaceTurn, allowed, ite_true, EffI.run, single, Bool.false_eq_true,
+      ite_false, Nat.reduceEqDiff]
+    exact transformPhysicalSingle_no_change _ _ _ (by
+      simp [physicalSingleFace, canTurnOver, ineligible])
   · simp [physicalFaceTurn, allowed, EffI.run, runPrims]
+
+/-- 712.6c/d: a physical turn presents the complete next printed
+face of a single permanent that has no copy effect stored on it. -/
+theorem physicalFaceTurn_printed (can face) (g : Game) (id : Nat) (converted : Bool)
+    (o : GO) (next : SB.Perm)
+    (permitted : (can g id && !(g.out.any (·.1 == id))) = true)
+    (single : hasTransformComponents g id = false)
+    (found : findBf g id = some o)
+    (mayTurn : canTurnOver physicalTurnAllowed g id converted = true)
+    (faceProfile : nextMergedFace g o = some next) (original : o.cvo = none) :
+    { o with p := { wear next o.p with ts := g.fresh } } ∈
+      ((physicalFaceTurn can face id converted).run g).objs := by
+  have inGame := List.find?_some found
+  simp only [Bool.and_eq_true, beq_iff_eq] at inGame
+  have member := List.mem_of_find?_eq_some found
+  have profile : physicalSingleFace g id converted = some next := by
+    simp [physicalSingleFace, mayTurn, found, faceProfile]
+  simp only [physicalFaceTurn, permitted, ite_true, EffI.run, single, Bool.false_eq_true,
+    ite_false, Nat.reduceEqDiff, transformPhysicalSingle, genRun]
+  apply List.mem_map.mpr
+  exact ⟨o, member, by simp [physicalSingleObject, inGame.1, inGame.2, profile, original]⟩
 
 theorem physicalFaceTurn_single_layout (can face) (g : Game) (id : Nat) (converted : Bool)
     (single : hasTransformComponents g id = false) (o : GO) (found : findBf g id = some o)
@@ -318,7 +393,18 @@ example :
 example :
     let run := (physicalFaceTurn (fun _ _ => true) (fun _ _ => none) 1 true).run
       (physicalTurnExample Lay.tdfc)
-    (backUp run 1, run.evs) = (true, [faceTurnEvent 1 true]) := by decide
+    (backUp run 1, run.evs, (findBf run 1).map (fun o => (o.p.name, o.cvo.map (·.name)))) =
+      (true, [faceTurnEvent 1 true], some (3, some 2)) := by decide
+
+#guard
+  let g := physicalTurnExample Lay.tdfc
+  let g := { g with objs := g.objs.map fun o => { o with p := o.cvo.getD o.p, cvo := none } }
+  let turn := physicalFaceTurn (fun _ _ => true) (fun _ _ => none) 1
+  let back := turn.run g
+  let front := turn.run back
+  (findBf back 1).any (fun o => o.p.name == 2 && o.p.power == 4 && o.p.ts == g.fresh) &&
+    (findBf front 1).any (fun o => o.p.name == 1 && o.p.ctrl == 0 && o.p.ts == back.fresh) &&
+    backUp back 1 && !backUp front 1
 
 private def mergedTransformExample : Game :=
   let base : SB.Perm :=
