@@ -77,16 +77,50 @@ private def sameHybridCost : List (Cost × Cost) → List (Cost × Cost) → Boo
   | a :: as, b :: bs => sameCost a.1 b.1 && sameCost a.2 b.2 && sameHybridCost as bs
   | _, _ => false
 
-/-- Past in Flames-style effects use the card's mana cost as its
-flashback price. The configured slot must carry the same mana cost. -/
+private def flashbackManaCostIndex (R : Rules) (costIndex : Nat → Option Nat)
+    (name : Nat) : Option Nat := do
+  let index ← costIndex name
+  let offered ← (R.alts name)[index]?
+  if !R.noMC name && sameCost offered (R.cost name) &&
+      sameHybridCost (R.hybridSymbols name (some index)) (R.hybridSymbols name none)
+  then some index else none
+
+/-- Snapshot one price per castable split half. Each row can only be used
+when the proposed spell has that half's name. -/
+def flashbackManaCostRows (g : Game) (R : Rules) (owner : Nat)
+    (costIndex : Nat → Option Nat) : List (List Int) :=
+  g.objs.flatMap fun card =>
+    if card.zone == .graveyard && card.owner == owner then
+      let split := card.lay == Lay.split || card.lay == Lay.fuse
+      let faces := if split then card.alt.take 2 else [nrmP card card.p]
+      faces.filterMap fun face =>
+        if face.nonperm then
+          (flashbackManaCostIndex R costIndex face.name).map fun cost =>
+            [Int.ofNat owner, Int.ofNat card.p.id, Int.ofNat cost, 1, Int.ofNat g.cleanups, 1,
+              Int.ofNat face.name]
+        else none
+    else []
+
+/-- Past in Flames-style effects use the resulting spell's mana cost
+as its flashback price. Each configured slot must carry that mana cost. -/
 def grantFlashbackAtManaCost (R : Rules) (owner : Nat) (costIndex : Nat → Option Nat) : EffI :=
-  grantGraveyardFlashback owner fun name => do
-    let index ← costIndex name
-    let offered ← (R.alts name)[index]?
-    let printed := R.cost name
-    if !R.noMC name && sameCost offered printed &&
-        sameHybridCost (R.hybridSymbols name (some index)) (R.hybridSymbols name none)
-    then some index else none
+  .book (fun g => { g with ext := fun tag =>
+    if tag == extraGraveCastTag then g.ext tag ++ flashbackManaCostRows g R owner costIndex else g.ext tag })
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+theorem flashback_mana_cost_grant_records (g : Game) (R : Rules) (owner : Nat)
+    (costIndex : Nat → Option Nat) :
+    ((grantFlashbackAtManaCost R owner costIndex).run g).ext extraGraveCastTag =
+      g.ext extraGraveCastTag ++ flashbackManaCostRows g R owner costIndex := by
+  simp [grantFlashbackAtManaCost, EffI.run]
+
+theorem flashback_grant_rejects_other_face (g : Game) (owner card index name : Nat)
+    (grant : ExtraGraveCast) (o : GO)
+    (entry : (activeExtraGraveCasts g owner card)[index]? = some grant)
+    (flashback : grant.flashback = true) (face : grant.faceName = some name)
+    (found : objById g card = some o) (different : name ≠ o.p.name) :
+    extraGraveCastByIndex g owner card index = none := by
+  simp [extraGraveCastByIndex, entry, ExtraGraveCast.castable, flashback, face, found, different]
 
 theorem flashback_grant_records (g : Game) (owner : Nat) (costIndex : Nat → Option Nat) :
     ((grantGraveyardFlashback owner costIndex).run g).ext extraGraveCastTag =
@@ -161,5 +195,39 @@ theorem flashback_grant_rejects_permanent (g : Game) (owner card index : Nat)
     (run granted 0 2).ps.s.g.fresh == 5 &&
     (run (cleanupG granted) 0 1).ps.s.g.fresh == 5 &&
     (extraGraveCastRows granted 1 3).isEmpty && (extraGraveCastRows granted 0 4).isEmpty
+
+#guard
+  let left : SB.Perm :=
+    { id := 1, ctrl := 0, name := 11, tough := 0, damage := 0, dt := false, legend := false,
+      ctype := 1 <<< SB.CT.sorcery }
+  let right := { left with name := 12 }
+  let normal := { left with name := 10 }
+  let split : GO :=
+    { zone := .graveyard, p := normal, nrm := some normal, alt := [left, right], lay := Lay.fuse }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let before : Game := { objs := [split], pls := [player, player], fresh := 2 }
+  let price (name : Nat) : Cost := ⟨{}, if name == 11 then 1 else 2, 0, {}⟩
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := price, sorc := fun _ => true, ab := fun _ => [], mab := fun _ => [],
+      main := true, alts := fun name => [price name] }
+  let granted := (grantFlashbackAtManaCost rules 0 (fun _ => some 0)).run before
+  let run (g : Game) (half index mana : Nat) :=
+    let selected := chooseGraveCast { g with faceCh := fun _ => half } 0 1 (.extra index)
+    let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c :=
+      { ps := { s := { g := selected }, active := 0, holder := 0, passes := 0 },
+        pools := [{ c := mana }, {}] } } }
+    (fcstepF rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+      (fun _ => []) (fun _ _ => true) {} false start (.castC 1 0 0 [] (some 0))).cc.c
+  let leftCast := run granted 1 0 3
+  let rightCast := run granted 2 1 3
+  leftCast.ps.s.stack == [(2, 0)] && (leftCast.pools.head?).any (·.c == 2) &&
+    (objById leftCast.ps.s.g 2).any (·.p.name == 11) &&
+    rightCast.ps.s.stack == [(2, 0)] && (rightCast.pools.head?).any (·.c == 1) &&
+    (objById rightCast.ps.s.g 2).any (·.p.name == 12) &&
+    exZ leftCast.ps.s.g 2 .graveyard == .exile && exZ rightCast.ps.s.g 2 .graveyard == .exile &&
+    (run granted 1 1 3).ps.s.stack.isEmpty && (run granted 2 0 3).ps.s.stack.isEmpty &&
+    (run granted 2 1 1).ps.s.stack.isEmpty && (run granted 0 0 3).ps.s.stack.isEmpty &&
+    (run (cleanupG granted) 2 1 3).ps.s.stack.isEmpty
 
 end CR.FlashbackIS

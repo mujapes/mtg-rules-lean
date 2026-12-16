@@ -46,7 +46,7 @@ theorem grant_extra_grave_cast_expires (g : Game) (owner card cost : Nat) (exile
   let after := cleanupG (grantExtraGraveCast g owner card cost exile true)
   change extraGraveCasts after owner card = extraGraveCasts (cleanupG g) owner card
   have rows : extraGraveCastRows after owner card =
-      extraGraveCastRows (cleanupG g) owner card ++ [⟨cost, exile, (g.cleanups : Int), false⟩] := by
+      extraGraveCastRows (cleanupG g) owner card ++ [⟨cost, exile, (g.cleanups : Int), false, none⟩] := by
     cases exile <;> simp [after, extraGraveCastRows, grantExtraGraveCast, cleanupG, List.filterMap_append]
   have expired : lsLive after (g.cleanups : Int) = false := by
     have nonnegative : ¬ (g.cleanups : Int) < 0 := by omega

@@ -188,19 +188,23 @@ structure ExtraGraveCast where
   exile : Bool
   stamp : Int
   flashback : Bool := false
+  faceName : Option Nat := none
 
 /-- A permission row names the owner, card id, cost index and exile
 flag. A fifth field can restrict it to the current cleanup count. A
-sixth field of 1 marks a temporary flashback grant. -/
+sixth field of 1 marks a temporary flashback grant. An optional
+seventh field restricts the grant to the named spell face. -/
 def extraGraveCastRows (g : Game) (pl i : Nat) : List ExtraGraveCast :=
   (g.ext extraGraveCastTag).filterMap fun row =>
     match row with
     | [.ofNat owner, .ofNat card, .ofNat cost, .ofNat exile] =>
-      if owner == pl && card == i && exile <= 1 then some ⟨cost, exile == 1, -1, false⟩ else none
+      if owner == pl && card == i && exile <= 1 then some ⟨cost, exile == 1, -1, false, none⟩ else none
     | [.ofNat owner, .ofNat card, .ofNat cost, .ofNat exile, .ofNat stamp] =>
-      if owner == pl && card == i && exile <= 1 then some ⟨cost, exile == 1, Int.ofNat stamp, false⟩ else none
+      if owner == pl && card == i && exile <= 1 then some ⟨cost, exile == 1, Int.ofNat stamp, false, none⟩ else none
     | [.ofNat owner, .ofNat card, .ofNat cost, 1, .ofNat stamp, 1] =>
-      if owner == pl && card == i then some ⟨cost, true, Int.ofNat stamp, true⟩ else none
+      if owner == pl && card == i then some ⟨cost, true, Int.ofNat stamp, true, none⟩ else none
+    | [.ofNat owner, .ofNat card, .ofNat cost, 1, .ofNat stamp, 1, .ofNat face] =>
+      if owner == pl && card == i then some ⟨cost, true, Int.ofNat stamp, true, some face⟩ else none
     | _ => none
 
 def activeExtraGraveCasts (g : Game) (pl i : Nat) : List ExtraGraveCast :=
@@ -210,7 +214,8 @@ def extraGraveCasts (g : Game) (pl i : Nat) : List (Nat × Bool) :=
   (activeExtraGraveCasts g pl i).map fun permission => (permission.cost, permission.exile)
 
 def ExtraGraveCast.castable (g : Game) (i : Nat) (permission : ExtraGraveCast) : Bool :=
-  !permission.flashback || (objById g i).any fun o => o.p.nonperm
+  !permission.flashback || (objById g i).any fun o =>
+    o.p.nonperm && (permission.faceName.all (· == o.p.name))
 
 def extraGraveCastByIndex (g : Game) (pl i index : Nat) : Option (Nat × Bool) :=
   (((activeExtraGraveCasts g pl i)[index]?).filter (ExtraGraveCast.castable g i)).map fun permission =>
