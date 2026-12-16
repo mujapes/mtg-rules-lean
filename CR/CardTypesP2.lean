@@ -120,10 +120,10 @@ theorem entO_newE (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (h : NewObj p) : 
   · exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, entry_room_designations_only g o p q⟩
   · unfold nrmP; split
     · have hs : p.kw.testBit SB.Flag.sick = true := n
-      refine ⟨a, b, rfl, rfl, e, f, k, rfl, m, ?_, by simp [q, stripRoomDesignations]⟩   -- R96: the normal set on the new object keeps its status
+      refine ⟨a, b, rfl, rfl, e, f, k, rfl, m, ?_, by simp [q, stripRoomDesignations, wear]⟩   -- R96: the normal set on the new object keeps its status
       show (kwWear _ p.kw).testBit SB.Flag.sick = true
       rw [kwWear_testBit, if_pos (by decide : statM.testBit SB.Flag.sick = true)]; exact hs
-    · exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, by simp [q, stripRoomDesignations]⟩
+    · exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, by simp [q, stripRoomDesignations, wear]⟩
 
 /-- R54: the resolving-spell entry hook keeps the NewObjE form (it changes only tapped/loyalty/ctrs) -/
 theorem entS_newE (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (h : NewObjE p) : NewObjE (entS g o z p) := by

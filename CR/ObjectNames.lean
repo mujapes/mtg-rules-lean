@@ -8,6 +8,42 @@ open CR.Gm
 private def namesOfRoom (o : GO) : List Nat :=
   (CR.RoomStack.unlockedDoors o).map (·.name)
 
+/-- 709.4c: when the combined split profile is in use, the card
+contributes every printed type and every printed ability of both halves. -/
+def splitPrintedTypes (left right : TyV) : TyV :=
+  ⟨left.ctype ||| right.ctype, left.cre || right.cre, (left.subs ++ right.subs).eraseDups⟩
+
+def splitPrintedAbilities {α : Type} (lookup : Nat → List α) (left right : CR.SB.Perm) : List α :=
+  lookup left.name ++ lookup right.name
+
+theorem split_printed_type (left right : TyV) (kind : Nat) :
+    (splitPrintedTypes left right).ctype.testBit kind = true ↔
+      left.ctype.testBit kind = true ∨ right.ctype.testBit kind = true := by
+  simp [splitPrintedTypes, Nat.testBit_or]
+
+theorem split_printed_ability {α : Type} (lookup : Nat → List α) (left right : CR.SB.Perm)
+    (ability : α) : ability ∈ splitPrintedAbilities lookup left right ↔
+      ability ∈ lookup left.name ∨ ability ∈ lookup right.name := by
+  simp [splitPrintedAbilities]
+
+/-- Register the combined printed characteristics under the split
+card's shared profile, preserving the separate profiles for casting. -/
+def registerSplitProfiles (g : Game) (o : GO) : Game :=
+  match o.nrm, o.alt with
+  | some normal, left :: right :: _ =>
+    if o.lay == Lay.split || o.lay == Lay.fuse then
+      let combined := splitPrintedTypes (g.tbase left.name) (g.tbase right.name)
+      { g with tbase := fun name => if name = normal.name then combined else g.tbase name }
+    else g
+  | _, _ => g
+
+theorem registered_split_type (g : Game) (o : GO) (normal left right : CR.SB.Perm)
+    (rest : List CR.SB.Perm) (layout : o.lay = Lay.split)
+    (normalFace : o.nrm = some normal) (alternatives : o.alt = left :: right :: rest) :
+    (registerSplitProfiles g o).tbase normal.name =
+      splitPrintedTypes (g.tbase left.name) (g.tbase right.name) := by
+  simp [registerSplitProfiles, layout, normalFace, alternatives]
+
 /-- A split card outside the stack offers both names. A split spell uses
 the cast half unless it was fused. An unlocked Room supplies the names
 of its open doors, and a face-down object has no name. -/
