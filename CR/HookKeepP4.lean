@@ -114,6 +114,9 @@ theorem xsCast_hk (R : Rules) (pl : Nat) (c c' : CS) (h : WK c.ps.s c'.ps.s) : W
   refine xsCast_cases (fun c'' => WK c.ps.s c''.ps.s) R pl c c' h ?_
   intro l r e
   refine h.trans (XE.hk ?_)
+  show XE _ (exileCastCosts pl c.ps.s.g.fresh (retAll (sacAll c'.ps.s.g l) r) e)
+  unfold exileCastCosts
+  refine XE.trans ?_ (show XE (exGy pl (retAll (sacAll c'.ps.s.g l) r) e) _ from ⟨rfl, rfl, rfl⟩)
   show XE _ (exGy pl _ e)
   refine XE.trans ?_ (foldl_xe _ (fun g i => moveFirst_xe _ _ g) _ _)
   exact (sacAll_xe _ _).trans (foldl_xe _ retBf_xe _ _)
