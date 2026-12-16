@@ -1,5 +1,6 @@
 import CR.GameMain
 import CR.Range
+import CR.Choice
 /-!
 # R102 (bundle B2): multiplayer options as a gate over the whole-game loop
 
@@ -40,6 +41,72 @@ def inR (M : MP) (n : Nat) (g : Game) (a b : Nat) : Bool :=
   match M.rng a with
   | none => true
   | some r => inRange (combatRangeRing n g) r a b
+
+/-- Live players to the left of this seat, in turn order, wrapping around. -/
+def liveSeatsToLeft (n : Nat) (g : Game) (player : Nat) : List Nat :=
+  (ring n g).filter (· > player) ++ (ring n g).filter (· < player)
+
+def eligibleInRangeChoosers (M : MP) (n : Nat) (g : Game) (controller : Nat)
+    (appropriate : Nat → Bool) : List Nat :=
+  (ring n g).filter fun player => appropriate player && inR M n g controller player
+
+/-- 801.5c: if nobody appropriate is in range, the first appropriate
+player to the left makes the choice. -/
+def effectChooserOptions (M : MP) (n : Nat) (g : Game) (controller : Nat)
+    (appropriate : Nat → Bool) : List Nat :=
+  let nearby := eligibleInRangeChoosers M n g controller appropriate
+  if nearby.isEmpty then ((liveSeatsToLeft n g controller).find? appropriate).toList else nearby
+
+theorem effectChooserOptions_left_fallback (M : MP) (n : Nat) (g : Game) (controller : Nat)
+    (appropriate : Nat → Bool) (nobody : eligibleInRangeChoosers M n g controller appropriate = []) :
+    effectChooserOptions M n g controller appropriate =
+      ((liveSeatsToLeft n g controller).find? appropriate).toList := by
+  simp [effectChooserOptions, nobody]
+
+theorem effectChooserOptions_local (M : MP) (n : Nat) (g : Game) (controller : Nat)
+    (appropriate : Nat → Bool) (someone : eligibleInRangeChoosers M n g controller appropriate ≠ []) :
+    effectChooserOptions M n g controller appropriate =
+      eligibleInRangeChoosers M n g controller appropriate := by
+  simp [effectChooserOptions, someone]
+
+def withRangedEffectChooser (M : MP) (n controller key : Nat) (appropriate : Game → Nat → Bool)
+    (effect : Nat → EffI) : EffI :=
+  CR.Choice.withPlayerChoice controller key
+    (fun g => effectChooserOptions M n g controller (appropriate g)) effect
+
+theorem withRangedEffectChooser_fallback (M : MP) (n controller key : Nat) (g : Game)
+    (appropriate : Game → Nat → Bool) (effect : Nat → EffI) (chooser : Nat)
+    (nobody : eligibleInRangeChoosers M n g controller (appropriate g) = [])
+    (closest : (liveSeatsToLeft n g controller).find? (appropriate g) = some chooser) :
+    (withRangedEffectChooser M n controller key appropriate effect).run g = (effect chooser).run g := by
+  unfold withRangedEffectChooser
+  apply CR.Choice.withCombatPlayer_run
+  rw [effectChooserOptions_left_fallback _ _ _ _ _ nobody, closest]
+  by_cases nominated : g.picks (controller, key) = chooser <;>
+    simp [CR.Choice.choosePlayerRef, nominated]
+
+/-- 801.5b: the chooser's range does not change the index of a feasible effect option. -/
+theorem ranged_chooser_keeps_option (M : MP) (n controller key chooser optionKey fallback count : Nat)
+    (g : Game) (appropriate : Game → Nat → Bool) (feasible : Game → Nat → Bool)
+    (option : Nat → EffI)
+    (selected : CR.Choice.choosePlayerRef g controller key
+      (effectChooserOptions M n g controller (appropriate g)) = some chooser)
+    (index : g.picks (chooser, optionKey) < count)
+    (possible : feasible g (g.picks (chooser, optionKey)) = true) :
+    (withRangedEffectChooser M n controller key appropriate (fun player =>
+      .choose player optionKey false fallback count feasible option)).run g =
+      (option (g.picks (chooser, optionKey))).run g := by
+  unfold withRangedEffectChooser
+  rw [CR.Choice.withCombatPlayer_run g controller key chooser _ _ selected, CR.Choice.choose_run]
+  rw [CR.Choice.pick_kept g chooser optionKey fallback count false feasible index (.inr possible)]
+
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let g : Game := { objs := [], pls := List.replicate 4 player, picks := fun _ => 3 }
+  let options : MP := { rng := fun _ => some 0 }
+  let effect := withRangedEffectChooser options 4 0 0 (fun _ seat => seat != 0)
+    (fun seat => .prims seat [.life seat 2])
+  (effect.run g).pls.map (·.life) == [20, 22, 20, 20]
 
 def ctrlOf (g : Game) (i : Nat) : Option Nat := (g.objs.find? (·.p.id == i)).map (·.p.ctrl)
 

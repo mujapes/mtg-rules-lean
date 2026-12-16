@@ -236,18 +236,20 @@ theorem choosePlayerRef_member (g : Game) (ctrl k pl : Nat) (candidates : List N
       cases h
       exact List.mem_cons_self ..
 
-/-- Resolve one combat player reference against the current game. If the
-reference has no eligible player, it supplies no action. -/
-def withCombatPlayer (ctrl k : Nat) (candidates : Game → List Nat) (effect : Nat → EffI) : EffI :=
+/-- Resolve a choice of player against the current game. If no eligible player
+remains, the effect has no action to perform. -/
+def withPlayerChoice (ctrl k : Nat) (candidates : Game → List Nat) (effect : Nat → EffI) : EffI :=
   .look (fun g => ((choosePlayerRef g ctrl k (candidates g)).map Nat.succ).getD 0)
     (fun encoded => match encoded with
       | 0 => .prims 0 []
       | pl + 1 => effect pl)
 
+abbrev withCombatPlayer := withPlayerChoice
+
 theorem withCombatPlayer_run (g : Game) (ctrl k pl : Nat) (candidates : Game → List Nat)
     (effect : Nat → EffI) (h : choosePlayerRef g ctrl k (candidates g) = some pl) :
     (withCombatPlayer ctrl k candidates effect).run g = (effect pl).run g := by
-  simp [withCombatPlayer, EffI.run, h]
+  simp [withCombatPlayer, withPlayerChoice, EffI.run, h]
 
 /-- Resolve one defending-player reference. The controller chooses among
 the defenders of the individually specified attackers. -/

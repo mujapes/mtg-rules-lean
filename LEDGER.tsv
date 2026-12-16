@@ -2909,8 +2909,8 @@ rule	class	status	theorem	needs	note
 801.4	behaviour	proved	MultiR102.tgt_pl_out	B2	
 801.5	behaviour	open		B2	
 801.5a	behaviour	proved	MultiR102.moved_tgt	B2	
-801.5b	behaviour	open		B2	
-801.5c	behaviour	open		B2	
+801.5b	behaviour	proved-guarded	MultiR102.ranged_chooser_keeps_option	Effects using the ranged chooser	A feasible effect option keeps its chosen index regardless of which objects or players the option refers to.
+801.5c	behaviour	proved-guarded	MultiR102.withRangedEffectChooser_fallback; MultiR102.effectChooserOptions_local	Effects using the ranged chooser	If no appropriate player is within range, the effect uses the first appropriate live seat to its controller’s left.
 801.6	behaviour	proved	MultiR102.act_out	B2	
 801.7	behaviour	open		B2	
 801.7a	behaviour	open		B2	

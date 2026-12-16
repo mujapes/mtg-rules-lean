@@ -245,7 +245,7 @@ end atk
 
 /-- OWN CALL (HOLES-FILLED R105): seats are numbered in turn order and turn order passes to the left
 (101.4, 808.4), so "to the left" is the next live seat in turn order, wrapping around -/
-def lseq (n : Nat) (g : Game) (a : Nat) : List Nat := (ring n g).filter (· > a) ++ (ring n g).filter (· < a)
+abbrev lseq := liveSeatsToLeft
 
 /-- 803.1a: a's nearest opponent to the left (teammates and players who left are skipped) -/
 def nearL (M : MP) (n : Nat) (g : Game) (a : Nat) : Option Nat := (lseq n g a).find? (fun q => M.team q != M.team a)
@@ -288,7 +288,7 @@ theorem right_only (s : FC) {as : List (Nat × ATgt)} {c q : Nat} (hm : (c, .pl 
 end side
 
 theorem lseq_mem {n : Nat} {g : Game} {a q : Nat} (h : q ∈ lseq n g a) : q < n ∧ liveP g q = true ∧ q ≠ a := by
-  simp only [lseq, ring, List.mem_append, List.mem_filter, List.mem_range, decide_eq_true_eq] at h
+  simp only [lseq, liveSeatsToLeft, ring, List.mem_append, List.mem_filter, List.mem_range, decide_eq_true_eq] at h
   rcases h with ⟨⟨h1, h2⟩, h3⟩ | ⟨⟨h1, h2⟩, h3⟩ <;> exact ⟨h1, h2, by omega⟩
 
 /-- THEOREM (803.1, 803.1a/b "nearest opponent"): the player an attack must go to under the attack
