@@ -34,12 +34,13 @@ still-legal target is a permanent it may legally enchant enters attached to it. 
 theorem aura_spell_enters_attached (ts : List Tgt) (ok : Tgt → Bool) (x : Nat × Nat) (s : WG)
     (hx : isSpell x = true) (h : Nat) (hf : ts.find? ok = some (.obj h)) (o hh : GO)
     (ho : resolvedPermanent s.g x.1 = some o) (ha : o.p.aura = true)
-    (hbh : findBf s.g h = some hh) (hl : attachLegal o hh = true) (hp : protFrom s.g hh o.p = false) (hn : o.p.attached ≠ some h) :
+    (hbh : findBf s.g h = some hh) (hl : attachLegal o hh = true) (hp : protFrom s.g hh o.p = false) (hn : o.p.attached ≠ some h)
+    (reachable : attachmentHostInRange s.g o.p hh.p = true) :
     ∃ y ∈ (auraRes ts ok x s).g.objs, y.p.id = o.p.id ∧ y.zone = .battlefield ∧ y.p.attached = some h := by
   have hr : auraRes ts ok x s = { s with g := attachG s.g o.p.id h } := by
     simp [auraRes, hx, hf, ho, ha, attachT]
   rw [hr]
-  exact attach_does s.g o.p.id h o hh (resolvedPermanent_onBf _ _ _ ho) hbh hl hp hn
+  exact attach_does s.g o.p.id h o hh (resolvedPermanent_onBf _ _ _ ho) hbh hl hp hn reachable
 
 /-- THEOREM (303.4d): attaching anything to itself does nothing, in every state -/
 theorem aura_not_itself (g : Game) (a : Nat) : (EffI.attach a a).run g = g := attach_self g a

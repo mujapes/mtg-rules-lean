@@ -12,7 +12,8 @@ namespace CR.KwR110g
 open CR CR.Gm CR.GameValid
 
 theorem attach_new_ts (g : Game) (a t : Nat) (o h : GO) (ha : findBf g a = some o) (ht : findBf g t = some h)
-    (hl : (attachLegal o h && !protFrom g h o.p && o.p.attached != some t) = true)
+    (hl : (attachLegal o h && !protFrom g h o.p && o.p.attached != some t &&
+      attachmentHostInRange g o.p h.p) = true)
     (x : GO) (hx : x ∈ g.objs) (hid : x.p.id = a) (hz : x.zone = .battlefield) :
     { x with p := { x.p with attached := some t, ts := g.fresh, creatureOrBattle := x.p.creatureOrBattle && !x.p.reconf } }
       ∈ ((EffI.attach a t).run g).objs := by

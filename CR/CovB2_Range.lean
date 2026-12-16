@@ -105,7 +105,7 @@ theorem attachR_in (M : MP) (n a src t : Nat) (g : Game) (h : objIn M n g a t = 
 theorem out_of_range_aura_dies (g : Game) (aura host : GO)
     (source : objById g aura.p.id = some aura) (target : objById g host.p.id = some host)
     (auraType : aura.p.aura = true) (enchanted : aura.p.attached = some host.p.id)
-    (outside : combatSeatInRange g aura.p.ctrl host.p.ctrl = false) :
+    (outside : attachmentHostInRange g aura.p host.p = false) :
     SB.dies (bfView g) aura.p = true := by
   have denied : (bfView g).shield host.p.id aura.p.id = true := by
     change shieldAtt g host.p.id aura.p.id = true
@@ -125,7 +125,7 @@ theorem out_of_range_player_aura_dies (g : Game) (aura : GO) (player : Nat)
 theorem out_of_range_equipment_unattaches (g : Game) (equipment host : GO)
     (source : objById g equipment.p.id = some equipment) (target : objById g host.p.id = some host)
     (notAura : equipment.p.aura = false) (attached : equipment.p.attached = some host.p.id)
-    (outside : combatSeatInRange g equipment.p.ctrl host.p.ctrl = false) :
+    (outside : attachmentHostInRange g equipment.p host.p = false) :
     SB.unatt (bfView g) equipment.p = true := by
   have denied : (bfView g).shield host.p.id equipment.p.id = true := by
     change shieldAtt g host.p.id equipment.p.id = true
@@ -145,10 +145,16 @@ theorem out_of_range_equipment_unattaches (g : Game) (equipment host : GO)
            legend := false, aura := true, attached := some 10 } }
   let equipment := { aura with p.id := 12, p.aura := false, p.subs := [subEquipment] }
   let board : Game := { objs := [host, aura, equipment], pls := List.replicate 4 player, fresh := 13 }
-  let result := Gm.step (withCombatRanges board (fun _ => some 1))
+  let configured := withCombatRanges board (fun _ => some 1)
+  let result := Gm.step configured
+  let unattached := { configured with objs := [host, { aura with p.attached := none }] }
+  let putFromHand := { unattached with
+    objs := [host, { aura with zone := .hand, p.attached := none }] }
   result.sevs.contains (.zone 11 13 .battlefield .graveyard) &&
     result.sevs.contains (.unattached 12 10) &&
-    (objById result 12).any (fun o => onBf o && o.p.attached.isNone)
+    (objById result 12).any (fun o => onBf o && o.p.attached.isNone) &&
+    (objById ((EffI.attach 11 10).run unattached) 11).any (fun o => o.p.attached.isNone) &&
+    (objById (putOnto putFromHand 11 10) 11).any (fun o => o.zone == .hand)
 
 /-- 801.14: the players who lose when pl "wins": opponents within pl's range -/
 def winWho (M : MP) (n pl : Nat) (g : Game) : List Nat :=

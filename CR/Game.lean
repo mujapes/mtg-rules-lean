@@ -2713,10 +2713,15 @@ reference it made to i still finds i in the expected zone (else it does nothing 
 def refOk (g : Game) (y : Nat × Nat) (i : Nat) : Bool :=
   g.drefs.all (fun r => !(r.1 == y && r.2.1 == i) || g.objs.any (fun x => x.p.id == i && x.zone == r.2.2))
 
+/-- The game-only attachment check handles ordinary permanent hosts.
+A battle's range can depend on a protector stored in the combat state. -/
+def attachmentHostInRange (g : Game) (attachment host : SB.Perm) : Bool :=
+  host.hasType SB.CT.battle || combatSeatInRange g attachment.ctrl host.ctrl
+
 /-- Attachment restriction for state-based actions (702.16c, 801.8, 801.9). -/
 def shieldAtt (g : Game) (t a : Nat) : Bool :=
   match objById g t, objById g a with
-  | some h, some x => protFrom g h x.p || !combatSeatInRange g x.p.ctrl h.p.ctrl
+  | some h, some x => protFrom g h x.p || !attachmentHostInRange g x.p h.p
   | _, _ => false
 
 /-- Attachment restriction for an Aura enchanting a player (702.16c/e, 801.8). -/

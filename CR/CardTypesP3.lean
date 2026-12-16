@@ -12,6 +12,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.
 while attached it is not a creature -/
 theorem reconf_attach (g : Game) (a t : Nat) (o hh : GO) (ho : findBf g a = some o) (hb : findBf g t = some hh)
     (ha : o.p.aura = false) (hr : o.p.reconf = true) (he : o.p.subs.contains subEquipment = true) (hn : o.p.id ≠ hh.p.id) (hp : protFrom g hh o.p = false) (hat : o.p.attached ≠ some t)
+    (reachable : attachmentHostInRange g o.p hh.p = true)
     (hk : ((!o.p.subs.contains subEquipment || hh.p.isCreature) && (!o.p.subs.contains subFortification || hh.p.ctype.testBit SB.CT.land)) = true) :
     ∃ x ∈ (attachG g a t).objs, x.p.id = a ∧ x.p.attached = some t ∧ x.p.creatureOrBattle = false := by
   have hl : attachLegal o hh = true := by
@@ -24,7 +25,7 @@ theorem reconf_attach (g : Game) (a t : Nat) (o hh : GO) (ho : findBf g a = some
   simp only [Bool.and_eq_true, beq_iff_eq] at e1
   have hz : o.zone = .battlefield := by simpa [onBf] using e1.2
   have hn' : (o.p.attached != some t) = true := by simpa using hat
-  simp only [attachG, ho, hb, hl, hp, hn', Bool.not_false, Bool.and_self, ite_true, attachStamped, onObj, List.mem_map]
+  simp only [attachG, ho, hb, hl, hp, hn', reachable, Bool.not_false, Bool.and_self, ite_true, attachStamped, onObj, List.mem_map]
   exact ⟨attachF g t o, ⟨o, hm, by simp [e1.1, hz]⟩, e1.1, rfl, by simp [attachF, hr]⟩
 
 

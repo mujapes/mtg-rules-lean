@@ -47,13 +47,14 @@ attached-object modifier to the new host. -/
 theorem attached_modifier_follows (g : Game) (source former host : Nat) (a b : GO) (x y : Int)
     (found : findBf g source = some a) (target : findBf g host = some b)
     (legal : attachLegal a b = true) (unprotected : protFrom g b a.p = false)
+    (reachable : attachmentHostInRange g a.p b.p = true)
     (attached : a.p.attached = some former) (other : former ≠ host) :
     (attachedGets x y g a).map (·.1) = [former] ∧
       ∃ moved ∈ (attachG g source host).objs, moved.p.id = source ∧
         (attachedGets x y (attachG g source host) moved).map (·.1) = [host] := by
   refine ⟨by simp [attachedGets, attached], ?_⟩
   have newHost : a.p.attached ≠ some host := by simp [attached, other]
-  obtain ⟨moved, member, id, _, now⟩ := attach_does g source host a b found target legal unprotected newHost
+  obtain ⟨moved, member, id, _, now⟩ := attach_does g source host a b found target legal unprotected newHost reachable
   exact ⟨moved, member, id, by simp [attachedGets, now]⟩
 
 end CR.CovSweep_Layer

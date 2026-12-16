@@ -44,7 +44,11 @@ theorem attachStamped_fresh (g : Game) (a : Nat) (f : GO → GO) :
 
 def attachG (g : Game) (a t : Nat) : Game :=
   match findBf g a, findBf g t with
-  | some o, some h => if attachLegal o h && !protFrom g h o.p && o.p.attached != some t then attachStamped g a (attachF g t) else g
+  | some o, some h =>
+    if attachLegal o h && !protFrom g h o.p && o.p.attached != some t &&
+        attachmentHostInRange g o.p h.p then
+      attachStamped g a (attachF g t)
+    else g
   | _, _ => g
 
 theorem attachG_cases (g : Game) (a t : Nat) : attachG g a t = g ∨ attachG g a t = attachStamped g a (attachF g t) := by
@@ -70,11 +74,17 @@ theorem attach_wrong_type (g : Game) (a t : Nat) (o h : GO)
     simp only [attachLegal, aura, equipment, fortification, Bool.false_eq_true, ite_false,
       Bool.false_or, Bool.false_and, Bool.and_false])
 
+theorem attach_out_of_range (g : Game) (a t : Nat) (o h : GO)
+    (found : findBf g a = some o) (target : findBf g t = some h)
+    (outside : attachmentHostInRange g o.p h.p = false) : attachG g a t = g := by
+  simp [attachG, found, target, outside]
+
 theorem attachG_fresh_of_legal (g : Game) (a t : Nat) (o h : GO)
     (ho : findBf g a = some o) (hh : findBf g t = some h)
-    (legal : attachLegal o h && !protFrom g h o.p && o.p.attached != some t) :
+    (legal : attachLegal o h && !protFrom g h o.p && o.p.attached != some t)
+    (reachable : attachmentHostInRange g o.p h.p = true) :
     (g.fresh + 1) ≤ (attachG g a t).fresh := by
-  simpa [attachG, ho, hh, legal] using attachStamped_fresh g a (attachF g t)
+  simpa [attachG, ho, hh, legal, reachable] using attachStamped_fresh g a (attachF g t)
 
 theorem attachG_same (g : Game) (a t : Nat) (o : GO)
     (found : findBf g a = some o) (same : o.p.attached = some t) :
@@ -100,14 +110,15 @@ theorem attach_creature (g : Game) (a t : Nat) (o h : GO) (ho : findBf g a = som
 
 /-- 701.3a: a legal attach puts a onto t (the object a, on the battlefield, now names t) -/
 theorem attach_does (g : Game) (a t : Nat) (o h : GO) (ho : findBf g a = some o) (hh : findBf g t = some h)
-    (hl : attachLegal o h = true) (hp : protFrom g h o.p = false) (hn : o.p.attached ≠ some t) :
+    (hl : attachLegal o h = true) (hp : protFrom g h o.p = false) (hn : o.p.attached ≠ some t)
+    (reachable : attachmentHostInRange g o.p h.p = true) :
     ∃ x ∈ (attachG g a t).objs, x.p.id = a ∧ x.zone = .battlefield ∧ x.p.attached = some t := by
   have hm := List.mem_of_find?_eq_some ho
   have e1 := List.find?_some ho
   simp only [Bool.and_eq_true, beq_iff_eq] at e1
   have hz : o.zone = .battlefield := by simpa [onBf] using e1.2
   have hn' : (o.p.attached != some t) = true := by simpa using hn
-  simp only [attachG, ho, hh, hl, hp, hn', Bool.not_false, Bool.and_self, ite_true, attachStamped, onObj, List.mem_map]
+  simp only [attachG, ho, hh, hl, hp, hn', reachable, Bool.not_false, Bool.and_self, ite_true, attachStamped, onObj, List.mem_map]
   exact ⟨attachF g t o, ⟨o, hm, by simp [e1.1, hz]⟩, e1.1, hz, rfl⟩
 
 end CR.Gm
@@ -122,7 +133,8 @@ def attachPF (g : Game) (q : Nat) (x : GO) : GO :=
 
 /-- An enchant-player Aura can attach to a player still in the game without protection from it. -/
 def attachPlayerLegal (g : Game) (o : GO) (q : Nat) : Bool :=
-  o.p.aura && !o.p.creatureOrBattle && o.p.enchK == 4 && (g.pls[q]?).any (fun pl => !pl.lost) && !protPl g q o.p
+  o.p.aura && !o.p.creatureOrBattle && o.p.enchK == 4 && (g.pls[q]?).any (fun pl => !pl.lost) && !protPl g q o.p &&
+    combatSeatInRange g o.p.ctrl q
 
 /-- Attach Aura a to player q if they are an eligible new target. -/
 def attachPG (g : Game) (a q : Nat) : Game :=
@@ -134,6 +146,11 @@ theorem creatureAura_cannot_attach_player (g : Game) (a q : Nat) (o : GO)
     (found : findBf g a = some o) (creatureOrBattle : o.p.creatureOrBattle = true) :
     attachPG g a q = g := by
   simp [attachPG, found, attachPlayerLegal, creatureOrBattle]
+
+theorem attach_player_out_of_range (g : Game) (a player : Nat) (aura : GO)
+    (found : findBf g a = some aura) (outside : combatSeatInRange g aura.p.ctrl player = false) :
+    attachPG g a player = g := by
+  simp [attachPG, attachPlayerLegal, found, outside]
 
 theorem attachPF_id (g : Game) (q : Nat) (x : GO) : (attachPF g q x).p.id = x.p.id ∧ (attachPF g q x).zone = x.zone := ⟨rfl, rfl⟩
 
@@ -329,12 +346,17 @@ theorem entZ_fcast (z : Zone) (g0 g : Game) : (entZ z g0 g).fcast = g.fcast := b
 theorem entZ_outside (z : Zone) (g0 g : Game) : (entZ z g0 g).outside = g.outside := by
   rcases entZ_cases z g0 g with e | e <;> rw [e] <;> rfl
 
+private def entryHostLegal (g : Game) (card host : GO) : Bool :=
+  let incoming := asNew g card
+  attachLegal incoming host &&
+    attachmentHostInRange g { incoming.p with ctrl := entCtl g card .battlefield } host.p
+
 /-- 303.4g / 301.5e: an Aura that can't legally enchant h stays where it is; an Equipment or
 Fortification enters unattached; otherwise it enters attached (attachG on the new object) -/
 def putOnto (g : Game) (t h : Nat) : Game :=
   match findCard g t, findBf g h with
   | some o, some hh =>
-    if attachLegal (asNew g o) hh then attachG (mvBf g t) g.fresh h
+    if entryHostLegal g o hh then attachG (mvBf g t) g.fresh h
     else if o.p.aura then g else mvBf g t
   | some o, none => if o.p.aura then g else mvBf g t
   | none, _ => g
@@ -342,7 +364,7 @@ def putOnto (g : Game) (t h : Nat) : Game :=
 /-- 303.4f: the legal hosts for card t as it enters (permanents on the battlefield) -/
 def hostOkFor (g : Game) (t h : Nat) : Bool :=
   match findCard g t, findBf g h with
-  | some o, some hh => attachLegal (asNew g o) hh
+  | some o, some hh => entryHostLegal g o hh
   | _, _ => false
 
 /-- 303.4f: the player's choice (Game.hostC) when it is legal; a choice must be legal, so an
@@ -372,12 +394,18 @@ it stays in its zone (the game is unchanged) -/
 theorem putOnto_aura_stays (g : Game) (t h : Nat) (o hh : GO) (ho : findCard g t = some o)
     (hb : findBf g h = some hh) (ha : o.p.aura = true)
     (hl : attachLegal (asNew g o) hh = false) : putOnto g t h = g := by
-  simp [putOnto, ho, hb, hl, ha]
+  simp [putOnto, entryHostLegal, ho, hb, hl, ha]
 
 /-- THEOREM (301.5e/GAP 45): an Equipment that can't legally be attached to h enters unattached -/
 theorem putOnto_equip_unattached (g : Game) (t h : Nat) (o hh : GO) (ho : findCard g t = some o)
     (hb : findBf g h = some hh) (ha : o.p.aura = false)
     (hl : attachLegal (asNew g o) hh = false) : putOnto g t h = mvBf g t := by
-  simp [putOnto, ho, hb, hl, ha]
+  simp [putOnto, entryHostLegal, ho, hb, hl, ha]
+
+theorem putOnto_out_of_range (g : Game) (card host : Nat) (a h : GO)
+    (found : findCard g card = some a) (target : findBf g host = some h)
+    (outside : attachmentHostInRange g { (asNew g a).p with ctrl := entCtl g a .battlefield } h.p = false) :
+    putOnto g card host = (if a.p.aura then g else mvBf g card) := by
+  simp [putOnto, entryHostLegal, found, target, outside]
 
 end CR.Gm

@@ -44,6 +44,7 @@ theorem resolve_attaches (g : Game) (f t : Nat) (e l : GO) (he : findBf g f = so
     (hne : e.p.id ≠ l.p.id) (ha : e.p.aura = false) (hc : e.p.creatureOrBattle = false)
     (hf : e.p.subs.contains subFortification = true)
     (hp : protFrom g l e.p = false) (hn : e.p.attached ≠ some t)
+    (reachable : attachmentHostInRange g e.p l.p = true)
     (hk : ((!e.p.subs.contains subEquipment || l.p.isCreature) && (!e.p.subs.contains subFortification || l.p.ctype.testBit SB.CT.land)) = true) :
     attachG g f t = attachStamped g f (attachF g t) := by
   have h1 : attachLegal e l = true := by
@@ -52,7 +53,7 @@ theorem resolve_attaches (g : Game) (f t : Nat) (e l : GO) (he : findBf g f = so
       Bool.true_and, Bool.not_false, Bool.true_or, Bool.not_true, Bool.false_or]
     simpa only [hf, Bool.not_true, Bool.false_or] using hk
   have h2 : (e.p.attached != some t) = true := by simpa using hn
-  simp [attachG, he, hl, h1, hp, h2]
+  simp [attachG, he, hl, h1, hp, h2, reachable]
 
 end CR.FortifyLoop
 
