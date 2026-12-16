@@ -159,13 +159,24 @@ def mayhemPermission (R : Rules) (g : Game) (pl i nm : Nat) : Option (Option Nat
 
 def extraGraveCastTag : Nat := 211
 
-/-- Additional fixed-cost permissions attached to an object. Each row is
-[owner, card id, alternative cost index, exile instead (0 or 1)]. -/
-def extraGraveCasts (g : Game) (pl i : Nat) : List (Nat × Bool) :=
-  (g.ext extraGraveCastTag).filterMap fun row => match row with
+/-- A permission row names the owner, card id, cost index and exile
+flag. A fifth field can restrict it to the current cleanup count. -/
+def extraGraveCastRows (g : Game) (pl i : Nat) : List (Nat × Bool × Int) :=
+  (g.ext extraGraveCastTag).filterMap fun row =>
+    match row with
     | [.ofNat owner, .ofNat card, .ofNat cost, .ofNat exile] =>
-      if owner == pl && card == i && exile <= 1 then some (cost, exile == 1) else none
+      if owner == pl && card == i && exile <= 1 then some (cost, exile == 1, -1) else none
+    | [.ofNat owner, .ofNat card, .ofNat cost, .ofNat exile, .ofNat stamp] =>
+      if owner == pl && card == i && exile <= 1 then some (cost, exile == 1, Int.ofNat stamp) else none
     | _ => none
+
+def extraGraveCasts (g : Game) (pl i : Nat) : List (Nat × Bool) :=
+  (extraGraveCastRows g pl i).filterMap fun (cost, exile, stamp) =>
+    if lsLive g stamp then some (cost, exile) else none
+
+/-- A dedicated grant cost stays reserved after the grant expires. -/
+def extraGraveCastReserved (g : Game) (pl i : Nat) (alt : Option Nat) : Bool :=
+  alt.any fun cost => (extraGraveCastRows g pl i).any (·.1 == cost)
 
 def extraGraveCastAt (g : Game) (pl i : Nat) (alt : Option Nat) : Option (Option Nat × Bool) :=
   alt.bind fun j => ((extraGraveCasts g pl i).find? (·.1 == j)).map fun p => (some p.1, p.2)
@@ -185,7 +196,14 @@ def graveCastChoiceTag : Nat := 212
 [owner, card id, source]. Printed is -2, Mayhem is -1, and a nonnegative
 source is the index of an additional fixed-cost permission. -/
 def graveCastChoice (g : Game) (pl i : Nat) : Option (List Int) :=
-  (g.ext graveCastChoiceTag).find? (fun row => row.take 2 == [Int.ofNat pl, Int.ofNat i])
+  ((g.ext graveCastChoiceTag).find? fun row =>
+    row.take 2 == [Int.ofNat pl, Int.ofNat i] &&
+      (match row with
+       | [_, _, _, .ofNat stamp] => stamp == g.cleanups
+       | _ => true)).map fun row =>
+         match row with
+         | [owner, card, source, .ofNat _] => [owner, card, source]
+         | _ => row
 
 def selectedExtraGraveCast (g : Game) (pl i : Nat) (alt : Option Nat) : List Int → Option (Option Nat × Bool)
   | [_, _, .ofNat index] => do
@@ -199,14 +217,14 @@ precedence over that permission's fallback. -/
 def gyPermissionAtCost (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) : Option (Option Nat × Bool) :=
   match graveCastChoice g pl i with
   | some [_, _, -2] =>
-    (R.gyc nm).filter (fun p => p.1 == alt || (p.1.isNone && mayhemChoiceOK R nm alt))
+    (R.gyc nm).filter (fun p => p.1 == alt || (p.1.isNone && mayhemChoiceOK R nm alt && !extraGraveCastReserved g pl i alt))
   | some [_, _, -1] => (mayhemPermission R g pl i nm).filter (fun p => p.1 == alt)
   | some row => selectedExtraGraveCast g pl i alt row
   | none =>
     ((R.gyc nm).filter (fun permission => permission.1 == alt)).orElse fun _ =>
       ((mayhemPermission R g pl i nm).filter (fun permission => permission.1 == alt)).orElse fun _ =>
         (extraGraveCastAt g pl i alt).orElse fun _ =>
-          (R.gyc nm).filter (fun permission => permission.1.isNone && mayhemChoiceOK R nm alt)
+          (R.gyc nm).filter (fun permission => permission.1.isNone && mayhemChoiceOK R nm alt && !extraGraveCastReserved g pl i alt)
 
 @[simp] theorem gyPermission_of_gyc (R : Rules) (g : Game) (pl i nm : Nat)
     (permission : Option Nat × Bool) (h : R.gyc nm = some permission) :
@@ -232,7 +250,7 @@ mana cost), and that cost is offered only there (a flashback cost is not a way t
 def gyChoiceOK (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) : Bool :=
   if gyUse R g pl i then (gyPermissionAtCost R g pl i nm alt).isSome
   else ((match R.gyc nm with | some (some j, _) => alt != some j | _ => true) && mayhemChoiceOK R nm alt) &&
-    (extraGraveCastAt g pl i alt).isNone
+    !extraGraveCastReserved g pl i alt
 
 /-- what the cast records when it goes through: (caster, card id, exile it instead?) -/
 def gxOf (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) : Option (Nat × Nat × Bool) :=

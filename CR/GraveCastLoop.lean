@@ -21,26 +21,46 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 
 /-- Attach an additional fixed-cost permission to the current card
 object. A later object created by a zone change has a different id. -/
-def grantExtraGraveCast (g : Game) (owner card cost : Nat) (exile : Bool) : Game :=
+def grantExtraGraveCast (g : Game) (owner card cost : Nat) (exile : Bool) (untilCleanup : Bool := false) : Game :=
   { g with ext := fun tag =>
       if tag = extraGraveCastTag then
-        g.ext tag ++ [[.ofNat owner, .ofNat card, .ofNat cost, .ofNat (if exile then 1 else 0)]]
+        let base := [Int.ofNat owner, Int.ofNat card, Int.ofNat cost, Int.ofNat (if exile then 1 else 0)]
+        g.ext tag ++ [if untilCleanup then base ++ [Int.ofNat g.cleanups] else base]
       else g.ext tag }
 
-theorem grant_extra_grave_cast (g : Game) (owner card cost : Nat) (exile : Bool) :
-    extraGraveCasts (grantExtraGraveCast g owner card cost exile) owner card =
+theorem grant_extra_grave_cast (g : Game) (owner card cost : Nat) (exile : Bool) (untilCleanup : Bool := false) :
+    extraGraveCasts (grantExtraGraveCast g owner card cost exile untilCleanup) owner card =
       extraGraveCasts g owner card ++ [(cost, exile)] := by
-  cases exile <;> simp [extraGraveCasts, grantExtraGraveCast, List.filterMap_append]
+  cases exile <;> cases untilCleanup <;>
+    simp [extraGraveCasts, extraGraveCastRows, grantExtraGraveCast, List.filterMap_append, lsLive]
 
-/-- An effect can add the permission for this object's lifetime. -/
-def grantExtraGraveCastEffect (owner card cost : Nat) (exile : Bool) : EffI :=
-  .book (fun g => grantExtraGraveCast g owner card cost exile)
+/-- An effect can grant the permission for this object, with an optional
+end-of-turn duration. -/
+def grantExtraGraveCastEffect (owner card cost : Nat) (exile : Bool) (untilCleanup : Bool := false) : EffI :=
+  .book (fun g => grantExtraGraveCast g owner card cost exile untilCleanup)
     (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+theorem grant_extra_grave_cast_expires (g : Game) (owner card cost : Nat) (exile : Bool) :
+    extraGraveCasts (cleanupG ((grantExtraGraveCastEffect owner card cost exile true).run g)) owner card =
+      extraGraveCasts (cleanupG g) owner card := by
+  let after := cleanupG (grantExtraGraveCast g owner card cost exile true)
+  change extraGraveCasts after owner card = extraGraveCasts (cleanupG g) owner card
+  have rows : extraGraveCastRows after owner card =
+      extraGraveCastRows (cleanupG g) owner card ++ [(cost, exile, (g.cleanups : Int))] := by
+    cases exile <;> simp [after, extraGraveCastRows, grantExtraGraveCast, cleanupG, List.filterMap_append]
+  have expired : lsLive after (g.cleanups : Int) = false := by
+    have nonnegative : ¬ (g.cleanups : Int) < 0 := by omega
+    have past : (g.cleanups : Int) ≠ (g.cleanups : Int) + 1 := by omega
+    simp [after, lsLive, cleanupG, grantExtraGraveCast, nonnegative, past]
+  unfold extraGraveCasts
+  rw [rows, List.filterMap_append]
+  simp only [List.filterMap_cons, expired, Bool.false_eq_true, ite_false, List.filterMap_nil, List.append_nil]
+  rfl
 
 theorem grant_extra_grave_cast_effect (g : Game) (owner card cost : Nat) (exile : Bool) :
     extraGraveCasts ((grantExtraGraveCastEffect owner card cost exile).run g) owner card =
       extraGraveCasts g owner card ++ [(cost, exile)] :=
-  grant_extra_grave_cast g owner card cost exile
+  grant_extra_grave_cast g owner card cost exile false
 
 inductive GraveCastSource where
   | printed
@@ -56,13 +76,18 @@ def GraveCastSource.code : GraveCastSource → Int
 def chooseGraveCast (g : Game) (owner card : Nat) (source : GraveCastSource) : Game :=
   { g with ext := fun tag =>
       if tag = graveCastChoiceTag then
-        [.ofNat owner, .ofNat card, source.code] :: g.ext tag
+        [.ofNat owner, .ofNat card, source.code, .ofNat g.cleanups] :: g.ext tag
       else g.ext tag }
 
 theorem chosen_extra_grave_cast (g : Game) (owner card index : Nat) :
     graveCastChoice (chooseGraveCast g owner card (.extra index)) owner card =
       some [.ofNat owner, .ofNat card, .ofNat index] := by
   simp [graveCastChoice, chooseGraveCast, GraveCastSource.code]
+
+theorem chosen_grave_cast_expires (g : Game) (owner card : Nat) (source : GraveCastSource) :
+    graveCastChoice (cleanupG (chooseGraveCast g owner card source)) owner card =
+      graveCastChoice (cleanupG g) owner card := by
+  simp [graveCastChoice, chooseGraveCast, cleanupG]
 
 theorem selected_extra_exile (R : Rules) (g : Game) (owner card name index cost : Nat)
     (exile : Bool) (used : gyUse R g owner card = true)
@@ -220,6 +245,7 @@ The ordinary cost legality check still applies to the announced cost. -/
 theorem gy_no_prescribed_cost (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) (exile : Bool)
     (hu : gyUse R g pl i = true) (hp : R.gyc nm = some (none, exile))
     (notReserved : mayhemChoiceOK R nm alt = true)
+    (ordinary : extraGraveCastReserved g pl i alt = false)
     (automatic : graveCastChoice g pl i = none) :
     gyChoiceOK R g pl i nm alt = true := by
   cases alt with
@@ -227,7 +253,7 @@ theorem gy_no_prescribed_cost (R : Rules) (g : Game) (pl i nm : Nat) (alt : Opti
   | some j =>
     cases extra : extraGraveCastAt g pl i (some j) <;>
       cases mayhem : (mayhemPermission R g pl i nm).filter (fun p => p.1 == some j) <;>
-        simp [gyChoiceOK, hu, gyPermissionAtCost, automatic, hp, mayhem, extra, notReserved]
+        simp [gyChoiceOK, hu, gyPermissionAtCost, automatic, hp, mayhem, extra, notReserved, ordinary]
 
 /-- 702.34a: the graveyard alternative cost (a flashback cost) is not a way to cast the card from
 anywhere else -/

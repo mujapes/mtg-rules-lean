@@ -1014,7 +1014,7 @@ rule	class	status	theorem	needs	note
 513.1a	none	restated	KwMobDelay.endPat_end; KwMobDelay.endPat_other		The historical wording uses the Oracle end-step timing. The engine uses the beginning of the end step for those triggers.
 513.2	behaviour	proved-guarded	KwMobDelay.endStep_not_replayed; KwMobDelay.delayedEndStep_not_replayed; KwMobDelay.delayedEndStep_next	End step	A mid-step entry uses only the newly logged events, so a beginning-of-end-step pattern does not match the earlier begin event. A delayed trigger also uses its creation boundary and can fire when the next end step begins.
 514.1	behaviour	proved	CleanupM.no_discard		Cleanup checks each live player taking the turn against their own hand limit before moving to 514.2.
-514.2	behaviour	proved	Assimilate.cleanup_ends_eot		
+514.2	behaviour	proved	Assimilate.cleanup_ends_eot; GraveCastLoop.grant_extra_grave_cast_expires; GraveCastLoop.chosen_grave_cast_expires		Cleanup expires end-of-turn graveyard grants and permission choices made before cleanup.
 514.3	behaviour	proved	GameFlow.quiet_cleanup_no_priority		
 514.3a	behaviour	proved	GameFlow.cleanup_repeats		R112: restated on the machine (GameFlow.cleanup_repeats)
 601.1	none	open			

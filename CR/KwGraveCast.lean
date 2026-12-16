@@ -59,11 +59,12 @@ permission, which supplies the additional discard. -/
 theorem cost_from_gy (R : Rules) (kw : Nat → Option GyKw) (hR : R.gyc = gycOf kw) (g : Game) (pl i nm : Nat)
     (hk : kw nm = some .jumpstart ∨ kw nm = some .retrace) (hu : gyUse R g pl i = true) (alt : Option Nat)
     (notReserved : mayhemChoiceOK R nm alt = true)
+    (ordinary : extraGraveCastReserved g pl i alt = false)
     (automatic : graveCastChoice g pl i = none) :
     gyChoiceOK R g pl i nm alt = true := by
   rcases hk with hk | hk
-  · exact gy_no_prescribed_cost R g pl i nm alt true hu (by rw [hR]; simp [gycOf, hk, perm]) notReserved automatic
-  · exact gy_no_prescribed_cost R g pl i nm alt false hu (by rw [hR]; simp [gycOf, hk, perm]) notReserved automatic
+  · exact gy_no_prescribed_cost R g pl i nm alt true hu (by rw [hR]; simp [gycOf, hk, perm]) notReserved ordinary automatic
+  · exact gy_no_prescribed_cost R g pl i nm alt false hu (by rw [hR]; simp [gycOf, hk, perm]) notReserved ordinary automatic
 
 /-- 702.34a: a flashback card cast from the graveyard: the spell it becomes (id g.fresh) carries the
 exile row as the cast goes through, so it is exiled whenever it leaves the stack (exiled_instead) -/
@@ -120,11 +121,12 @@ theorem discard_permission_at_cost (R : Rules) (g : Game) (pl card name : Nat)
     (noMayhem : mayhemPermission R g pl card name = none)
     (noExtra : extraGraveCastAt g pl card alt = none)
     (notReserved : mayhemChoiceOK R name alt = true)
+    (ordinary : extraGraveCastReserved g pl card alt = false)
     (automatic : graveCastChoice g pl card = none) :
     graveDiscardRequired R g pl card name alt = some (!exile) ∧
       gxOf R g pl card name alt = some (pl, card, exile) := by
   cases alt <;>
-    simp [graveDiscardRequired, gxOf, used, gyPermissionAtCost, automatic, permission, noMayhem, noExtra, notReserved, Option.filter]
+    simp [graveDiscardRequired, gxOf, used, gyPermissionAtCost, automatic, permission, noMayhem, noExtra, notReserved, ordinary, Option.filter]
 
 /-- A cast using either discard permission commits only when it has a
 chosen card, the cast pushes its spell, and that discard resolves. -/
@@ -171,8 +173,8 @@ theorem extra_fixed_cast (R : Rules) (g : Game) (pl card nm alt : Nat) (exile : 
 
 /-- An additional graveyard-only cost cannot pay for a cast from hand. -/
 theorem extra_cost_only_from_graveyard (R : Rules) (g : Game) (pl card nm alt : Nat)
-    (unused : gyUse R g pl card = false) (exile : Bool)
-    (extra : extraGraveCastAt g pl card (some alt) = some (some alt, exile)) :
+    (unused : gyUse R g pl card = false)
+    (extra : extraGraveCastReserved g pl card (some alt) = true) :
     gyChoiceOK R g pl card nm (some alt) = false := by
   simp [gyChoiceOK, unused, extra]
 
@@ -188,7 +190,7 @@ theorem extra_cost_only_from_graveyard (R : Rules) (g : Game) (pl card nm alt : 
       ctype := 1 <<< SB.CT.sorcery }
   let payment : SB.Perm := { spell with id := 2, name := 6 }
   let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
-  let run (keyword : GyKw) (land : Bool) (choice : List (List Int)) (alt : Option Nat) (permanent : Bool) (mayhem extra : Bool) (permission : Option GraveCastSource) (receipt : Bool) :=
+  let run (keyword : GyKw) (land : Bool) (choice : List (List Int)) (alt : Option Nat) (permanent : Bool) (mayhem extra : Bool) (permission : Option GraveCastSource) (receipt : Bool) (duration : Option Bool) :=
     let g : Game :=
       { objs := [{ zone := .graveyard, p := if permanent then { spell with ctype := 1 <<< SB.CT.artifact } else spell },
                  { zone := .hand, p := { payment with ctype := if land then 1 <<< SB.CT.land else 0 } }],
@@ -201,28 +203,37 @@ theorem extra_cost_only_from_graveyard (R : Rules) (g : Game) (pl card nm alt : 
       | some (.extra index) =>
         chooseGraveCast ((grantExtraGraveCastEffect 0 1 0 false).run g) 0 1 (.extra index)
       | some source => chooseGraveCast g 0 1 source
+    let g := match duration with
+      | none => g
+      | some expired =>
+        let granted := (grantExtraGraveCastEffect 0 1 0 true true).run g
+        if expired then cleanupG granted else granted
     let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c :=
       { ps := { s := { g := g }, active := 0, holder := 0, passes := 0 }, pools := [{ c := 1 }, {}] } } }
     let r := if mayhem then { rules keyword with mayhem := fun name => if name == 5 then some (if receipt then none else some 0) else none }
       else rules keyword
     (fcstep r (fun _ => none) (fun _ => none) (fun _ => .graveyard)
       (fun _ => []) (fun _ _ => true) {} false start (.castC 1 0 0 [] alt)).cc.c
-  let retraced := run .retrace true [[0, 1, 2]] none false false false none false
-  let jumped := run .jumpstart false [[0, 1, 2]] none false false false none false
-  let wrong := run .retrace false [[0, 1, 2]] none false false false none false
-  let missing := run .jumpstart false [] none false false false none false
-  let alternateRetrace := run .retrace true [[0, 1, 2]] (some 0) false false false none false
-  let alternateJump := run .jumpstart false [[0, 1, 2]] (some 0) false false false none false
-  let permanent := run .jumpstart false [[0, 1, 2]] none true false false none false
-  let reserved := run .retrace true [[0, 1, 2]] (some 0) false true false none false
-  let printedAndExtra := run .retrace true [[0, 1, 2]] none false false true none false
-  let choseExtra := run .retrace true [] (some 0) false false true none false
-  let secondExtra := run .retrace true [] (some 0) false false true (some (.extra 1)) false
-  let invalidExtra := run .retrace true [[0, 1, 2]] (some 0) false false true (some (.extra 2)) false
-  let wrongCost := run .retrace true [[0, 1, 2]] none false false true (some (.extra 1)) false
-  let useMayhem := run .jumpstart false [] none false true false (some .mayhem) true
-  let usePrinted := run .jumpstart false [[0, 1, 2]] none false true false (some .printed) true
-  let missingReceipt := run .jumpstart false [[0, 1, 2]] none false true false (some .mayhem) false
+  let retraced := run .retrace true [[0, 1, 2]] none false false false none false none
+  let jumped := run .jumpstart false [[0, 1, 2]] none false false false none false none
+  let wrong := run .retrace false [[0, 1, 2]] none false false false none false none
+  let missing := run .jumpstart false [] none false false false none false none
+  let alternateRetrace := run .retrace true [[0, 1, 2]] (some 0) false false false none false none
+  let alternateJump := run .jumpstart false [[0, 1, 2]] (some 0) false false false none false none
+  let permanent := run .jumpstart false [[0, 1, 2]] none true false false none false none
+  let reserved := run .retrace true [[0, 1, 2]] (some 0) false true false none false none
+  let printedAndExtra := run .retrace true [[0, 1, 2]] none false false true none false none
+  let choseExtra := run .retrace true [] (some 0) false false true none false none
+  let secondExtra := run .retrace true [] (some 0) false false true (some (.extra 1)) false none
+  let invalidExtra := run .retrace true [[0, 1, 2]] (some 0) false false true (some (.extra 2)) false none
+  let wrongCost := run .retrace true [[0, 1, 2]] none false false true (some (.extra 1)) false none
+  let useMayhem := run .jumpstart false [] none false true false (some .mayhem) true none
+  let usePrinted := run .jumpstart false [[0, 1, 2]] none false true false (some .printed) true none
+  let missingReceipt := run .jumpstart false [[0, 1, 2]] none false true false (some .mayhem) false none
+  let temporary := run .retrace true [] (some 0) false false false none false (some false)
+  let expired := run .retrace true [[0, 1, 2]] (some 0) false false false none false (some true)
+  temporary.ps.s.stack == [(3, 0)] && temporary.ps.s.g.ext 11 == [[3]] &&
+    expired.ps.s.stack.isEmpty && expired.ps.s.g.fresh == 3 &&
   useMayhem.ps.s.stack == [(3, 0)] && (useMayhem.ps.s.g.ext 11).isEmpty &&
     (findHand useMayhem.ps.s.g 0 2).isSome &&
     usePrinted.ps.s.stack == [(3, 0)] && usePrinted.ps.s.g.ext 11 == [[3]] &&
