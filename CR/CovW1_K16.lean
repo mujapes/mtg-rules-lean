@@ -237,6 +237,12 @@ private def siegeDefeatCast : FC :=
   (objById g 3).any (fun o => o.zone == .battlefield && o.p.name == 11) &&
     g.tback.contains (3, 1)
 
+/-- Keeping the source alive for the trigger window adds no events.
+The later collector still sees exactly those produced by the resolving effect. -/
+theorem resolutionProtection_preserves_events (s : WG) (effect : EffI) (g : Game) :
+    ((protectSiegeDefeat s effect).run g).evs = (effect.run g).evs := by
+  simp [protectSiegeDefeat, EffI.run, genRun]
+
 #guard
   let damageKey : Nat × Nat := (3, 0)
   let effect (key : Nat × Nat) : EffI :=
