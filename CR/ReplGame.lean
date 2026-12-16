@@ -863,7 +863,7 @@ end CR.ReplGame
 namespace CR.ReplGame
 open CR CR.Gm CR.GameValid CR.ReplOne
 
-private def discardInstructionTag : Nat := 209
+def discardInstructionTag : Nat := 209
 
 private def markDiscardInstruction (mark : List (List Int)) : EffI :=
   .book (fun g => { g with ext := fun tag =>
@@ -872,8 +872,11 @@ private def markDiscardInstruction (mark : List (List Int)) : EffI :=
 
 /-- Mark this hand-to-graveyard instruction as a discard for the replacement pass. -/
 def registeredDiscard (player card : Nat) : EffI :=
-  .seq (markDiscardInstruction [[Int.ofNat card]])
-    (.seq (discardEffect player card) (markDiscardInstruction []))
+  .look (fun g => if (Mad.chooseMadnessDiscard g player card).isSome then 1 else 0) fun available =>
+    if available = 1 then
+      .seq (markDiscardInstruction [[Int.ofNat card]])
+        (.seq (discardEffect player card) (markDiscardInstruction []))
+    else discardEffect player card
 
 private def markedMadness (q : GO → Bool) (z : Zone) (g : Game) : Option Nat :=
   if z != .graveyard || (g.ext discardInstructionTag).isEmpty then none else

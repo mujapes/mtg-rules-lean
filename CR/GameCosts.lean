@@ -36,12 +36,17 @@ def inZ (g : Game) (z : Zone) (pl i : Nat) : Bool := g.objs.any fun o => o.p.id 
 controller's most recent turn began (`sick` clear) or haste (702.10); non-creatures always may -/
 def symOK (o : GO) : Bool := !o.p.isCreature || !o.p.has SB.Flag.sick || o.p.has SB.Flag.haste
 
+/-- Use the same replacement choice for checking and paying a discard cost. -/
+def discardActionEvent (g : Game) (id : Nat) : ReplGame.CostEvent :=
+  if (ReplGame.discardMadness g id).isSome then ReplGame.discardCostEvent g id
+  else ReplGame.costEvent g (.move id .hand .graveyard {})
+
 /-- 701.9c: a replacement that puts the discard into a hidden zone
 without a reveal invalidates a cost that asks for the card's qualities. -/
 def qualifiedDiscardOK (g : Game) (player id : Nat) (quality : GO → Bool) : Bool :=
   (g.objs.find? (fun o => o.p.id == id && isZ .hand player o)).any fun o =>
     -- Sharing life has no bearing on replacement choices for moving a card.
-    quality o && match ReplGame.costEvent { g with tshare := false } (.move id .hand .graveyard {}) with
+    quality o && match discardActionEvent { g with tshare := false } id with
       | .prohibited => false
       | .replaced => true
       | .happens (.move card .hand destination _) =>
@@ -50,7 +55,10 @@ def qualifiedDiscardOK (g : Game) (player id : Nat) (quality : GO → Bool) : Bo
 
 /-- can this one action be paid right now? (118.3) -/
 def canPay (g : Game) (pl : Nat) : CAct → Bool
-  | .discard i => inZ g .hand pl i
+  | .discard i => inZ g .hand pl i &&
+      match discardActionEvent g i with
+      | .prohibited => false
+      | _ => true
   | .discardMatching i quality => qualifiedDiscardOK g pl i quality
   | .sac i => inZ g .battlefield pl i
   | .exileGy i => inZ g .graveyard pl i
@@ -84,9 +92,8 @@ theorem doPayLife_replaced (g : Game) (pl n : Nat) (hn : n ≠ 0)
   simp [doPayLife, hn, h]
 
 def doPay (g : Game) (pl : Nat) : CAct → Game
-  | .discard i => discard g pl i
-  | .discardMatching i _ =>
-    recordDiscard g ((ReplGame.replT (.first (fun o => o.p.id == i && isZ .hand pl o) .graveyard)).run g) pl i
+  | .discard i | .discardMatching i _ =>
+    (ReplGame.replT (ReplGame.registeredDiscard pl i)).run g
   | .sac i => sacrifice g pl i
   | .exileGy i => moveFirst (fun o => o.p.id == i && isZ .graveyard pl o) .exile g
   | .tapP i => setTap g i true
@@ -167,12 +174,29 @@ hidden zone fails before anything can pay the rest of the cost. -/
 theorem qualified_discard_hidden (g : Game) (player id : Nat) (quality : GO → Bool)
     (destination : Zone) (entry : ReplOne.EntM)
     (hidden : publicZ destination = false)
-    (redirected : ReplGame.costEvent { g with tshare := false } (.move id .hand .graveyard {}) =
+    (redirected : discardActionEvent { g with tshare := false } id =
       .happens (.move id .hand destination entry)) (rest : List CAct) :
     payAll g player (.discardMatching id quality :: rest) = none := by
-  simp only [payAll, canPay, qualifiedDiscardOK, redirected, hidden, Bool.and_false, ite_false,
-    Bool.false_eq_true, Bool.false_and]
+  simp only [payAll, canPay, qualifiedDiscardOK, redirected, hidden, Bool.and_false, Bool.false_and]
   cases g.objs.find? (fun o => o.p.id == id && isZ .hand player o) <;> rfl
+
+#guard
+  let card : SB.Perm :=
+    { id := 1, ctrl := 0, name := 1, tough := 0, damage := 0, dt := false,
+      legend := false, kwp := [(260, 0)] }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let g : Game :=
+    { objs := [{ zone := .hand, p := card }], pls := [player], fresh := 2,
+      kwT := [{ flag := 260, zone := .exile, pat := fun _ _ _ _ => none }],
+      ext := fun tag => if tag = Mad.madnessFlagsTag then [[260, 0]] else [] }
+  let ext tag := if tag = ReplGame.rTag then [[-1, 0, 6, 1, 1, 5, 11, 0, 0, -1, 1]] else g.ext tag
+  let blocked := { g with ext := ext }
+  let exilesFor (cost : CAct) := (payAll g 0 [cost]).any fun after =>
+    (objById after 2).any (fun o => o.zone == .exile) &&
+      after.evs.contains (Mad.madnessExiledEvent 2 260 0)
+  exilesFor (.discard 1) && exilesFor (.discardMatching 1 (fun _ => true)) &&
+    (payAll blocked 0 [.discard 1]).isNone &&
+    (payAll g 0 [.discard 1, .life 21]).isNone
 
 /-- no action costs: exactly the general cast (castFrom) -/
 theorem castFromA_plain (perm sorc m) (c : CS) (z : Zone) (pl i : Nat) :

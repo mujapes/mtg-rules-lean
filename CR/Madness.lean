@@ -78,13 +78,12 @@ def offerMadnessCast (player card : Nat) (cost : Cost) (variableSymbols : Nat :=
       if present = 1 then offerResolutionCast player card cost (some .graveyard) variableSymbols else .prims 0 []
 
 def discardWithRegisteredMadness (player card : Nat) : EffI :=
-  .look (fun g => if (chooseMadnessDiscard g player card).isSome then 1 else 0) fun available =>
-    if available = 1 then ReplGame.registeredDiscard player card else discardEffect player card
+  ReplGame.registeredDiscard player card
 
 theorem discardWithRegisteredMadness_no_option (g : Game) (player card : Nat)
     (ordinary : madnessDiscardOptions g player card = []) :
     (discardWithRegisteredMadness player card).run g = (discardEffect player card).run g := by
-  simp [discardWithRegisteredMadness, EffI.run, chooseMadnessDiscard, ordinary]
+  simp [discardWithRegisteredMadness, ReplGame.registeredDiscard, EffI.run, chooseMadnessDiscard, ordinary]
 
 /-- Install the exile trigger and dispatch its selected keyword parameter to
 the card data's alternative-cost table. -/

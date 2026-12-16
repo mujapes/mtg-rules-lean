@@ -225,7 +225,7 @@ private def ringLoot (owner discardKey : Nat) : EffI :=
     let pick := g.picks (owner, discardKey)
     ((hand.find? (·.p.id == pick)).or hand.head?).map (·.p.id) |>.toList
   .seq (.draw owner) (ReplGame.lookL chooseDiscard fun
-    | id :: _ => .first (fun o => isZ .hand owner o && o.p.id == id) .graveyard
+    | id :: _ => ReplGame.registeredDiscard owner id
     | [] => .prims 0 [])
 
 private def ringSacrificeLater (owner blocker delayKey : Nat) : EffI :=
