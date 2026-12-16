@@ -213,7 +213,7 @@ def repairProtector (g : Game) (prot : Nat → Option Nat) (battle : Nat) : Opti
   match permOf g battle with
   | none => prot battle
   | some p =>
-    if !p.hasType SB.CT.battle || (attackedBattleIds g g.atkB).contains battle then prot battle
+    if !p.hasType SB.CT.battle || (allAttackedBattleIds g).contains battle then prot battle
     else if (prot battle).isNone && p.siege then none
     else protNow g prot battle
 
@@ -258,9 +258,9 @@ theorem repaired_battle_record (g : Game) (designated : Nat → Option Nat)
   rw [find_repaired_battle_record g designated o.p.id player repaired _ listed] <;> rfl
 
 theorem repair_while_attacked (g : Game) (prot : Nat → Option Nat) (battle : Nat)
-    (h : (attackedBattleIds g g.atkB).contains battle = true) :
+    (h : (allAttackedBattleIds g).contains battle = true) :
     repairProtector g prot battle = prot battle := by
-  have hm : battle ∈ attackedBattleIds g g.atkB := by simpa using h
+  have hm : battle ∈ allAttackedBattleIds g := by simpa using h
   unfold repairProtector; split <;> simp [hm]
 
 theorem repair_new_siege_waits (g : Game) (prot : Nat → Option Nat) (battle : Nat) (p : SB.Perm)
@@ -270,10 +270,10 @@ theorem repair_new_siege_waits (g : Game) (prot : Nat → Option Nat) (battle : 
 
 theorem repair_invalid_unattacked (g : Game) (prot : Nat → Option Nat) (battle old : Nat) (p : SB.Perm)
     (ho : permOf g battle = some p) (hb : p.hasType SB.CT.battle = true)
-    (ha : (attackedBattleIds g g.atkB).contains battle = false)
+    (ha : (allAttackedBattleIds g).contains battle = false)
     (hp : prot battle = some old) (hbad : protOK g battle old = false) :
     repairProtector g prot battle = protPick g battle := by
-  have hm : battle ∉ attackedBattleIds g g.atkB := by simpa using ha
+  have hm : battle ∉ allAttackedBattleIds g := by simpa using ha
   simp [repairProtector, ho, hb, hp, protNow, currentBattleProtector, hbad, hm]
 
 /-- 506.2: the player behind an attack target: the player, the planeswalker's controller,

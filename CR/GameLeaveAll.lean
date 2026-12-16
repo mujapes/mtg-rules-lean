@@ -329,7 +329,7 @@ theorem purgeFC_repairs_protector (R : Rules) (s : FC) (battle old : Nat) (p : S
     (hp : s.cc.prot battle = some old)
     (ho : permOf (purgeFC R s).cc.c.ps.s.g battle = some p)
     (hb : p.hasType SB.CT.battle = true)
-    (ha : (attackedBattleIds (purgeFC R s).cc.c.ps.s.g (purgeFC R s).cc.c.ps.s.g.atkB).contains battle = false)
+    (ha : (allAttackedBattleIds (purgeFC R s).cc.c.ps.s.g).contains battle = false)
     (hbad : protOK (purgeFC R s).cc.c.ps.s.g battle old = false) :
     (purgeFC R s).cc.prot battle = protPick (purgeFC R s).cc.c.ps.s.g battle :=
   repair_invalid_unattacked _ _ _ _ _ ho hb ha hp hbad

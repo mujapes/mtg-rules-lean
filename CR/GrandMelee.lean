@@ -295,7 +295,9 @@ private def gameInWindow (shared : Game) (window : StackWindow) : Game :=
     xq := previous.xq
     xturns := previous.xturns
     tlands := previous.tlands
-    landSeats := previous.landSeats }
+    landSeats := previous.landSeats
+    atkB := previous.atkB
+    ext := fun tag => if tag = concurrentBattleAttacksTag then previous.ext tag else shared.ext tag }
 
 private def liveAbilityRecords (window : StackWindow) : List (Nat × (Nat × Nat) × List Tgt) :=
   let state := window.state.cc.c.ps.s
@@ -383,7 +385,8 @@ private def storeWindow (state : ConcurrentGame) (marker : Nat) (next : StackWin
   let origins := (live.filter fun key => !previous.contains key).map fun key => (key, marker)
   { game := current
     windows := state.windows.map fun window =>
-      if window.marker.number == marker then next else window
+      if window.marker.number == marker then next else
+        { window with state.cc.c.ps.s.g.atkB := retainBattleAttacks current window.state.cc.c.ps.s.g.atkB }
     pools := next.state.cc.c.pools
     snow := next.state.cc.c.snow
     nextAbilityEntry := max state.nextAbilityEntry next.state.cc.c.ps.s.efresh
@@ -391,7 +394,11 @@ private def storeWindow (state : ConcurrentGame) (marker : Nat) (next : StackWin
     deferredExtraTurns := state.deferredExtraTurns }
 
 private def loadWindow (state : ConcurrentGame) (window : StackWindow) : StackWindow :=
+  let otherCombats := state.windows.flatMap fun other =>
+    if other.marker.number != window.marker.number && other.marker.takingTurn
+    then retainBattleAttacks state.game other.state.cc.c.ps.s.g.atkB else []
   { window with
+    state.cc.c.ps.s.g := setOtherBattleAttacks window.state.cc.c.ps.s.g otherCombats
     state.cc.c.pools := state.pools
     state.cc.c.snow := state.snow
     state.cc.c.ps.s.efresh := max state.nextAbilityEntry window.state.cc.c.ps.s.efresh
@@ -413,7 +420,8 @@ def passCanonicalStack (rules : Rules) (ctr cpy : (Nat × Nat) → Option Nat)
   match state.windows.find? (·.marker.number == marker) with
   | none => state
   | some window =>
-    let localState := { window.state with cc.c.ps.s.g := gameInWindow state.game window }
+    let loaded := loadWindow state window
+    let localState := { loaded.state with cc.c.ps.s.g := gameInWindow state.game loaded }
     let configured := rulesC localState rules
     let resolve := effT (fun entry => (configured.eff entry, ctr entry, cpy entry)) dest (tgtC localState tgt) legal
     let prepare := fun (c : CS) =>
@@ -564,9 +572,10 @@ def announceOnStack (options : MP) (rules : Rules) (ctr cpy : (Nat × Nat) → O
 actions and a new seating snapshot. -/
 def beginMarkedTurn (rules : Rules) (context : RCtx) (state : ConcurrentGame)
     (window : StackWindow) : StackWindow :=
-  let original := (loadWindow state window).state
+  let loaded := loadWindow state window
+  let original := loaded.state
   let position : TurnPos := ⟨original.pos.turn + 1, window.marker.holder, .untap⟩
-  let board := gameInWindow state.game window
+  let board := gameInWindow state.game loaded
   let before := { original with cc.c.ps.s.g := board }
   let waiting := withXqT [] rules.table.n position (fsOf before)
   let waiting := { waiting with g.xturns := board.xturns }
@@ -661,8 +670,9 @@ def advanceMarkedStep (options : MP) (rules : Rules) (ctr cpy : (Nat × Nat) →
   match state.windows.find? (·.marker.number == marker) with
   | none => state
   | some window =>
-    let base := (loadWindow state window).state
-    let board := gameInWindow state.game window
+    let loaded := loadWindow state window
+    let base := loaded.state
+    let board := gameInWindow state.game loaded
     let localState := { base with cc.c.ps.s.g := board }
     if !window.marker.takingTurn || !localState.cc.c.ps.stepDone then state
     else if !holdC rules localState && (pnext rules attacked (fsOf localState)).turn != localState.pos.turn then
@@ -681,7 +691,7 @@ def refreshDepartures (rules : Rules) (context : RCtx) (previous : Game)
     let purged := (GameLeaveAll.ctlW (GameLeaveAll.purgeAll { g := state.game })).g
     let game := repairBattleRecords purged (recordedBattleProtector purged)
     let localWindows := state.windows.map fun window =>
-      let waiting := { window.state.cc.c.ps.s with g := gameInWindow state.game window }
+      let waiting := { window.state.cc.c.ps.s with g := gameInWindow state.game (loadWindow state window) }
       let updated := GameLeaveAll.ctlW (GameLeaveAll.purgeAll waiting)
       { window with state.cc.c.ps.s := updated, passed := window.passed.filter (liveP game) }
     let updated := { state with
@@ -719,8 +729,9 @@ def applyMarkedAction (options : MP) (rules : Rules) (ctr cpy : (Nat × Nat) →
   | some window =>
     if !window.marker.takingTurn || window.state.cc.c.ps.stepDone || !isMarkedAction input then state
     else
-      let base := (loadWindow state window).state
-      let localState := { base with cc.c.ps.s.g := gameInWindow state.game window }
+      let loaded := loadWindow state window
+      let base := loaded.state
+      let localState := { base with cc.c.ps.s.g := gameInWindow state.game loaded }
       let next := TeamR105.sstep true options rules ctr cpy dest tgt legal context attacked localState input
       let passed := if next.cc.c.ps.passes = 0 then [] else window.passed
       storeWindow state marker { window with state := next, passed }
@@ -851,5 +862,29 @@ example :
     (normal.windows.head?.map (fun w => (w.marker.holder, w.resumesOrdinaryTurn)) == some (1, false)) &&
     (conceded.windows.map (fun w => (w.marker.holder, w.marker.removals)) == [(0, 1), (4, 0), (8, 0)]) &&
     (removed.windows.map (·.marker.number) == [2, 3])
+
+example :
+    let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+    let permanent (id player kind : Nat) : GO :=
+      { owner := player, zone := .battlefield
+        p := { id, ctrl := player, name := id, tough := 3, damage := 0, dt := false,
+               legend := false, ctype := 2 ^ kind, creatureOrBattle := true, siege := kind == SB.CT.battle } }
+    let game : Game :=
+      { objs := [permanent 20 0 SB.CT.creature, permanent 21 6 SB.CT.creature,
+                 permanent 22 1 SB.CT.battle, permanent 23 7 SB.CT.battle]
+        pls := List.replicate 12 live, fresh := 24 }
+    let window (number player : Nat) (attack : BattleAttack) : StackWindow :=
+      { marker := ⟨number, player, true, 0⟩
+        state := { pos := ⟨1, player, .damage⟩
+                   cc := { c := { pools := [],
+                                  ps := { s := { g := { game with atkB := [attack] } },
+                                          active := player, holder := player, passes := 0 } } } } }
+    let first := window 1 0 ⟨20, 0, 22, 1⟩
+    let second := window 2 6 ⟨21, 6, 23, 7⟩
+    let shared : ConcurrentGame := { game, windows := [first, second] }
+    let board := gameInWindow game (loadWindow shared first)
+    allAttackedBattleIds board = [22, 23] ∧
+      allAttackedBattleIds { board with atkB := [] } = [23] := by
+  decide
 
 end CR.GrandMelee

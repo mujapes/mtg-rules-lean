@@ -57,7 +57,7 @@ theorem find_range_some (n : Nat) (f : Nat → Bool) (p : Nat) (hp : p < n) (hf 
 /-- SCHEMA (310.9, 704.5x/704.5y): a battle for which some player in the game can be the protector
 always has a protector (none designated, or one who can't be: the controller chooses one) -/
 theorem protNow_exists (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hp : p < g.pls.length)
-    (hok : protOK g b p = true) (hna : (attackedBattleIds g g.atkB).contains b = false) : (protNow g prot b).isSome = true := by
+    (hok : protOK g b p = true) (hna : (allAttackedBattleIds g).contains b = false) : (protNow g prot b).isSome = true := by
   unfold protNow currentBattleProtector
   have hpick : (protPick g b).isSome = true := by
     have hm : p ∈ (List.range g.pls.length).filter (protOK g b) := List.mem_filter.mpr ⟨List.mem_range.mpr hp, hok⟩
@@ -113,8 +113,8 @@ open CR CR.Gm CR.GameValid CR.GameValidStack
 /-- THEOREM (310.11, 704.5x/y): while a battle is being attacked, a protector who can no longer be its protector
 is not replaced: the battle has no protector until combat ends -/
 theorem protNow_waits (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hd : prot b = some p)
-    (hn : protOK g b p = false) (ha : (attackedBattleIds g g.atkB).contains b = true) : protNow g prot b = none := by
-  have ha2 : b ∈ attackedBattleIds g g.atkB := by simpa using ha
+    (hn : protOK g b p = false) (ha : (allAttackedBattleIds g).contains b = true) : protNow g prot b = none := by
+  have ha2 : b ∈ allAttackedBattleIds g := by simpa using ha
   simp [protNow, currentBattleProtector, hd, hn, ha2]
 
 /-- THEOREM (310.11): a Siege that is being attacked is not put into the graveyard for lack of a protector -/
@@ -128,13 +128,13 @@ of an unattacked battle with no battle subtype. -/
 theorem repair_untyped_battle (g : Game) (prot : Nat → Option Nat) (b : Nat) (p : SB.Perm)
     (ho : permOf g b = some p) (hs : p.siege = false) (hb : p.battleNS = true)
     (hl : liveP g p.ctrl = true) (hn : p.ctrl < g.pls.length)
-    (ha : (attackedBattleIds g g.atkB).contains b = false) :
+    (ha : (allAttackedBattleIds g).contains b = false) :
     repairProtector g prot b = some p.ctrl := by
   have htype : p.hasType SB.CT.battle = true := by
     simp [SB.Perm.hasType, SB.CT.battle, SB.CT.creature, SB.CT.planeswalker, hs, hb]
   have hc : protOK g b p.ctrl = true := by simp [protOK_spec, ho, hs, hb, hl]
   have hsome := protNow_exists g prot b p.ctrl hn hc ha
-  have hnot : b ∉ attackedBattleIds g g.atkB := by simpa using ha
+  have hnot : b ∉ allAttackedBattleIds g := by simpa using ha
   rw [show repairProtector g prot b = protNow g prot b by simp [repairProtector, ho, htype, hs, hnot]]
   cases he : protNow g prot b with
   | none => simp [he] at hsome

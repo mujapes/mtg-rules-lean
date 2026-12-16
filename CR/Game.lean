@@ -245,6 +245,34 @@ def retainBattleAttacks (g : Game) (as : List BattleAttack) : List BattleAttack 
 
 def attackedBattleIds (g : Game) (as : List BattleAttack) : List Nat := (retainBattleAttacks g as).map (·.battle)
 
+def concurrentBattleAttacksTag : Nat := 185
+
+def otherBattleAttacks (g : Game) : List BattleAttack :=
+  (g.ext concurrentBattleAttacksTag).filterMap fun row => match row with
+    | [attacker, attackingController, battle, battleController] =>
+      some ⟨attacker.toNat, attackingController.toNat, battle.toNat, battleController.toNat⟩
+    | _ => none
+
+def setOtherBattleAttacks (g : Game) (attacks : List BattleAttack) : Game :=
+  { g with ext := fun tag => if tag = concurrentBattleAttacksTag then
+      attacks.map (fun a => [Int.ofNat a.attacker, Int.ofNat a.attackerController,
+        Int.ofNat a.battle, Int.ofNat a.battleController])
+    else g.ext tag }
+
+@[simp] theorem otherBattleAttacks_set (g : Game) (attacks : List BattleAttack) :
+    otherBattleAttacks (setOtherBattleAttacks g attacks) = attacks := by
+  induction attacks with
+  | nil => simp [otherBattleAttacks, setOtherBattleAttacks]
+  | cons attack rest ih =>
+    cases attack
+    simp [otherBattleAttacks, setOtherBattleAttacks] at ih ⊢
+    exact ih
+
+/-- 310.11: a battle being attacked in another marked combat still
+waits for the appropriate protector until that combat ends. -/
+def allAttackedBattleIds (g : Game) : List Nat :=
+  attackedBattleIds g g.atkB ++ attackedBattleIds g (otherBattleAttacks g)
+
 theorem mem_battleIds (g : Game) (as : List BattleAttack) (b : Nat) :
     b ∈ attackedBattleIds g as ↔ ∃ a ∈ as, a.live g = true ∧ a.battle = b := by
   simp only [attackedBattleIds, retainBattleAttacks, List.mem_map, List.mem_filter]
@@ -276,6 +304,12 @@ theorem attackedBattleIds_retire (g : Game) :
   show ((g.atkB.filter (·.live g)).filter (·.live g)).map (·.battle) = _
   simp [attackedBattleIds, retainBattleAttacks, List.filter_filter]
 
+
+theorem allAttackedBattleIds_retire (g : Game) :
+    allAttackedBattleIds (retireBattleAttacks g) = allAttackedBattleIds g := by
+  unfold allAttackedBattleIds
+  rw [attackedBattleIds_retire]
+  rfl
 
 /-! ## 709-723 (R96, bundle B1): cards with alternative sets of characteristics -/
 
@@ -2767,8 +2801,8 @@ def currentBattleProtector (g : Game) (designated : Option Nat) (battle : Nat) :
   match designated with
   | some player =>
     if battleProtectorLegal g battle player then some player
-    else if (attackedBattleIds g g.atkB).contains battle then none else chooseBattleProtector g battle
-  | none => if (attackedBattleIds g g.atkB).contains battle then none else chooseBattleProtector g battle
+    else if (allAttackedBattleIds g).contains battle then none else chooseBattleProtector g battle
+  | none => if (allAttackedBattleIds g).contains battle then none else chooseBattleProtector g battle
 
 /-- 801.2d: a permanent is in range through its controller and a
 battle can also be reached through its protector. -/
@@ -2794,7 +2828,7 @@ theorem battlefieldPermanentInRange_retire (g : Game) :
       currentBattleProtector (retireBattleAttacks g) choice target.id =
         currentBattleProtector g choice target.id := by
     unfold currentBattleProtector
-    rw [attackedBattleIds_retire]
+    rw [allAttackedBattleIds_retire]
     rfl
   rw [show recordedBattleProtector (retireBattleAttacks g) target.id =
       recordedBattleProtector g target.id from rfl, current]
@@ -3489,7 +3523,7 @@ theorem namesMatch_equivalent (g : Game) (a b : Nat) (an : a ≠ 0) (bn : b ≠ 
   simp [namesMatch, SB.sameNmVia, an, bn, equal]
 
 /-- R7: the SBA view without the rows (sbaE reads it; bfView adds the rows' decisions) -/
-def bfView0 (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, nameClass := nameClass g, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := attackedBattleIds g g.atkB, partDest := partDestOf g, team := teamOf g, worldInRange := battlefieldPermanentInRange g }   -- W1b
+def bfView0 (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, nameClass := nameClass g, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := allAttackedBattleIds g, partDest := partDestOf g, team := teamOf g, worldInRange := battlefieldPermanentInRange g }   -- W1b
 
 /-- 704.5d / 704.5e -/
 def ceases (o : GO) : Bool :=
@@ -3573,7 +3607,7 @@ def doutOf (g : Game) (i : Nat) : Nat :=
   | some o => outCode g (sbaE g o)
   | none => 0
 
-def bfViewB (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, nameClass := nameClass g, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := attackedBattleIds g g.atkB, partDest := partDestOf g, team := teamOf g, worldInRange := battlefieldPermanentInRange g, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
+def bfViewB (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, nameClass := nameClass g, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := allAttackedBattleIds g, partDest := partDestOf g, team := teamOf g, worldInRange := battlefieldPermanentInRange g, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
 
 /-- R7 (614.6 on 704): the zone an SBA death goes to: a row's destination if it is a zone a card can be
 put into from the battlefield by a death (graveyard, exile, hand, library, command), else the death zone
@@ -3623,12 +3657,12 @@ theorem shieldAtt_retire (g : Game) : shieldAtt (retireBattleAttacks g) = shield
 
 theorem bfView0_retire (g : Game) : bfView0 (retireBattleAttacks g) = bfView0 g := by
   unfold bfView0
-  rw [shieldAtt_retire, battlefieldPermanentInRange_retire, attackedBattleIds_retire, show plView (retireBattleAttacks g) = plView g from plView_congr4 rfl rfl rfl rfl]
+  rw [shieldAtt_retire, battlefieldPermanentInRange_retire, allAttackedBattleIds_retire, show plView (retireBattleAttacks g) = plView g from plView_congr4 rfl rfl rfl rfl]
   rfl
 
 theorem bfViewB_retire (g : Game) : bfViewB (retireBattleAttacks g) = bfViewB g := by
   unfold bfViewB
-  rw [shieldAtt_retire, battlefieldPermanentInRange_retire, attackedBattleIds_retire, show plView (retireBattleAttacks g) = plView g from plView_congr4 rfl rfl rfl rfl]
+  rw [shieldAtt_retire, battlefieldPermanentInRange_retire, allAttackedBattleIds_retire, show plView (retireBattleAttacks g) = plView g from plView_congr4 rfl rfl rfl rfl]
   congr 1
   funext i
   unfold doutOf
@@ -3947,10 +3981,13 @@ theorem step_attacks_live (g : Game) (ha : applies g = true) (a : BattleAttack)
 /-- Removing the last attacker lets the very next SBA view see the battle as unattacked. -/
 theorem step_last_attacker (g : Game) (a : BattleAttack)
     (hh : g.atkB = [a]) (ha : applies g = true)
-    (hgone : battleAttackerPresent (step g) a = false) :
+    (hgone : battleAttackerPresent (step g) a = false)
+    (noOther : a.battle ∉ attackedBattleIds (step g) (otherBattleAttacks (step g))) :
     a.battle ∉ (bfView (step g)).atkB := by
   intro h
-  have h' : a.battle ∈ attackedBattleIds (step g) (step g).atkB := h
+  have both : a.battle ∈ allAttackedBattleIds (step g) := h
+  have h' : a.battle ∈ attackedBattleIds (step g) (step g).atkB :=
+    (List.mem_append.mp both).resolve_right noOther
   obtain ⟨l, hl, _, _⟩ := (mem_battleIds _ _ _).mp h'
   obtain ⟨hm, hv⟩ := step_attacks_live g ha l hl
   have he : l = a := by simpa [hh] using hm

@@ -113,6 +113,7 @@ def tags : List Nat := [
   CR.CZDeck.sharedPlanarTag,
   CR.Gm.battleProtectorTag,
   CR.Gm.grandMeleeTag,
+  CR.Gm.concurrentBattleAttacksTag,
   CR.CZDeck.planeswalkingRowTag,
   CR.PregameV.openingPhenomenonTag,
   Gm.counterStampTag,
