@@ -923,6 +923,28 @@ theorem replFirst_unmarked (q : GO → Bool) (z : Zone) (g : Game)
       (evT (evFirst q z) (dkG (fun i to => .move i to) (fun _ => .first q z)) (.first q z)).run g := by
   simp [replFirst, markedMadness, EffI.run, clear]
 
+/-- A discard with registered madness resolves one replacement trace, preserves
+its write-back, and records the madness trigger only from that trace. -/
+theorem replFirst_discard_run (q : GO → Bool) (g : Game) (card flag cost : Nat)
+    (marked : g.ext discardInstructionTag = [[Int.ofNat card]])
+    (event : evFirst q .graveyard g = some (.move card .hand .graveyard {}))
+    (selected : discardMadness g card = some (flag, cost)) :
+    (replFirst q .graveyard).run g =
+      let updated := wbG (discardTrace g card) g
+      let moved := match replacedDiscard g card with
+        | none => updated
+        | some result =>
+          (dkG (fun i to => .move i to) (fun _ => .first q .graveyard) result).run updated
+      recordReplacedDiscardMadness g moved card := by
+  have active : markedMadness q .graveyard g = some card := by
+    simp [markedMadness, marked, event, selected]
+  simp only [replFirst, EffI.run, active, Option.isSome_some, ite_true, lookL_run,
+    Option.toList, List.flatMap_cons, List.flatMap_nil, List.append_nil]
+  cases result : replacedDiscard g card <;>
+    cases applied : (discardTrace g card).any
+      (fun row => row.1 == madnessReplacementTag (rows g)) <;>
+    simp [result, applied, selected, EffI.run, recordReplacedDiscardMadness, Mad.recordMadnessExileAt, dec_enc, show dec [] = none from rfl, runPrims] <;> rfl
+
 /-- Wrap each event-producing instruction in the replacement step. -/
 def replT : EffI → EffI
   | .prims src ps => ps.foldr (fun q acc => .seq (replacePrimitive src q) acc) (.prims src [])   -- R8 core item 5: each primitive as written runs on the keyword-aware path

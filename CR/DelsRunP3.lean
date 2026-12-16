@@ -73,7 +73,8 @@ theorem lstep_dr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i :
   · dr_rfl
   · split
     · apply (annFC_dr R ctr cpy dest tgt legal X _).after ((purgeFC_dr R _).after (dnFC_dr X _ _))
-      dr_by cmove_dr R X ctr cpy dest tgt legal _ _
+      exact (cmove_dr R X ctr cpy dest tgt legal _ _).after
+        ((trigC_dr _ _ _ _ _).after (DR.same rfl rfl))
     · exact (annFC_dr R ctr cpy dest tgt legal X _).after ((purgeFC_dr R _).after (dnFC_dr X _ (gstep_dr R X ctr cpy dest tgt legal a s i)))
 
 /-- MAIN THEOREM: over whole games with players leaving, for any inputs and any cards, the
