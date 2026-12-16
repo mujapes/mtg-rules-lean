@@ -269,6 +269,57 @@ theorem transformWithComponents_down (can face) (g : Game) (id : Nat) (converted
     simp [transformMergedF, EffI.run, genRun, mergedTurnBook, StickerClock.renew]
     split <;> rfl
 
+/-- A printed face is eligible only on this object's own transforming
+card or token. Copy effects may change the displayed characteristics. -/
+def physicalTurnAllowed (g : Game) (id : Nat) : Bool :=
+  !(g.out.any (·.1 == id)) &&
+    (findBf g id).any (fun o => (nextMergedFace g o).isSome)
+
+/-- A transform or convert instruction which checks the permanent's
+physical profile as well as the effect's supplied restrictions. -/
+def physicalFaceTurn (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC)
+    (id : Nat) (converted : Bool := false) : EffI :=
+  .look (fun g => if can g id && !(g.out.any (·.1 == id)) then 1 else 0) fun allowed =>
+    if allowed = 1 then
+      transformWithComponents physicalTurnAllowed face id converted
+    else .prims 0 []
+
+/-- 712.7: an ordinary card copying a double-faced card cannot turn over.
+The same restriction applies when the instruction says convert. -/
+theorem physicalFaceTurn_single_ineligible (can face) (g : Game) (id : Nat)
+    (converted : Bool) (single : hasTransformComponents g id = false)
+    (ineligible : physicalTurnAllowed g id = false) :
+    (physicalFaceTurn can face id converted).run g = g := by
+  by_cases allowed : (can g id && !(g.out.any (·.1 == id))) = true
+  · simp only [physicalFaceTurn, allowed, ite_true, EffI.run]
+    rw [transformWithComponents_single _ _ _ _ _ single]
+    exact tfF_cant _ _ _ _ ineligible converted
+  · simp [physicalFaceTurn, allowed, EffI.run, runPrims]
+
+theorem physicalFaceTurn_single_layout (can face) (g : Game) (id : Nat) (converted : Bool)
+    (single : hasTransformComponents g id = false) (o : GO) (found : findBf g id = some o)
+    (ordinary : o.lay ≠ Lay.tdfc) : (physicalFaceTurn can face id converted).run g = g := by
+  apply physicalFaceTurn_single_ineligible can face g id converted single
+  simp [physicalTurnAllowed, found, nextMergedFace, ordinary]
+
+private def physicalTurnExample (layout : Nat) : Game :=
+  let original : SB.Perm :=
+    { id := 1, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false, name := 1 }
+  let other := { original with name := 2, power := 4 }
+  let visible := { original with name := 3 }
+  { objs := [{ zone := .battlefield, p := visible, lay := layout, cvo := some original,
+               nrm := some original, alt := [other] }], pls := [], fresh := 2 }
+
+example :
+    let g := physicalTurnExample 0
+    let run := (physicalFaceTurn (fun _ _ => true) (fun _ _ => none) 1).run g
+    (run.tback, run.evs) = (g.tback, g.evs) := by decide
+
+example :
+    let run := (physicalFaceTurn (fun _ _ => true) (fun _ _ => none) 1 true).run
+      (physicalTurnExample Lay.tdfc)
+    (backUp run 1, run.evs) = (true, [faceTurnEvent 1 true]) := by decide
+
 private def mergedTransformExample : Game :=
   let base : SB.Perm :=
     { id := 1, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false, name := 1, kw := 2 ^ SB.Flag.trample }
