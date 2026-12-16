@@ -91,6 +91,12 @@ theorem damagePlayer_tk (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) :
   · simp only [damageWithoutLifeLoss, cdmRec_eq, ReplGame.wbG]; split <;> rfl
   · exact prim_tk _ _ _
 
+theorem infectDamagePlayer_tk (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) :
+    (infectDamagePlayer src g pl n cmb).tk = g.tk := by
+  unfold infectDamagePlayer; split
+  · simp only [infectDamageWithoutPoison, ReplGame.wbG]; split <;> rfl
+  · rfl
+
 theorem damageObject_tk (sp : SB.Perm) (src t n : Nat) (g : Game) :
     (damageObject sp src t n g).tk = g.tk := by
   unfold damageObject damageObjectBook
@@ -99,7 +105,7 @@ theorem damageObject_tk (sp : SB.Perm) (src t n : Nat) (g : Game) :
   · split <;> rfl
 
 theorem primD_tk (sp src) (g : Game) (q : Prim) : (primD sp src g q).tk = g.tk := by
-  cases q <;> simp only [primD] <;> (repeat' split) <;> (try simp only [prim_tk, toxG_tk, gainFromDamage_tk, damagePlayer_tk, damageObject_tk]) <;> rfl
+  cases q <;> simp only [primD] <;> (repeat' split) <;> (try simp only [prim_tk, toxG_tk, gainFromDamage_tk, damagePlayer_tk, infectDamagePlayer_tk, damageObject_tk]) <;> rfl
 
 /-- R106 (GAPS 373): no effect changes the variant structure -/
 theorem run_tk : ∀ (e : EffI) (g : Game), Game.tk (e.run g) = Game.tk g
