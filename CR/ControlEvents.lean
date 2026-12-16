@@ -18,7 +18,7 @@ Theorems:
 Still open (GAPS 318): phasing has no step in the loop (502.1), so phasedOut is not produced.
 -/
 namespace CR.ControlEvents
-open CR CR.Gm CR.GameLeaveAll
+open CR CR.Gm CR.GameLeaveAll CR.GameValid
 
 theorem ctlLost_mem (g : Game) (i p : Nat) :
     Event.ctlLost i p ∈ ctlLostEvs g ↔
@@ -38,6 +38,50 @@ theorem ctl_same_no_event (g : Game) (h : ∀ o ∈ g.objs, o.zone = .battlefiel
   simp only [ctlLostEvs, List.map_eq_nil_iff, List.filter_eq_nil_iff, Bool.and_eq_true, beq_iff_eq, bne_iff_ne,
     ne_eq, not_and, Decidable.not_not]
   exact h
+
+/-- Re-evaluate layer 2 from the recorded default controller. The
+stored current controller must not itself stand in for an expired effect. -/
+def controllerAfterExpiry (g : Game) (o : GO) : Nat :=
+  ctlLive g { o with p := { o.p with ctrl := baseCtl o } }
+
+def controlExpiryDue (g : Game) (o : GO) : Bool :=
+  onBf o && liveP g o.p.ctrl && lostAt g (baseCtl o) && !liveP g (controllerAfterExpiry g o)
+
+def exileOnControlExpiry (g : Game) : List Nat :=
+  (g.objs.filter (controlExpiryDue g)).map (·.p.id)
+
+/-- 800.4c: an expiry procedure can run these exiles as part of
+the control change, independently of the state-based action window. -/
+def controlExpiryExiles : EffI :=
+  ReplGame.lookL exileOnControlExpiry fun ids =>
+    ids.foldr (fun id rest => .seq (.leave id .exile) rest) (.prims 0 [])
+
+theorem controlExpiry_keeps_live_override (g : Game) (o : GO)
+    (remaining : liveP g (controllerAfterExpiry g o) = true) : controlExpiryDue g o = false := by
+  simp [controlExpiryDue, remaining]
+
+theorem controlExpiry_due_includes (g : Game) (o : GO) (present : o ∈ g.objs)
+    (field : onBf o = true) (controller : liveP g o.p.ctrl = true)
+    (departed : lostAt g (baseCtl o) = true)
+    (noRemaining : liveP g (controllerAfterExpiry g o) = false) :
+    o.p.id ∈ exileOnControlExpiry g := by
+  exact List.mem_map_of_mem (List.mem_filter.mpr
+    ⟨present, by simp [controlExpiryDue, field, controller, departed, noRemaining]⟩)
+
+private def controlExpiryExample (overridden : Bool) : Game :=
+  let permanent : SB.Perm :=
+    { id := 1, ctrl := 1, bctl := some 0, name := 7, tough := 2, damage := 0,
+      dt := false, legend := false, ctype := 2 ^ SB.CT.creature, creatureOrBattle := true }
+  let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  { objs := [{ zone := .battlefield, owner := 1, p := permanent }],
+    pls := [{ live with lost := true }, live], fresh := 2,
+    ctleffs := if overridden then [(1, 1, .game)] else [] }
+
+#guard
+  let unsupported := (ReplGame.replT controlExpiryExiles).run (controlExpiryExample false)
+  let supported := (ReplGame.replT controlExpiryExiles).run (controlExpiryExample true)
+  (objById unsupported 2).any (·.zone == .exile) &&
+    (objById supported 1).any (·.zone == .battlefield)
 
 theorem unatt_mem (g : Game) (i h : Nat) :
     Event.unattached i h ∈ unattEvs g ↔

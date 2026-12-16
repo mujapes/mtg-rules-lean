@@ -2884,7 +2884,7 @@ rule	class	status	theorem	needs	note
 800.4	behaviour	proved	TeamR105.goes_on	B2	
 800.4a	behaviour	proved	EffLoseLeave.lose_lostAt		
 800.4b	behaviour	proved	HubR111.under_left	B2	R111 hub: EffI.control/.under check liveP: control to a left player and tokens/objects put under a left player do nothing (control_left, under_left; under_live = old effect)
-800.4c	behaviour	open	DefaultController.dropOverridesOf	needs control return on player leaving	needs control return on player leaving
+800.4c	behaviour	partial	ControlEvents.controlExpiry_due_includes; ControlEvents.controlExpiry_keeps_live_override	S800-Multiplayer	The configured expiry effect selects a permanent for exile when its default controller left and no live control effect remains. The general control recomputation still needs to call this effect.
 800.4d	behaviour	partial	WinTrigRules.departed_trigger_skips_stack_and_log; ReplTrace.departed_token_owner; ReplGame.departed_owner_no_outside_entry	B2	The priority window rejects a departed controller’s trigger. Canonical token creation and outside-card entry skip departed owners before replacement write-back. Other object-creation routes remain open.
 800.4e	behaviour	proved	CovR95a.combat_damage_departed		
 800.4f	behaviour	partial	WardCost.ward_departed_payer	B2	Ward payments use the targeted stack entry’s controller when available and keep the ward cost unpaid if that player left. Other cost choices still need coverage.
@@ -3078,7 +3078,7 @@ rule	class	status	theorem	needs	note
 901.12b	behaviour	partial	CZDeck.planarController_active; CZDeck.planarController_next; PregameV.pregame_starting_plane	B3	Configured rightmost seats receive planar control for the active team and when the next live team takes over. States without the seating designation fall back to the turn representative; the exact pre-departure handoff is not proved.
 901.12c	behaviour	partial	CZDeck.planarYou_shared; CZDeck.planarYou_ordinary	B3	Effects can resolve “you” to all seats on the planar controller’s shared-life team while the stack entry retains a single controller. Printed card effects must use the recipient lookup.
 901.12d	behaviour	proved	CovW4_K34.pd_timing; CovW4_K34.pd_action_count; CovW4_K34.pd_payment	B3	Shared-turn teammates use their own action count and mana pool.
-901.13	behaviour	open		B3	
+901.13	behaviour	proved-guarded	GameValidAll.planar_source_range_exempt	B3	A present plane or phenomenon in multiplayer Planechase outside Grand Melee observes events and resolves through the ordinary replacement path without range filtering.
 901.14	behaviour	open		B3	
 901.14a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 901.14b	behaviour	open		B3	

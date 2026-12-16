@@ -518,6 +518,25 @@ theorem replaceLoopEffect_without_range (s : FC) (key : Nat × Nat) (effect : Ef
     replaceLoopEffect s key effect = ReplGame.replT effect := by
   simp [replaceLoopEffect, unlimited]
 
+/-- 901.13: a present command-zone planar source in a supported
+multiplayer Planechase game observes events and resolves effects
+without range-of-influence filtering. -/
+theorem planar_source_range_exempt (s : FC) (entry : Nat × Nat) (source : GO) (radius : Nat)
+    (found : objById s.cc.c.ps.s.g entry.1 = some source)
+    (multiplayer : 2 < s.cc.c.ps.s.g.pls.length)
+    (ordinary : isGrandMelee s.cc.c.ps.s.g = false)
+    (limited : combatRange s.cc.c.ps.s.g (trigCtl source) = some radius)
+    (planechase : (s.cc.c.ps.s.g.ext planeswalkingRowTag).isEmpty = false)
+    (command : source.zone = .command)
+    (planar : (source.p.hasType SB.CT.plane || source.p.hasType SB.CT.phenomenon) = true) :
+    (∀ event, triggerEventInRange s.cc.c.ps.s.g source event = true) ∧
+      (∀ effect, replaceLoopEffect s entry effect = ReplGame.replT effect) := by
+  have exempt : planarTriggerExempt s.cc.c.ps.s.g source = true := by
+    simp [planarTriggerExempt, multiplayer, ordinary, limited, planechase, command, planar]
+  refine ⟨fun event => planar_trigger_events_unrestricted _ _ event exempt, fun effect => ?_⟩
+  apply replaceLoopEffect_without_range
+  simp [effectRangeController, found, exempt]
+
 def effLoop (s : FC) (R : Rules) (k : Nat × Nat) : EffI :=
   replaceLoopEffect s k (effLoop0 s R k)
 
