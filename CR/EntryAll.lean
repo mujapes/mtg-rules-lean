@@ -51,6 +51,64 @@ theorem firstTo_new (q : GO → Bool) (z : Zone) (f : Nat) : ∀ (l : List GO) (
         · exact Or.inl (List.mem_cons_of_mem _ h1)
         · exact Or.inr h1
 
+private theorem firstTo_places_selected (q : GO → Bool) (z : Zone) (fresh : Nat) (o : GO)
+    (objects : List GO) (found : objects.find? q = some o) :
+    ∃ result, firstTo q z fresh objects = some result ∧
+      { o with
+        zone := z, p := ({ o.p with id := fresh, ctrl := zctl o z, ts := fresh }).reborn } ∈ result.1 := by
+  induction objects with
+  | nil => simp at found
+  | cons first rest ih =>
+    by_cases chosen : q first = true
+    · have equal : first = o := by simpa [List.find?_cons, chosen] using found
+      subst first
+      let moved : GO := { o with
+        zone := z, p := ({ o.p with id := fresh, ctrl := zctl o z, ts := fresh }).reborn }
+      exact ⟨(moved :: rest, .zone o.p.id fresh o.zone z),
+        by simp [firstTo, chosen, moved], List.mem_cons_self⟩
+    · have tail : rest.find? q = some o := by simpa [List.find?_cons, chosen] using found
+      obtain ⟨result, returned, member⟩ := ih tail
+      exact ⟨(first :: result.1, result.2), by simp [firstTo, chosen, returned],
+        List.mem_cons_of_mem _ member⟩
+
+/-- 712.11: the ordinary effect move of a card showing its front
+face puts that face onto the battlefield under its new identity. -/
+theorem move_card_keeps_front (g : Game) (card : Nat) (o : GO) (front : SB.Perm)
+    (found : g.objs.find? (fun x => x.zone != .stack &&
+      (canMoveCardIn g .battlefield x && x.p.id == card)) = some o)
+    (normal : o.nrm = some front) (frontUp : o.p.name = front.name) :
+    ∃ permanent ∈ ((EffI.move card .battlefield).run g).objs,
+      permanent.zone = .battlefield ∧ permanent.p.id = g.fresh ∧
+      permanent.nrm = some front ∧ permanent.altUp = false := by
+  let raw := moveFirst (fun x => x.zone != .stack &&
+    (canMoveCardIn g .battlefield x && x.p.id == card)) .battlefield g
+  let entrant : GO := { o with
+    zone := .battlefield, p := ({ o.p with id := g.fresh, ctrl := zctl o .battlefield, ts := g.fresh }).reborn }
+  obtain ⟨moved, step, foundEntrant⟩ := firstTo_places_selected _ .battlefield g.fresh o g.objs found
+  have member : entrant ∈ raw.objs := by simpa [raw, moveFirst, step, entrant] using foundEntrant
+  have frontProfile : entrant.altUp = false := by simp [entrant, GO.altUp, normal, frontUp]
+  let entered := entZ .battlefield g raw
+  have records : ((EffI.move card .battlefield).run g).objs = entered.objs := by
+    have moved := show (StickerClock.renewMoved g entered).objs = entered.objs by
+      unfold StickerClock.renewMoved
+      split <;> rfl
+    simpa only [EffI.run, show ¬ ((.battlefield : Zone) = .stack ∨ (.battlefield : Zone) = .outside) by decide,
+      ite_false, raw, entered] using moved
+  rw [records]
+  rcases entZ_cases .battlefield g raw with same | applied
+  · refine ⟨entrant, ?_, rfl, rfl, normal, frontProfile⟩
+    change entrant ∈ (entZ .battlefield g raw).objs
+    rwa [same]
+  · let permanent := entFix (entryChoiceInput g raw) entrant
+    refine ⟨permanent, ?_, by simp [permanent, entrant], by simp [permanent, entrant], ?_, ?_⟩
+    · change permanent ∈ (entZ .battlefield g raw).objs
+      rw [applied, entFixGame_objs]
+      exact List.mem_map_of_mem member
+    · unfold permanent entFix; split <;> exact normal
+    · unfold permanent entFix; split
+      · simp [GO.altUp, entO, entrant, normal, frontUp]
+      · exact frontProfile
+
 /-- THEOREM (614.12, 701.?/608.2 "put onto the battlefield"): the permanent an effect puts onto the
 battlefield enters tapped / with +1/+1 counters exactly as the replacement effects in force say for
 it: it is the moved object y0 with `entO` applied, nothing else changed -/
