@@ -128,13 +128,30 @@ theorem wbG_book (tr : List (Nat × Nat × Nat)) : BookOnly (wbG tr) := by
 /-- 615.13 (R8): the Event.ext tag of "damage was prevented" -/
 def prevTag : Nat := 89
 
+/-- A resolving damage instruction can read prevention attempts from
+its trace even when the damage itself cannot be prevented. -/
+def preventionAttemptTag : Nat := 206
+
+def countPreventionAttempts (g : Game) : Bool :=
+  !(g.ext preventionAttemptTag).isEmpty
+
+def damageRow (g : Game) (tag : Nat) (row : RRow) : Rep REv :=
+  let ordinary := rowRep g tag row
+  if countPreventionAttempts g then
+    let attempt := fun e => prevK row e && noPrev g e
+    { ordinary with
+      applies := fun e => ordinary.applies e || (attempt e && alive g row && pmatchG g row e &&
+        redirOK g row e && preventionInRange g row e)
+      rewrite := fun e => if attempt e then some e else ordinary.rewrite e }
+  else ordinary
+
 def absorbBit : Nat := 32
 
 def absorbAmounts (g : Game) (o : GO) : List Nat :=
   ((kwP6 g o).filter (·.1 == absorbBit)).map (·.2)
 
 def absorbRow (g : Game) (tag target amount : Nat) : Rep REv :=
-  rowRep g tag
+  damageRow g tag
     { src := (target : Int), self := false, pat := 0, a := (target : Int)
       b := -1, c := -1, act := 1, x := (amount : Int), y := 0, fin := -1, once := false }
 
@@ -522,12 +539,28 @@ def replToken (p : SB.Perm) : EffI :=
 /-- Effect damage considers absorb in the same ordering decision as
 stored prevention and redirection, including redirection to another recipient. -/
 def effectDamageRows (g : Game) : List (Rep REv) :=
-  rows g ++ absorbRows g
+  let storedRows := (g.ext rTag).zipIdx.filterMap fun (data, index) =>
+    (parse data).map (damageRow g (3 * index))
+  storedRows ++ derived g ++ absorbRows g
+
+/-- Zero-amount prevention attempts remain in the observed trace but
+cannot spend or remove a prevention shield. -/
+def damageWritebackTrace (g : Game) (event : REv) (trace : List (Nat × Nat × Nat)) :
+    List (Nat × Nat × Nat) :=
+  if countPreventionAttempts g then
+    trace.filter fun (tag, before, after) => !prevRowAt g event tag || before != after
+  else trace
+
+theorem damageWritebackTrace_preserves_shield (g : Game) (event : REv)
+    (trace : List (Nat × Nat × Nat)) (tag amount : Nat)
+    (counting : countPreventionAttempts g = true) (prevention : prevRowAt g event tag = true) :
+    (tag, amount, amount) ∉ damageWritebackTrace g event trace := by
+  simp [damageWritebackTrace, counting, prevention]
 
 def effectDamageWriteBack (event : REv) (g : Game) : Game :=
   let candidates := effectDamageRows g
   let trace := traceF (pickG g) candidates.length candidates event
-  prevLog g event trace (wbG trace g)
+  prevLog g event trace (wbG (damageWritebackTrace g event trace) g)
 
 theorem effectDamageWriteBack_book (event : REv) : BookOnly (effectDamageWriteBack event) := by
   intro g
@@ -535,11 +568,11 @@ theorem effectDamageWriteBack_book (event : REv) : BookOnly (effectDamageWriteBa
   dsimp only
   let candidates := effectDamageRows g
   let trace := traceF (pickG g) candidates.length candidates event
-  have log := prevLog_book g event trace (wbG trace g)
-  have store := wbG_book trace g
+  let writes := damageWritebackTrace g event trace
+  have log := prevLog_book g event trace (wbG writes g)
+  have store := wbG_book writes g
   exact ⟨log.1.trans store.1, Nat.le_trans store.2.1 log.2.1,
-    log.2.2.1.trans store.2.2.1, log.2.2.2.1.trans store.2.2.2.1,
-    log.2.2.2.2.trans store.2.2.2.2⟩
+    log.2.2.1.trans store.2.2.1, log.2.2.2.1.trans store.2.2.2.1, log.2.2.2.2.trans store.2.2.2.2⟩
 
 def decodePrimitive (source : Nat) : REv → EffI :=
   dkG (fun i z => .move i z) (fun _ => .prims source [])

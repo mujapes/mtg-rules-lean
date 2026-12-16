@@ -1,5 +1,5 @@
 import CR.Shields
-import CR.ReplGame
+import CR.ReplTrace
 /-!
 # 615.5 / 615.12 / 615.12a prevention shields with an additional effect
 A shield may carry an extra effect parameterised by the amount prevented (615.5); it happens
@@ -49,40 +49,36 @@ theorem conserve {E} (u : Bool) (d : Nat) (xs : List (XSh E)) : (run u d xs).1 +
 
 open CR CR.Gm CR.GameValid CR.ReplOne
 
-/-- For an unpreventable event with no competing replacement, applicable
-prevention rows still participate in ordering. Their rewrites leave the event
-unchanged, and the ordinary damage operation never writes their shields back. -/
-def unpreventableExtras (g : Game) (event : REv) : List (Nat × Nat) :=
-  if ReplGame.noPrev g event && (cands (ReplGame.effectDamageRows g) event).isEmpty then
-    let rows : List (Rep REv) := (g.ext ReplGame.rTag).zipIdx.filterMap fun (data, index) =>
-      (ReplGame.parse data).bind fun row =>
-        if ReplGame.prevK row event && ReplGame.alive g row && ReplGame.pmatchG g row event &&
-            ReplGame.preventionInRange g row event then
-          some {
-            tag := 3 * index
-            tier := ReplGame.tierOf row
-            applies := fun _ => true
-            rewrite := some }
-        else none
-    (ReplGame.traceF (ReplGame.pickG g) rows.length rows event).map (fun row => (row.1, 0))
-  else []
-
-theorem unpreventableExtras_zero (g : Game) (event : REv) (tag amount : Nat)
-    (extra : (tag, amount) ∈ unpreventableExtras g event) : amount = 0 := by
-  unfold unpreventableExtras at extra
-  split at extra
-  · obtain ⟨_, _, same⟩ := List.mem_map.mp extra
-    exact (congrArg Prod.snd same).symm
-  · simp at extra
-
-/-- Read the applied prevention rows in the order of the replacement
-trace, before write-back can remove a spent row. -/
+/-- Read the prevention attempts in the ordinary replacement order,
+before write-back can remove a spent row. -/
 def preventionAmounts (g : Game) (event : REv) : List (Nat × Nat) :=
   let candidates := ReplGame.effectDamageRows g
-  let applied := (ReplGame.traceF (ReplGame.pickG g) candidates.length candidates event).filterMap
-    fun (tag, before, after) =>
-      if ReplGame.prevRowAt g event tag then some (tag, before - after) else none
-  applied ++ unpreventableExtras g event
+  let trace := ReplGame.traceF (ReplGame.pickG g) candidates.length candidates event
+  (trace.filter (fun row => ReplGame.prevRowAt g event row.1)).map
+    (fun (tag, before, after) => (tag, before - after))
+
+theorem unpreventableAttempt_preserves_event (g : Game) (row : ReplGame.RRow) (tag : Nat)
+    (event : REv) (attempt : ReplGame.countPreventionAttempts g = true)
+    (prevention : ReplGame.prevK row event = true) (unpreventable : ReplGame.noPrev g event = true) :
+    (ReplGame.damageRow g tag row).rewrite event = some event := by
+  simp only [ReplGame.damageRow, prevention, unpreventable, attempt, Bool.and_self, ite_true]
+
+theorem preventionAmounts_once (g : Game) (event : REv) :
+    ((preventionAmounts g event).map Prod.fst).Nodup := by
+  let candidates := ReplGame.effectDamageRows g
+  let trace := ReplGame.traceF (ReplGame.pickG g) candidates.length candidates event
+  have once : (trace.map Prod.fst).Nodup :=
+    ReplGame.traceTags_nodup _ _ _ _
+  unfold preventionAmounts
+  simp only [List.map_map]
+  exact (List.filter_sublist.map Prod.fst).nodup once
+
+private def markPreventionAttempts (active : Bool) (g : Game) : Game :=
+  { g with ext := fun tag =>
+    if tag = ReplGame.preventionAttemptTag then (if active then [[]] else []) else g.ext tag }
+
+private def preventionAttemptScope (active : Bool) : EffI :=
+  .book (markPreventionAttempts active) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 def preventionAftermath (extra : Nat → Nat → EffI) : List Nat → EffI
   | row :: amount :: rest => .seq (extra row amount) (preventionAftermath extra rest)
@@ -96,21 +92,25 @@ private theorem replaceLookN (read : Game → List Nat) (next : List Nat → Eff
   | zero => rfl
   | succ n beyond => simp [ReplGame.lookN, ReplGame.replT, beyond]
 
-/-- 615.5: resolve the damage instruction, then run each configured
-prevention effect's continuation with its own amount prevented. -/
+/-- 615.5 and 615.12: resolve the damage and then run each configured
+continuation with the amount that its own row prevented. -/
 def damageWithPreventionEffects (source : Nat) (damage : Prim) (extra : Nat → Nat → EffI) : EffI :=
-  ReplGame.lookL (fun g => (preventionAmounts g (.prim source damage)).flatMap
-    (fun (row, amount) => [row, amount])) fun payments =>
-      .seq (.prims source [damage]) (preventionAftermath extra payments)
+  .seq (preventionAttemptScope true)
+    (ReplGame.lookL (fun g => (preventionAmounts g (.prim source damage)).flatMap
+      (fun (row, amount) => [row, amount])) fun payments =>
+        .seq (.prims source [damage])
+          (.seq (preventionAttemptScope false) (preventionAftermath extra payments)))
 
 theorem damageWithPreventionEffects_order (source : Nat) (damage : Prim)
     (extra : Nat → Nat → EffI) (g : Game) :
-    let paid := (preventionAmounts g (.prim source damage)).flatMap (fun (row, amount) => [row, amount])
+    let prepared := markPreventionAttempts true g
+    let paid := (preventionAmounts prepared (.prim source damage)).flatMap (fun (row, amount) => [row, amount])
     (ReplGame.replT (damageWithPreventionEffects source damage extra)).run g =
       (ReplGame.replT (preventionAftermath extra paid)).run
-        ((ReplGame.replacePrimitive source damage).run g) := by
+        (markPreventionAttempts false ((ReplGame.replacePrimitive source damage).run prepared)) := by
   dsimp only
-  simp only [damageWithPreventionEffects, ReplGame.lookL, ReplGame.replT, replaceLookN, EffI.run]
+  simp only [damageWithPreventionEffects, preventionAttemptScope, ReplGame.lookL, ReplGame.replT,
+    replaceLookN, EffI.run]
   rw [ReplGame.lookN_run _ _ _ _ 0 [] (by omega)]
   simp [EffI.run, runPrims]
 
@@ -137,5 +137,22 @@ private def preventionExtraExample : Game :=
   (result.pls[0]?).any (·.life == 18) &&
     result.evs.reverse.take 2 == [.lifeChg 0 1, .lifeChg 0 (-3)] &&
     result.ext ReplGame.rTag == [shield, cannotPrevent]
+
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let shield := [-1, 0, 1, 0, -1, -1, 0, 0, 0, -1, 1]
+  let redirect := [-1, 0, 1, 0, -1, -1, 3, 1, 1, -1, 0]
+  let cannotPrevent := [-1, 0, 10, -1, -1, -1, 10, 0, 0, -1, 0]
+  let initial (first : Nat) : Game :=
+    { objs := [], pls := [player, player], fresh := 1, picks := fun _ => first
+      ext := fun tag => if tag = ReplGame.rTag then [shield, redirect, cannotPrevent] else [] }
+  let e := damageWithPreventionEffects 7 (.dmgPl 0 3 false) fun row prevented =>
+    if row == 0 then .prims 7 [.life 0 (1 + (prevented : Int))] else .prims 7 []
+  let firstShield := (ReplGame.replT e).run (initial 0)
+  let firstRedirect := (ReplGame.replT e).run (initial 1)
+  firstShield.pls.map (·.life) == [21, 17] && firstRedirect.pls.map (·.life) == [20, 17] &&
+    firstShield.ext ReplGame.rTag == [shield, redirect, cannotPrevent] &&
+    firstRedirect.ext ReplGame.rTag == [shield, redirect, cannotPrevent] &&
+    (firstShield.ext ReplGame.preventionAttemptTag).isEmpty
 
 end CR.PrevExtra
