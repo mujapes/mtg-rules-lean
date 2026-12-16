@@ -79,6 +79,12 @@ theorem showAlt_alt (o : GO) (k : Nat) (f : SB.Perm) (h : o.alt[k]? = some f) : 
 theorem showAlt_zero (o : GO) (n : SB.Perm) (h : o.nrm = some n) : (o.showAlt 0).p = wear n o.p := by
   simp [GO.showAlt, nrmP, h]
 
+/-- 712.6: the two printed profiles are applied independently. -/
+theorem double_face_profiles (o : GO) (front back : SB.Perm)
+    (normal : o.nrm = some front) (alternate : o.alt[0]? = some back) :
+    (o.showAlt 0).p = wear front o.p ∧ (o.showAlt 1).p = wear back o.p :=
+  ⟨showAlt_zero o front normal, showAlt_alt o 0 back alternate⟩
+
 /-- the choice changes nothing but the set in use: the card data stays -/
 theorem showAlt_data (o : GO) (k : Nat) : (o.showAlt k).nrm = o.nrm ∧ (o.showAlt k).alt = o.alt ∧ (o.showAlt k).lay = o.lay ∧
     (o.showAlt k).zone = o.zone ∧ (o.showAlt k).owner = o.owner ∧ (o.showAlt k).p.id = o.p.id := by
