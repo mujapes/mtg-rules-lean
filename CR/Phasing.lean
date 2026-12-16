@@ -35,16 +35,37 @@ def phz (ids : List Nat) (z : Zone) (o : GO) : GO :=
 def attachedOut (g : Game) (i : Nat) : List Nat :=
   (g.objs.filter fun o => o.zone == .phased && o.p.attached == some i).map (·.p.id)
 
+/-- Remember the controller at the moment a permanent phased out
+directly. Later control changes do not change its phase-in schedule. -/
+@[simp] def phaseControllerTag : Nat := 188
+
+def phaseReturnSeat (g : Game) (o : GO) : Nat :=
+  ((g.ext phaseControllerTag).findSome? fun
+    | [id, seat] => if id == (o.p.id : Int) then some seat.toNat else none
+    | _ => none).getD o.p.ctrl
+
+private def phaseOutControllers (g : Game) (direct : List Nat) : List (List Int) :=
+  direct.filterMap fun id => (objById g id).map fun o => [(id : Int), (o.p.ctrl : Int)]
+
 /-- phase out a set of permanents directly, their attachments indirectly (702.26g/h) -/
 def phaseOut (g : Game) (ids : List Nat) : Game :=
   let ind := ids.flatMap (attachedTo g)
   let direct := ids.filter fun i => !ind.contains i
-  { g with out := g.out ++ direct.map (·, true) ++ ind.map (·, false), objs := g.objs.map (phz (ids ++ ind) .phased) }
+  { g with
+    out := g.out ++ direct.map (·, true) ++ ind.map (·, false)
+    objs := g.objs.map (phz (ids ++ ind) .phased)
+    ext := fun tag => if tag = phaseControllerTag then
+      phaseOutControllers g direct ++ g.ext tag else g.ext tag }
 
 /-- phase in the directly phased-out permanents in `ids` and everything indirectly out with them -/
 def phaseIn (g : Game) (ids : List Nat) : Game :=
   let back := ids ++ ids.flatMap (attachedOut g)
-  { g with out := g.out.filter (fun e => !back.contains e.1), objs := g.objs.map (phz back .battlefield) }
+  { g with
+    out := g.out.filter (fun e => !back.contains e.1)
+    objs := g.objs.map (phz back .battlefield)
+    ext := fun tag => if tag = phaseControllerTag then
+      (g.ext tag).filter (fun row => !(row.head?.any (fun id => back.contains id.toNat)))
+      else g.ext tag }
 
 /-! ## Theorems (all states) -/
 
@@ -162,9 +183,25 @@ def phUntilTag : Nat := 61
 def phUntil (g : Game) (i : Nat) : Bool := (g.ext phUntilTag).any (fun r => r.head? == some (i : Int))
 
 /-- permanents of the active player or team that phased out DIRECTLY: they phase in (702.26h); W3: not those
-phased out "until" an event (610.4a) -/
+departed player. The next untap actually taken can phase their objects in. -/
+@[simp] def phaseMissedTurnTag : Nat := 189
+
+def phaseMissedTurnRows (g : Game) (n previous next : Nat) : List (List Int) :=
+  let span := (next + n - previous) % n
+  let seats := (List.range (if span = 0 then n else span)).filterMap fun offset =>
+    let seat := (previous + offset) % n
+    if offset != 0 && (g.pls[seat]?).any (·.lost) then some [(seat : Int)] else none
+  seats ++ (g.ext phaseMissedTurnTag).filter (fun row => !seats.contains row)
+
+def phaseReturnDue (g : Game) (active : Nat) (o : GO) : Bool :=
+  let seat := phaseReturnSeat g o
+  if (g.pls[seat]?).any (·.lost) then (g.ext phaseMissedTurnTag).contains [(seat : Int)]
+  else seatAllowed g active seat
+
 def comingIn (g : Game) (pl : Nat) : List Nat :=
-  (g.objs.filter fun o => o.zone == .phased && seatAllowed g pl o.p.ctrl && g.out.contains (o.p.id, true) && !phUntil g o.p.id).map (·.p.id)
+  (g.objs.filter fun o =>
+    o.zone == .phased && phaseReturnDue g pl o &&
+      g.out.contains (o.p.id, true) && !phUntil g o.p.id).map (·.p.id)
 
 /-- both lists come from the state BEFORE the event (simultaneous); 702.26m: skipped untap = no event -/
 def phaseEvent (hasPh : GO → Bool) (skip : Bool) (g : Game) (pl : Nat) : Game :=

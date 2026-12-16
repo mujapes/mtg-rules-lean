@@ -1,3 +1,5 @@
+import CR.GameValidStackP7
+
 /-!
 # GAP 143 (702.14c): landwalk quality = predicate over land characteristics:
 subtype / type / supertype, negation ("nonbasic"), conjunction ("snow swamp"). Unblockable iff the
@@ -33,5 +35,30 @@ theorem one_event_per_source (batch) : (gainEvents batch).length = (batch.filter
 
 example : gainEvents [(1,2,true),(2,3,true),(3,4,false)] = [2,3] := rfl
 example : sum (gainEvents [(1,2,true),(2,3,true)]) = 5 := rfl
+
+open CR.Gm CR.GameValidStack
+
+private def combatLifelinkFixture : Game :=
+  let creature (id : Nat) : SB.Perm :=
+    { id := id, ctrl := 0, tough := 3, damage := 0, dt := false, legend := false,
+      name := id, creatureOrBattle := true, kw := 2 ^ SB.Flag.lifelink }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  { objs := [{ zone := .battlefield, p := creature 1 }, { zone := .battlefield, p := creature 2 }]
+    pls := [player, player], fresh := 3 }
+
+/-- The actual combat damage step records two independent gains for
+two lifelink sources even though their controller and recipient agree. -/
+theorem combatLifelinkSeparateSources :
+    let after := damageStepR {} combatLifelinkFixture [1, 2] [(1, .pl 1, 2), (2, .pl 1, 3)]
+    after.evs =
+      [.dmgPl 1 1 2 true, .lifeChg 1 (-2), .lifeChg 0 2,
+        .dmgPl 2 1 3 true, .lifeChg 1 (-3), .lifeChg 0 3] := by
+  have accepted : ([(1, Tgt.pl 1, 2), (2, Tgt.pl 1, 3)] :
+      List (Nat × Tgt × Nat)).filter (dealsNow combatLifelinkFixture [1, 2]) =
+      [(1, .pl 1, 2), (2, .pl 1, 3)] := by
+    simp [dealsNow, protDmgPl, protPl, protQ, lsAllPl, LayerMap.pass_nil, chars, order, List.mergeSort, combatLifelinkFixture, objById]
+  unfold GameValidStack.damageStepR
+  rw [accepted]
+  decide
 
 end CR.WalkLifelink

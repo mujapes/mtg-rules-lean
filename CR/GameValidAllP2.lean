@@ -98,6 +98,9 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
   let s := fs.ps.s
   let newTurn := p.turn != fs.pos.turn
   let endsCombat := fs.pos.step == .endCombat && p.step != .endCombat
+  let normalTurn := newTurn && fs.pos.step == .cleanup && p.step == .untap &&
+    !teamTurns s.g && (xtNext n s.g).isNone && s.g.xq.isEmpty &&
+    p.active == nextSeat n s.g fs.pos.active
   let g := { s.g with
     xq := l
     xturns := if newTurn then xtAfter n p s.g else s.g.xturns
@@ -109,6 +112,7 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
       else if tag == PlayerControl.tag && newTurn then PlayerControl.advanceControl s.g p.active
       else if tag == lsTag && endsCombat then (s.g.ext tag).filter (fun row => !expiresAtCombatEnd row)
       else if tag == combatRangeTag && newTurn then turnCombatRangeRows s.g
+      else if tag == phaseMissedTurnTag && normalTurn then phaseMissedTurnRows s.g n fs.pos.active p.active
       else s.g.ext tag
     atkB := atkKeep p s.g
     goad := if newTurn then s.g.goad.filter (fun e => !seatAllowed s.g p.active e.2.1) else s.g.goad

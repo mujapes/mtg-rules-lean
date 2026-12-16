@@ -179,6 +179,8 @@ def tags : List Nat := [
   Gm.faceDownSpellCopyTag,
   CR.GameValidAll.conspireChoiceTag,
   CR.GameValidStack.demonstrateChoiceTag,
+  Gm.phaseControllerTag,
+  Gm.phaseMissedTurnTag,
   CR.GameValidStack.resolvingDelayTag,
   CR.GameValidStack.evokePaidTag,
   CR.Prov.provokeTag,

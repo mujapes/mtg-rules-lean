@@ -10,7 +10,7 @@ import CR.GameLeaveAll
   permanent phasing back in is not affected by them again.
 * 702.26k: a leaving player's phased-out permanents leave the game with the player (800.4a purge
   removes every object they own, whatever its zone), with no zone-change event (nothing triggers).
-* 702.26n (second sentence) is NOT modelled as written: see GAPS 318.
+* 702.26n: a normal turn crossing a departed seat makes its directly phased-out objects eligible for the next untap.
 -/
 namespace CR.PhaseDur
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
@@ -74,5 +74,37 @@ theorem purge_evs (pl : Nat) (s : WG) :
     (purge pl s).g.evs.filter isZoneChange = s.g.evs.filter isZoneChange := by
   unfold purge revealDepartingForetold
   exact reveal_keeps_zone_events _ _
+
+theorem phased_departed_return_due (g : Game) (active : Nat) (o : GO)
+    (departed : (g.pls[phaseReturnSeat g o]?).any (·.lost) = true)
+    (present : o ∈ g.objs) (out : o.zone = .phased)
+    (direct : (o.p.id, true) ∈ g.out) (unrestricted : phUntil g o.p.id = false)
+    (missed : [(phaseReturnSeat g o : Int)] ∈ g.ext phaseMissedTurnTag) :
+    o.p.id ∈ comingIn g active := by
+  apply List.mem_map_of_mem
+  exact List.mem_filter.mpr ⟨present, by
+    simpa [out, direct, phaseReturnDue, departed, unrestricted] using missed⟩
+
+private def phaseDepartureExample : WG :=
+  let farSide : SB.Perm :=
+    { id := 4, ctrl := 1, tough := 2, damage := 0, dt := false, legend := false, name := 4 }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let before : Game :=
+    { objs := [{ zone := .battlefield, owner := 0, p := farSide }]
+      pls := [player, { player with lost := true }, player], fresh := 5 }
+  purge 1 { g := phaseOut before [4] }
+
+example :
+    let departed := phaseDepartureExample.g
+    ((objById departed 4).map (phaseReturnSeat departed), comingIn departed 0) =
+      (some 1, []) := by decide
+
+example :
+    let previous : FS := {
+      pos := ⟨1, 0, .cleanup⟩
+      ps := { s := phaseDepartureExample, active := 0, holder := 0, passes := 0 } }
+    let progressed := (withXqT [] 3 ⟨2, 2, .untap⟩ previous).g
+    (comingIn progressed 2, (findBf (phStep 2 progressed) 4).map (·.p.ctrl)) =
+      ([4], some 0) := by decide
 
 end CR.PhaseDur
