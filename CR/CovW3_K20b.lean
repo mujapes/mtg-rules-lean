@@ -69,6 +69,24 @@ theorem phaseOutBeforeEvent_requests (g : Game) (cursor target : Nat) (event : E
     Bool.and_self, ite_true]
   simp [untilB, phUntil]
 
+/-- Locate the beginning of a cast by its new stack identity.
+The cursor starts at the next event, so it includes events during payment. -/
+def spellPhaseCursor (g : Game) (spell : Nat) : Option Nat :=
+  g.evs.zipIdx.findSome? fun (event, index) =>
+    match event with
+    | .zone _ id origin .stack => if id == spell && origin != .stack then some (index + 1) else none
+    | _ => none
+
+def phaseOutBeforeSpellEvent (spell target : Nat) (event : Event → Bool) : EffI :=
+  .look (fun g => (spellPhaseCursor g spell).getD 0) fun cursor =>
+    if cursor = 0 then .prims 0 [] else phaseOutBeforeEvent cursor target event
+
+theorem phaseOutBeforeSpellEvent_at_cursor (g : Game) (spell target cursor : Nat) (event : Event → Bool)
+    (found : spellPhaseCursor g spell = some (cursor + 1)) :
+    (phaseOutBeforeSpellEvent spell target event).run g =
+      (phaseOutBeforeEvent (cursor + 1) target event).run g := by
+  simp [phaseOutBeforeSpellEvent, EffI.run, found]
+
 /-- THEOREM (610.4, 702.26a): carrying out a phase-out request: a requested permanent on the
 battlefield is phased out (the same object, zone .phased) and its phasedOut event is logged -/
 theorem request_phases_out (g : Game) (t : Nat) (o : GO) (ho : o ∈ g.objs) (hi : o.p.id = t) (hz : o.zone = .battlefield) :
@@ -234,5 +252,17 @@ theorem withDeparturePhaseReturns_request (g : Game) (departure : EffI)
   let queued := (ReplGame.replT (phaseOutBeforeEvent 1 3 (leavesPat 1))).run g
   missed.phq.isEmpty && (objById missed 3).any (fun o => o.zone == .battlefield) &&
     (phApply queued).out.contains (3, true) && phUntil (phApply queued) 3
+
+#guard
+  let p : SB.Perm :=
+    { id := 3, ctrl := 0, name := 0, tough := 1, damage := 0, dt := false, legend := false }
+  let stackEntry := Event.zone 4 5 .hand .stack
+  let departure := Event.zone 1 2 .battlefield .exile
+  let castDone := Event.cast 5 4 0
+  let base : Game := { objs := [{ zone := .battlefield, p := p }], pls := [], fresh := 6 }
+  let after := { base with evs := [stackEntry, departure, castDone] }
+  let before := { base with evs := [departure, stackEntry, castDone] }
+  let effect := ReplGame.replT (phaseOutBeforeSpellEvent 5 3 (leavesPat 1))
+  (effect.run after).phq.isEmpty && (phApply (effect.run before)).out.contains (3, true)
 
 end CR.CovW3_K20b
