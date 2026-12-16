@@ -273,8 +273,15 @@ theorem token_step (p : SB.Perm) : replT (.token p) =
 /-- THEOREM (701.8 / 702.12b): an indestructible permanent's destruction is no event (nothing to replace) -/
 theorem indestr_no_event (g : Game) (t : Nat) (o : GO) (h : findBf g t = some o) (hi : o.p.has SB.Flag.indestr = true) :
     (replT (.destroy t rz)).run g = (EffI.destroy t rz).run g := by
-  show (evT _ _ _).run g = _
-  rw [evT_run, h]; simp only [Option.bind_some]; rw [if_pos hi]
+  have same : (EffI.destroy t rz).run g = g := by
+    simp only [EffI.run, destroyZ, h, hi, ite_true]
+  change (withPhaseReturns (withExileReturns (evT _ _ _))).run g = _
+  rw [same]
+  apply withPhaseReturns_noChange
+  apply withExileReturns_noChange
+  rw [evT_run, h]
+  simp only [Option.bind_some, if_pos hi]
+  exact same
 
 /-! ## the draw step's draw and combat damage (outside the effect table) -/
 

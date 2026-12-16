@@ -25,6 +25,32 @@ private theorem replacePrimitive_seat (n : Nat) (source : Nat) (q : Prim) :
   exact replacePrimitive_all (EffI.seatOK n) (fun _ _ h => h)
     (fun _ _ a b => ⟨a, b⟩) source q (evT_seat n _ _ _ decode trivial) trivial trivial decode
 
+private theorem returnExiledCard_seat (n card : Nat) : (returnExiledCard card).seatOK n := by
+  intro present
+  change (if present = 1 then evT _ _ _ else EffI.prims 0 []).seatOK n
+  split
+  · exact evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
+  · trivial
+
+private theorem departureReturns_seat (n : Nat) (effect : EffI) (safe : effect.seatOK n) :
+    (withPhaseReturns (withExileReturns effect)).seatOK n := by
+  have exiles : (withExileReturns effect).seatOK n := by
+    intro cursor
+    cases cursor with
+    | zero => exact safe
+    | succ start =>
+      refine ⟨safe, lookL_all (EffI.seatOK n) (fun _ _ h => h) _ _ ?_⟩
+      intro cards
+      constructor
+      · trivial
+      · induction cards with
+        | nil => trivial
+        | cons card rest ih => exact ⟨returnExiledCard_seat n card, ih⟩
+  intro cursor
+  cases cursor with
+  | zero => exact exiles
+  | succ start => exact ⟨exiles, trivial⟩
+
 theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .prims src ps, _ =>
       foldr_seq (EffI.seatOK n) (fun _ _ a b => ⟨a, b⟩) (replacePrimitive src)
@@ -33,11 +59,16 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
       foldr_seq (EffI.seatOK n) (fun _ _ a b => ⟨a, b⟩) (replacePrimitive src)
         (.prims src []) (replacePrimitive_seat n src) trivial ps
   | .draw pl, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .leave t z, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .move t z, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .first q z, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .destroy t rz, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .sacrifice t rz, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
+  | .leave t z, _ => departureReturns_seat n _
+      (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+  | .move t z, _ => departureReturns_seat n _
+      (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+  | .first q z, _ => departureReturns_seat n _
+      (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+  | .destroy t rz, _ => departureReturns_seat n _
+      (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+  | .sacrifice t rz, _ => departureReturns_seat n _
+      (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .token p, h => fun count => ⟨trivial, rep_seat n _ h count⟩
   | .tokenOf pk, h => by
     intro g

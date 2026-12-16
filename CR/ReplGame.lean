@@ -580,6 +580,7 @@ private def exileReturnDue (events : List Event) : List Int → Bool
 
 def exileReturnTargets (cursor : Nat) (g : Game) : List Nat :=
   let events := g.evs.drop cursor
+  if events.isEmpty then [] else
   ((g.ext exileReturnLinkTag).filterMap fun row =>
     match row with
     | [_, exiled] => if 0 ≤ exiled && exileReturnDue events row then some exiled.toNat else none
@@ -590,7 +591,11 @@ theorem exileReturnTargets_departed (g : Game) (cursor source exiled new : Nat) 
     (departed : Event.zone source new .battlefield dest ∈ g.evs.drop cursor)
     (otherZone : dest ≠ .battlefield) :
     exiled ∈ exileReturnTargets cursor g := by
-  unfold exileReturnTargets
+  have nonempty : (g.evs.drop cursor).isEmpty = false := by
+    cases h : g.evs.drop cursor with
+    | nil => simp [h] at departed
+    | cons event events => rfl
+  simp only [exileReturnTargets, nonempty, Bool.false_eq_true, ite_false]
   apply List.mem_eraseDups.mpr
   apply List.mem_filterMap.mpr
   refine ⟨_, registered, ?_⟩
@@ -602,11 +607,13 @@ theorem exileReturnTargets_departed (g : Game) (cursor source exiled new : Nat) 
 private def consumeExileReturns (cursor : Nat) : EffI :=
   .book (fun g =>
     let events := g.evs.drop cursor
-    { g with ext := fun tag =>
+    if events.isEmpty then g else { g with ext := fun tag =>
       if tag = exileReturnLinkTag then (g.ext tag).filter (!exileReturnDue events ·) else g.ext tag })
-    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+    (fun g => by
+      dsimp only
+      split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
-private def returnExiledCard (card : Nat) : EffI :=
+def returnExiledCard (card : Nat) : EffI :=
   .look (fun g => if (objById g card).any (fun o => o.zone == .exile) then 1 else 0) fun present =>
     if present = 1 then evT (evMove card .battlefield)
       (dkG (fun id zone => .move id zone) (fun _ => .move card .battlefield)) (.move card .battlefield)
@@ -626,12 +633,21 @@ theorem withExileReturns_idle (g : Game) (effect : EffI) (empty : g.ext exileRet
     (withExileReturns effect).run g = effect.run g := by
   simp [withExileReturns, empty, EffI.run]
 
+theorem withExileReturns_noChange (g : Game) (effect : EffI) (same : effect.run g = g) :
+    (withExileReturns effect).run g = g := by
+  cases h : (g.ext exileReturnLinkTag).isEmpty
+  · simp only [withExileReturns, EffI.run, h, Bool.false_eq_true, ite_false, same, lookL_run]
+    simp [exileReturnTargets, exileReturnDue, consumeExileReturns, EffI.run, runPrims]
+  · simp only [withExileReturns, EffI.run, h, ite_true]
+    exact same
+
 private def phaseReturnDueAfter (events : List Event) : List Int → Bool
   | [_target, source, _count] => events.any (battlefieldDeparture source)
   | _ => false
 
 def phaseReturnTargets (cursor : Nat) (g : Game) : List Nat :=
   let events := g.evs.drop cursor
+  if events.isEmpty then [] else
   ((g.ext phUntilTag).filterMap fun row =>
     match row with
     | [target, _, count] =>
@@ -643,11 +659,14 @@ private def takePhaseReturns (cursor : Nat) : EffI :=
   .book (fun g =>
     let events := g.evs.drop cursor
     let targets := phaseReturnTargets cursor g
-    { g with
-      phq := if targets.isEmpty then g.phq else g.phq ++ [(targets, false)]
-      ext := fun tag => if tag = phUntilTag then
-        (g.ext tag).filter (!phaseReturnDueAfter events ·) else g.ext tag })
-    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+    if events.isEmpty then g else
+      { g with
+        phq := if targets.isEmpty then g.phq else g.phq ++ [(targets, false)]
+        ext := fun tag => if tag = phUntilTag then
+          (g.ext tag).filter (!phaseReturnDueAfter events ·) else g.ext tag })
+    (fun g => by
+      dsimp only
+      split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- Source departures queue one request for every live phase return.
 The common phasing boundary applies the batch and its attached objects. -/
@@ -662,8 +681,23 @@ theorem withPhaseReturns_queues (effect : EffI) (g : Game)
     (nonempty : (phaseReturnTargets g.evs.length (effect.run g)).isEmpty = false) :
     ((withPhaseReturns effect).run g).phq =
       (effect.run g).phq ++ [(phaseReturnTargets g.evs.length (effect.run g), false)] := by
-  simp only [withPhaseReturns, EffI.run, registered, ite_true, takePhaseReturns, nonempty,
+  have recent : ((effect.run g).evs.drop g.evs.length).isEmpty = false := by
+    cases h : (effect.run g).evs.drop g.evs.length with
+    | nil =>
+      have empty : phaseReturnTargets g.evs.length (effect.run g) = [] := by
+        simp [phaseReturnTargets, h, phaseReturnDueAfter]
+      simp [empty] at nonempty
+    | cons event events => rfl
+  simp only [withPhaseReturns, EffI.run, registered, ite_true, takePhaseReturns, recent, nonempty,
     Bool.false_eq_true, ite_false]
+
+theorem withPhaseReturns_noChange (g : Game) (effect : EffI) (same : effect.run g = g) :
+    (withPhaseReturns effect).run g = g := by
+  cases h : (g.ext phUntilTag).any (fun row => row.length == 3)
+  · simp only [withPhaseReturns, EffI.run, h, Bool.false_eq_true, ite_false]
+    exact same
+  · simp only [withPhaseReturns, EffI.run, h, ite_true, same, takePhaseReturns,
+      List.drop_length, List.isEmpty_nil]
 
 /-- Wrap each event-producing instruction in the replacement step. -/
 def replT : EffI → EffI
