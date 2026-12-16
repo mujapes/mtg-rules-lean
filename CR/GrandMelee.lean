@@ -320,8 +320,8 @@ def availableStacks (g : Game) (player : Nat) (windows : List StackWindow) : Lis
 /-- Pass in one stack window. Only eligible seats vote in that window,
 and each seat is counted once even if another stack changes eligibility. -/
 def passStack (table : Table) (abil : GO → List GPat)
-    (resolve : (Nat × Nat) → WG → WG) (g : Game) (player : Nat) (window : StackWindow) :
-    Option StackWindow :=
+    (resolve : (Nat × Nat) → WG → WG) (g : Game) (player : Nat) (window : StackWindow)
+    (prepareResolution : CS → CS := id) : Option StackWindow :=
   let priority := window.state.cc.c.ps
   let controllers := stackControllers g window
   if priority.stepDone || !window.marker.takingTurn || !mayUseStack g player window.marker controllers ||
@@ -337,8 +337,10 @@ def passStack (table : Table) (abil : GO → List GPat)
       match priority.s.stack with
       | [] => some (updateStackWindow window { priority with passes := 0, stepDone := true } [])
       | _ :: _ =>
-        let settled := resolveTop abil resolve table.n priority.active priority.s
-        let fresh := updateStackWindow window { priority with s := settled, passes := 0 } []
+        let prepared := prepareResolution { window.state.cc.c with ps := priority }
+        let settled := resolveTop abil resolve table.n priority.active prepared.ps.s
+        let fresh := updateStackWindow { window with state.cc.c := prepared }
+          { priority with s := settled, passes := 0 } []
         let holder := if mayUseStack settled.g priority.active window.marker (stackControllers settled.g fresh) then
           priority.active else (nextStackPriority settled.g fresh priority.active).getD priority.active
         some { fresh with state.cc.c.ps.holder := holder }
@@ -357,14 +359,23 @@ structure ConcurrentGame where
   pools : List Mana := []
   snow : Nat → Nat := fun _ => 0
   nextAbilityEntry : Nat := 0
+  permittedCastOrigins : List ((Nat × Nat) × Nat) := []
+
+private def castPermissionKey (permission : Nat × Nat × Option Zone) : Nat × Nat :=
+  (permission.1, permission.2.1)
 
 private def storeWindow (state : ConcurrentGame) (marker : Nat) (next : StackWindow) : ConcurrentGame :=
-  { game := next.state.cc.c.ps.s.g
+  let current := next.state.cc.c.ps.s.g
+  let live := current.fcast.map castPermissionKey
+  let previous := state.game.fcast.map castPermissionKey
+  let origins := (live.filter fun key => !previous.contains key).map fun key => (key, marker)
+  { game := current
     windows := state.windows.map fun window =>
       if window.marker.number == marker then next else window
     pools := next.state.cc.c.pools
     snow := next.state.cc.c.snow
-    nextAbilityEntry := max state.nextAbilityEntry next.state.cc.c.ps.s.efresh }
+    nextAbilityEntry := max state.nextAbilityEntry next.state.cc.c.ps.s.efresh
+    permittedCastOrigins := origins ++ state.permittedCastOrigins.filter (fun entry => live.contains entry.1) }
 
 private def loadWindow (state : ConcurrentGame) (window : StackWindow) : StackWindow :=
   { window with
@@ -374,11 +385,31 @@ private def loadWindow (state : ConcurrentGame) (window : StackWindow) : StackWi
     state.cc.prot := fun battle => (recordedBattleProtector state.game battle).or (window.state.cc.prot battle) }
 
 def applyStackPass (table : Table) (abil : GO → List GPat)
-    (resolve : (Nat × Nat) → WG → WG) (marker player : Nat) (state : ConcurrentGame) : ConcurrentGame :=
+    (resolve : (Nat × Nat) → WG → WG) (marker player : Nat) (state : ConcurrentGame)
+    (prepareResolution : CS → CS := id) : ConcurrentGame :=
   match (state.windows.find? (·.marker.number == marker)).bind
-      (fun window => passStack table abil resolve state.game player (loadWindow state window)) with
+      (fun window => passStack table abil resolve state.game player (loadWindow state window) prepareResolution) with
   | none => state
   | some next => storeWindow state marker next
+
+/-- The last eligible pass uses ordinary target rechecking, ward
+payment, replacement effects, and mana write-back on the selected stack. -/
+def passCanonicalStack (rules : Rules) (ctr cpy : (Nat × Nat) → Option Nat)
+    (dest : Nat → Zone) (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool)
+    (marker player : Nat) (state : ConcurrentGame) (context : RCtx := {}) : ConcurrentGame :=
+  match state.windows.find? (·.marker.number == marker) with
+  | none => state
+  | some window =>
+    let localState := { window.state with cc.c.ps.s.g := state.game }
+    let configured := rulesC localState rules
+    let resolve := effT (fun entry => (configured.eff entry, ctr entry, cpy entry)) dest (tgtC localState tgt) legal
+    let prepare := fun (c : CS) =>
+      wardPay configured { c with ps.passes := passLimit configured.table.n c.ps.s.g - 1 }
+    match passStack rules.table rules.abil resolve state.game player (loadWindow state window) prepare with
+    | none => state
+    | some next =>
+      let announced := GameLeaveAll.annFC rules ctr cpy dest tgt legal context next.state
+      storeWindow state marker { next with state := announced }
 
 theorem apply_stack_pass_missing (table : Table) (abil : GO → List GPat)
     (resolve : (Nat × Nat) → WG → WG) (marker player : Nat) (state : ConcurrentGame)
@@ -422,7 +453,12 @@ example :
       { marker := ⟨2, 4, true, 0⟩
         state := { window.state with cc.c.ps := { priority with s.stack := [(99, 1)] } } }
     let shared : ConcurrentGame := { game, windows := [window, other] }
-    let result := applyStackPass table (fun _ => []) (fun entry s => leaveStack s entry.1 .graveyard) 1 3 shared
+    let rules : Rules :=
+      { table, abil := fun _ => [], eff := fun _ => .prims 0 []
+        cost := fun _ => ⟨{}, 0, 0, {}⟩, sorc := fun _ => false
+        ab := fun _ => [], mab := fun _ => [], main := true }
+    let result := passCanonicalStack rules (fun _ => none) (fun _ => none)
+      (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) 1 3 shared
     ((objById result.game 11).map (·.zone) == some .graveyard) &&
       (result.windows.map (·.state.cc.c.ps.s.stack) == [[], [(99, 1)]]) &&
       (result.windows.map (·.state.cc.c.ps.holder) == [0, 3])
@@ -475,6 +511,18 @@ private def spellTargets (targets : List Tgt) : List (Nat × Nat) :=
     | .obj id => some (id, 0)
     | .pl _ => none
 
+/-- A permission obtained as a stack entry resolves fixes the stack
+for that cast, even when the cast is made in a later input. -/
+def announcementOrigin (state : ConcurrentGame) (player : Nat) (origin : Option Nat) : FIn → Option Nat
+  | .castC card _ _ _ _ _ _ _ => (state.permittedCastOrigins.lookup (player, card)).or origin
+  | _ => origin
+
+theorem permitted_cast_origin (state : ConcurrentGame) (player card mode value marker : Nat)
+    (targets : List Tgt) (explicit : Option Nat)
+    (recorded : state.permittedCastOrigins.lookup (player, card) = some marker) :
+    announcementOrigin state player explicit (.castC card mode value targets) = some marker := by
+  simp [announcementOrigin, recorded]
+
 /-- Route a cast or activation with announced targets to one window,
 then run the ordinary legality, payment and announcement steps there. -/
 def announceOnStack (options : MP) (rules : Rules) (ctr cpy : (Nat × Nat) → Option Nat)
@@ -484,7 +532,8 @@ def announceOnStack (options : MP) (rules : Rules) (ctr cpy : (Nat × Nat) → O
   match announcementTargets player input with
   | none => state
   | some targets =>
-    if chooseStack state.game player state.windows marker origin (spellTargets targets ++ abilityTargets) then
+    if chooseStack state.game player state.windows marker (announcementOrigin state player origin input)
+        (spellTargets targets ++ abilityTargets) then
       match state.windows.find? (·.marker.number == marker) with
       | none => state
       | some window =>
@@ -581,7 +630,7 @@ theorem announcement_outside_selected_stack (options : MP) (rules : Rules)
     (state : ConcurrentGame) (player marker : Nat) (origin : Option Nat)
     (abilityTargets : List (Nat × Nat)) (input : FIn) (targets : List Tgt)
     (announced : announcementTargets player input = some targets)
-    (outside : chooseStack state.game player state.windows marker origin
+    (outside : chooseStack state.game player state.windows marker (announcementOrigin state player origin input)
       (spellTargets targets ++ abilityTargets) = false) :
     announceOnStack options rules ctr cpy dest tgt legal context advance state player marker origin
       abilityTargets input = state := by
