@@ -1,3 +1,4 @@
+import CR.GameLand
 import CR.GameCards
 import CR.VisibilityCore
 import CR.GameEff
@@ -380,12 +381,59 @@ def exhMark (g : Game) (pl src k : Nat) : Bool → Game
 theorem exhMark_objs (g : Game) (pl src k : Nat) (b : Bool) : (exhMark g pl src k b).objs = g.objs := by cases b <;> rfl
 theorem exhMark_fcast (g : Game) (pl src k : Nat) (b : Bool) : (exhMark g pl src k b).fcast = g.fcast := by cases b <;> rfl
 
+/-- Entry data travels with the source move's temporary cost row. -/
+def activationEntryRow (g : Game) (source : Nat) : List Int :=
+  ((g.ext costTag).find? (fun row => row.take 3 == [1, Int.ofNat source, 2])).getD []
+
+def activationEntryInput (g : Game) (o : GO) : Game :=
+  let row := activationEntryRow g o.p.id
+  let ext tag := if tag = entTag then
+    g.ext tag ++ [[Int.ofNat o.p.id, row.getD 3 0, row.getD 4 0, row.getD 5 0, row.getD 6 0]]
+    else g.ext tag
+  { g with ext }
+
+def finishActivationEntry (before : Game) (o : GO) (after : Game) : Game :=
+  let controller := (activationEntryRow before o.p.id).getD 7 0 |>.toNat
+  let ext tag := if tag = entTag then before.ext tag else
+    if tag = lsTag && 0 < controller then
+      after.ext tag ++ [[Int.ofNat before.fresh, 2, 0, Int.ofNat (controller - 1),
+        Int.ofNat before.fresh, -1, 0, Int.ofNat before.fresh, -1]]
+    else after.ext tag
+  { after with ext }
+
+def moveActivationSource (g : Game) (q : GO → Bool) (z : Zone) : Game :=
+  if z = .battlefield then
+    match g.objs.find? q with
+    | some o =>
+      if o.p.nonperm then g
+      else finishActivationEntry g o (toBf (activationEntryInput g o) o)
+    | none => g
+  else moveFirst q z g
+
+theorem moveActivationSource_other (g : Game) (q : GO → Bool) (z : Zone)
+    (other : z ≠ .battlefield) : moveActivationSource g q z = moveFirst q z g := by
+  simp [moveActivationSource, other]
+
+theorem moveActivationSource_cases (g : Game) (q : GO → Bool) (z : Zone) :
+    moveActivationSource g q z = g ∨ moveActivationSource g q z = moveFirst q z g ∨
+      ∃ o ∈ g.objs, q o = true ∧
+        moveActivationSource g q z = finishActivationEntry g o (toBf (activationEntryInput g o) o) := by
+  unfold moveActivationSource
+  split
+  · split
+    · rename_i o found
+      split
+      · exact .inl rfl
+      · exact .inr (.inr ⟨o, List.mem_of_find?_eq_some found, List.find?_some found, rfl⟩)
+    · exact .inl rfl
+  · exact .inr (.inl rfl)
+
 /-- 701.9a (R30, GAPS 334): discarding the source card as a cost: it goes from its owner's hand to
 the graveyard as a new object (400.7). The query excludes stack objects (like EffI.first) -/
 def discSelf (g : Game) (pl src : Nat) : Game :=
   match g.sourceCostZ src .graveyard with   -- R10 (item 2): the discard cost as the one step decided (cost record ext 93)
   | none => g
-  | some z => recordDiscard g (moveFirst (fun o => o.zone != .stack && (o.p.id == src && isZ .hand pl o)) z g) pl src
+  | some z => recordDiscard g (moveActivationSource g (fun o => o.zone != .stack && (o.p.id == src && isZ .hand pl o)) z) pl src
 
 /-- 602.2 + 113.6m/113.6j (R30, GAPS 334): an ability with "discard this card" in its cost
 (cycling 702.29a, transmute 702.53a, reinforce 702.77a, ...) is activated from its owner's hand:
@@ -441,11 +489,11 @@ def selfCost (a : Ab) (g : Game) (pl src : Nat) : Game :=
   if a.forecast && a.zk == 2 then revealForecast g src else
   match g.sourceCostZ src (selfZ a) with   -- R10 (item 2): discard / exile cost as the one step decided (ext 93)
   | none => g
-  | some z => recordDiscard g (moveFirst (selfQ a pl src) z g) pl src
+  | some z => recordDiscard g (moveActivationSource g (selfQ a pl src) z) pl src
 
 /-- R10: a property of the game and of every first-match move holds after the cost's move of the card -/
 theorem selfCost_ind (P : Game → Prop) (a : Ab) (g : Game) (pl src : Nat) (h0 : P g)
-    (h1 : ∀ z, P (recordDiscard g (moveFirst (selfQ a pl src) z g) pl src)) (revealed : P (revealForecast g src)) :
+    (h1 : ∀ z, P (recordDiscard g (moveActivationSource g (selfQ a pl src) z) pl src)) (revealed : P (revealForecast g src)) :
     P (selfCost a g pl src) := by
   unfold selfCost; split
   · exact revealed

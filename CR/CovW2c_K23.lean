@@ -42,7 +42,7 @@ theorem exile_event (a : Ab) (g : Game) (pl src : Nat) (o : GO) (h1 : a.zk = 1)
   have ho := List.find?_some hg
   simp only [isZ, Bool.and_eq_true, beq_iff_eq] at ho
   have hz : selfZ a = .exile := by simp [selfZ, h1]
-  simp only [selfCost, h1, Nat.reduceBEq, Bool.and_false, Bool.false_eq_true, ite_false, hz, hc, recordDiscard, recordDiscardAt]
+  simp only [selfCost, h1, Nat.reduceBEq, Bool.and_false, Bool.false_eq_true, ite_false, hz, hc, moveActivationSource_other _ _ .exile (by decide), recordDiscard, recordDiscardAt]
   obtain ⟨e1, e2⟩ := moveFirst_event _ _ g r hr
   refine ⟨?_, e1⟩
   rw [e2, he, ho.1, ho.2.1]
@@ -59,6 +59,10 @@ private theorem keep_self (a : Ab) (g : Game) (pl src : Nat) (h : (a.zk = 2 ∨ 
   split
   · rfl
   rename_i z _
+  unfold moveActivationSource
+  split
+  · have absent : g.objs.find? (selfQ a pl src) = none := by simp [List.find?_eq_none, hq]
+    rw [absent]; exact recordDiscard_same g pl src
   unfold moveFirst
   have : ∀ (l : List GO) (f : Nat), firstTo (selfQ a pl src) z f l = none := by
     intro l f; induction l with

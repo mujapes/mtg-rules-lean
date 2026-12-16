@@ -701,7 +701,10 @@ def costRows (g : Game) : List (List Int) :=
       ReplGame.replacedDiscard g o.p.id else ReplGame.replG g (.move o.p.id o.zone zt {})
     match result with
      | none => [[2, (o.p.id : Int)]]
-     | some (.move _ _ z _) => if z = zt ∨ z = .battlefield ∨ z = .stack ∨ z = .outside then [] else [[1, (o.p.id : Int), (ReplGame.zc z : Int)]]
+     | some (.move _ _ .battlefield mods) =>
+       [[1, Int.ofNat o.p.id, 2, if mods.tap then 1 else 0, Int.ofNat mods.p1,
+         Int.ofNat mods.cp, if mods.back then 1 else 0, Int.ofNat mods.ctl]]
+     | some (.move _ _ z _) => if z = zt ∨ z = .stack ∨ z = .outside then [] else [[1, (o.p.id : Int), (ReplGame.zc z : Int)]]
      | some _ => [])
 
 /-- the state the move's payment sees: the cost record written -/
@@ -709,16 +712,29 @@ def costIn (cc : CC) : CC :=
   { cc with c := { cc.c with ps := { cc.c.ps with s := { cc.c.ps.s with g :=
     { cc.c.ps.s.g with ext := fun k => if k = 93 then costRows cc.c.ps.s.g else cc.c.ps.s.g.ext k } } } } }
 
-/-- Restore the temporary payment store and commit the rows used by a paid madness discard. -/
-def costOut (move : CMove) (before after : CC) : CC :=
+/-- A successful hand activation consumes discard replacements only when
+the chosen ability actually requires discarding its source. -/
+def activationDiscardTrace (R : Rules) (before after : CC) : CMove → Option (List (Nat × Nat × Nat))
+  | .t (.base (.act player source slot _)) => do
+      let g := before.c.ps.s.g
+      let card ← findHand g player source
+      let ability ← (abNow R.ab g card.p)[slot]?
+      if after.c.ps.s.stack == (source, 2 * slot + 1) :: before.c.ps.s.stack && zoneOK ability card && ability.discC then
+        if (ReplGame.discardMadness g source).isSome then some (ReplGame.discardTrace g source)
+        else some (ReplGame.traceG g (.move source .hand .graveyard {}))
+      else none
+  | _ => none
+
+/-- Restore the temporary payment store and commit the rows used by a paid source discard. -/
+def costOut (R : Rules) (move : CMove) (before after : CC) : CC :=
   let g := after.c.ps.s.g
-  let paid := paidMadnessDiscard before after move
+  let paid := activationDiscardTrace R before after move
   let ext := fun tag =>
     if tag = 93 then before.c.ps.s.g.ext 93
     else if tag = ReplGame.rTag then
       match paid with
       | none => g.ext tag
-      | some card => (ReplGame.wbG (ReplGame.discardTrace before.c.ps.s.g card) g).ext tag
+      | some trace => (ReplGame.wbG trace g).ext tag
     else g.ext tag
   { after with c := { after.c with ps := { after.c.ps with s := { after.c.ps.s with g := { g with ext } } } } }
 
@@ -729,7 +745,7 @@ def pays : CMove → Bool
 
 def capply (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (m : CMove) (cc : CC) : CC :=
-  if pays m then costOut m cc (m.apply R ctr cpy dest tgt legal X (costIn cc)) else m.apply R ctr cpy dest tgt legal X cc
+  if pays m then costOut R m cc (m.apply R ctr cpy dest tgt legal X (costIn cc)) else m.apply R ctr cpy dest tgt legal X cc
 
 /-- the moves that pay no cost are applied as they are -/
 @[simp] theorem capply_pass (R ctr cpy dest tgt legal X) (cc : CC) :

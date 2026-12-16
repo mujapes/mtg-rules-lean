@@ -670,30 +670,54 @@ theorem firstTo_tok (q : GO → Bool) (z : Zone) (f : Nat) : ∀ (l : List GO) (
         · exact .inl (by simp [h1])
         · exact .inr ⟨h1, y, by simp [hy], hq, ht⟩
 
-/-- R30: the discard-this-card cost keeps 4/5 and tokens on the battlefield (a card in the hand
-is never a token) -/
+theorem moveActivationSource_parts (g : Game) (q : GO → Bool) (z : Zone)
+    (off : ∀ o, q o = true → o.zone ≠ .battlefield ∧ o.zone ≠ .phased)
+    (hz : z ≠ .stack ∧ z ≠ .outside) (hv5 : Valid₅ g) (ht : TokensOnBf g) :
+    Valid₅ (moveActivationSource g q z) ∧ TokensOnBf (moveActivationSource g q z) := by
+  rcases moveActivationSource_cases g q z with same | moved | ⟨o, _, _, entered⟩
+  · rw [same]; exact ⟨hv5, ht⟩
+  · rw [moved]
+    unfold moveFirst
+    split
+    · exact ⟨hv5, ht⟩
+    · rename_i r hr
+      constructor
+      · intro x hx
+        rcases firstTo_tok _ _ _ _ r hr x hx with old | ⟨zone, _⟩
+        · exact hv5 x old
+        · rw [zone]; exact ⟨fun e => (hz.1 e).elim, hz.2⟩
+      · intro x hx token
+        rcases firstTo_tok _ _ _ _ r hr x hx with old | ⟨_, y, hy, selected, sameToken⟩
+        · exact ht x old token
+        · exact ((ht y hy (sameToken ▸ token)).elim (off y selected).1 (off y selected).2).elim
+  · rw [entered]
+    constructor
+    · intro x hx
+      change x ∈ (toBf (activationEntryInput g o) o).objs at hx
+      unfold toBf at hx
+      simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+      rcases hx with ⟨old, _⟩ | rfl
+      · exact hv5 x old
+      · exact ⟨fun e => by simp at e, by simp⟩
+    · intro x hx token
+      change x ∈ (toBf (activationEntryInput g o) o).objs at hx
+      unfold toBf at hx
+      simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+      rcases hx with ⟨old, _⟩ | rfl
+      · exact ht x old token
+      · exact .inl rfl
+
 theorem discSelf_parts (g : Game) (pl src : Nat) (hv5 : Valid₅ g) (ht : TokensOnBf g) :
     Valid₅ (discSelf g pl src) ∧ TokensOnBf (discSelf g pl src) := by
-  unfold discSelf; split
+  unfold discSelf
+  split
   · exact ⟨hv5, ht⟩
-  rename_i z hz0
-  have hzz := Game.sourceCostZ_allowed _ _ _ _ hz0 (by decide)
-  simp only [Valid₅, TokensOnBf, recordDiscard, recordDiscardAt]
-  unfold moveFirst; split
-  · exact ⟨hv5, ht⟩
-  · rename_i r hr
-    constructor
-    · intro o ho
-      rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz, x, hx, hq, htk⟩
-      · exact hv5 o ho
-      · rw [hz]; exact ⟨fun impossible => (hzz.2.1 impossible).elim, hzz.2.2⟩
-    · intro o ho hto
-      rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz, x, hx, hq, htk⟩
-      · exact ht o ho hto
-      · exfalso
-        have hxz : x.zone = .hand := by
-          simp only [isZ, Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at hq; exact hq.2.2.1
-        rcases ht x hx (htk ▸ hto) with e | e <;> rw [hxz] at e <;> cases e
+  · rename_i z resolved
+    apply moveActivationSource_parts _ _ z _ (Game.sourceCostZ_allowed _ _ _ _ resolved (by decide)) hv5 ht
+    intro o selected
+    simp only [isZ, Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at selected
+    rw [selected.2.2.1]
+    decide
 
 /-- R33 (b): exiling a card from a graveyard keeps the stack and token invariants -/
 theorem exOne_parts (g : Game) (pl i : Nat) (hv5 : Valid₅ g) (ht : TokensOnBf g) :
@@ -738,60 +762,51 @@ theorem selfCost_parts (a : Ab) (g : Game) (pl src : Nat) (hv5 : Valid₅ g) (ht
   · exact ⟨hv5, ht⟩
   split
   · exact ⟨hv5, ht⟩
-  rename_i z hz0
-  have hzz := Game.sourceCostZ_allowed _ _ _ _ hz0 (by unfold selfZ; split <;> simp)
-  simp only [Valid₅, TokensOnBf, recordDiscard, recordDiscardAt]
-  unfold moveFirst; split
-  · exact ⟨hv5, ht⟩
-  · rename_i r hr
-    constructor
-    · intro o ho
-      rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz, x, hx, hq, htk⟩
-      · exact hv5 o ho
-      · rw [hz]; exact ⟨fun impossible => (hzz.2.1 impossible).elim, hzz.2.2⟩
-    · intro o ho hto
-      rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz, x, hx, hq, htk⟩
-      · exact ht o ho hto
-      · exfalso
-        have hxz : x.zone = .hand ∨ x.zone = .graveyard := by
-          unfold selfQ selfP at hq
-          split at hq
-          · simp only [isZ, Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at hq; exact .inr hq.2.2.1
-          · split at hq
-            · simp at hq
-            · simp only [isZ, Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at hq; exact .inl hq.2.2.1
-        rcases hxz with hxz | hxz <;> rcases ht x hx (htk ▸ hto) with e | e <;> rw [hxz] at e <;> cases e
+  rename_i z resolved
+  apply moveActivationSource_parts _ _ z _ (Game.sourceCostZ_allowed _ _ _ _ resolved (by unfold selfZ; split <;> simp)) hv5 ht
+  intro x selected
+  unfold selfQ selfP at selected
+  split at selected
+  · simp only [isZ, Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at selected
+    rw [selected.2.2.1]; decide
+  · split at selected
+    · simp at selected
+    · simp only [isZ, Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at selected
+      rw [selected.2.2.1]; decide
 
 theorem handAct_inv (abil m) (c : CS) (pl src k : Nat) (h : Inv c) : Inv (handAct abil m c pl src k) := by
   rcases handAct_cases abil m c pl src k with e | ⟨a, p', e⟩ <;> rw [e]
   · exact h
   · have hp := selfCost_parts a c.ps.s.g pl src h.2.1.2.1 h.2.2
-    have hsc : selfCost a c.ps.s.g pl src = c.ps.s.g ∨
-        selfCost a c.ps.s.g pl src = revealForecast c.ps.s.g src ∨
-        ∃ z, selfCost a c.ps.s.g pl src = recordDiscard c.ps.s.g (moveFirst (selfQ a pl src) z c.ps.s.g) pl src := by
-      unfold selfCost; split
-      · exact .inr (.inl rfl)
-      split
-      · exact .inl rfl
-      · exact .inr (.inr ⟨_, rfl⟩)
-    rcases hsc with e | e | ⟨z, e⟩ <;> rw [e] at hp ⊢
-    · refine ⟨h.1, ⟨?_, hp.1, h.2.1.2.2⟩, hp.2⟩
-      intro x hx hs
-      rcases List.mem_cons.mp hx with rfl | hx
-      · simp [isSpell] at hs
-      · exact h.2.1.1 x hx hs
-    · refine ⟨h.1, ⟨?_, hp.1, h.2.1.2.2⟩, hp.2⟩
-      intro x hx hs
-      rcases List.mem_cons.mp hx with rfl | hx
-      · simp [isSpell] at hs
-      · exact h.2.1.1 x hx hs
-    · refine ⟨moveFirst_valid _ _ _ h.1, ⟨?_, hp.1, h.2.1.2.2⟩, hp.2⟩
-      intro x hx hs
-      rcases List.mem_cons.mp hx with rfl | hx
-      · simp [isSpell] at hs
-      · obtain ⟨o, ho, hid, hz⟩ := h.2.1.1 x hx hs
-        obtain ⟨o', ho', hid', hz'⟩ := keeps_first (selfP a pl src) z c.ps.s.g o ho hz
-        exact ⟨o', ho', hid'.trans hid, hz'⟩
+    have valid : Valid12 (selfCost a c.ps.s.g pl src) :=
+      selfCost_ind (Valid12 ·) _ _ _ _ h.1 (fun z => moveActivationSource_valid _ _ z h.1) h.1
+    refine ⟨valid, ⟨?_, hp.1, h.2.1.2.2⟩, hp.2⟩
+    intro x hx hs
+    rcases List.mem_cons.mp hx with rfl | hx
+    · simp [isSpell] at hs
+    · obtain ⟨o, ho, hid, hz⟩ := h.2.1.1 x hx hs
+      apply selfCost_ind (fun g' => ∃ y ∈ g'.objs, y.p.id = x.1 ∧ y.zone = .stack)
+      · exact ⟨o, ho, hid, hz⟩
+      · intro z
+        rcases moveActivationSource_cases c.ps.s.g (selfQ a pl src) z with same | moved | ⟨source, mem, selected, entered⟩
+        · change ∃ y ∈ (moveActivationSource _ _ _).objs, y.p.id = x.1 ∧ y.zone = .stack
+          rw [same]
+          exact ⟨o, ho, hid, hz⟩
+        · change ∃ y ∈ (moveActivationSource _ _ _).objs, y.p.id = x.1 ∧ y.zone = .stack
+          rw [moved]
+          obtain ⟨y, hy, id, zone⟩ := keeps_first (selfP a pl src) z c.ps.s.g o ho hz
+          exact ⟨y, hy, id.trans hid, zone⟩
+        · change ∃ y ∈ (moveActivationSource _ _ _).objs, y.p.id = x.1 ∧ y.zone = .stack
+          rw [entered]
+          refine ⟨o, ?_, hid, hz⟩
+          change o ∈ (toBf (activationEntryInput c.ps.s.g source) source).objs
+          unfold toBf
+          apply survive _ _ _ _ ho
+          intro equal
+          have sameObject := inj_of_nodup _ h.1.2 o source ho mem equal
+          simp only [selfQ, Bool.and_eq_true, bne_iff_ne] at selected
+          exact selected.1 (sameObject ▸ hz)
+      · exact ⟨o, ho, hid, hz⟩
 
 theorem activate_inv (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (h : Inv c) : Inv (activate abil m c pl src k cs) :=
 by

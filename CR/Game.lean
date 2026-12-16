@@ -3252,9 +3252,9 @@ def Game.costZWith (g : Game) (t : Nat) (z : Zone)
 def Game.costZ (g : Game) (t : Nat) (z : Zone) : Option Zone :=
   g.costZWith t z (fun dest => dest = .graveyard ∨ dest = .exile)
 
-/-- Activation costs moving a card from hand or graveyard can redirect among nonbattlefield zones. -/
+/-- Activation source costs cannot move the card to the stack or outside the game. -/
 def Game.sourceCostZ (g : Game) (t : Nat) (z : Zone) : Option Zone :=
-  g.costZWith t z (fun dest => dest ≠ .battlefield ∧ dest ≠ .stack ∧ dest ≠ .outside)
+  g.costZWith t z (fun dest => dest ≠ .stack ∧ dest ≠ .outside)
 
 /-- No cost record leaves the payment as written. -/
 theorem Game.costZ_nil (g : Game) (t : Nat) (z : Zone) (h : g.ext 93 = []) : g.costZ t z = some z := by
@@ -3279,8 +3279,8 @@ theorem Game.costZ_ge (g : Game) (t : Nat) (z0 z : Zone) (h : g.costZ t z0 = som
 
 theorem Game.sourceCostZ_allowed (g : Game) (t : Nat) (original dest : Zone)
     (h : g.sourceCostZ t original = some dest)
-    (initial : original ≠ .battlefield ∧ original ≠ .stack ∧ original ≠ .outside) :
-    dest ≠ .battlefield ∧ dest ≠ .stack ∧ dest ≠ .outside :=
+    (initial : original ≠ .stack ∧ original ≠ .outside) :
+    dest ≠ .stack ∧ dest ≠ .outside :=
   g.costZWith_allowed t original dest _ h initial
 
 end CR.Gm

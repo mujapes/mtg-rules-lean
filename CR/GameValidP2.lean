@@ -103,16 +103,22 @@ theorem tapAll_valid (g : Game) (cs : List Nat) (h : Valid12 g) : Valid12 (tapAl
   | nil => exact h
   | cons i is ih => exact ih _ (setTap_valid _ _ _ h)
 
+theorem moveActivationSource_valid (g : Game) (q : GO → Bool) (z : Zone)
+    (h : Valid12 g) : Valid12 (moveActivationSource g q z) := by
+  rcases moveActivationSource_cases g q z with same | moved | ⟨o, _, _, entered⟩
+  · rwa [same]
+  · rw [moved]; exact moveFirst_valid _ _ _ h
+  · rw [entered]
+    exact freshMove g.objs g.fresh o.p.id _
+      ((entCopy_id _ _ _).trans rfl) h.1 h.2
+
 /-- R30: discarding the source card as an activation cost keeps the game valid -/
 theorem handAct_valid (abil m) (c : CS) (pl src k : Nat) (h : Valid12 c.ps.s.g) :
     Valid12 (handAct abil m c pl src k).ps.s.g := by
   rcases handAct_cases abil m c pl src k with e | ⟨a, p', e⟩ <;> rw [e]
   · exact h
-  · show Valid12 (selfCost _ _ _ _); unfold selfCost; split
-    · exact h
-    split
-    · exact h
-    · exact moveFirst_valid _ _ _ h
+  · exact selfCost_ind (Valid12 ·) _ _ _ _ h
+      (fun z => moveActivationSource_valid _ _ z h) h
 
 /-- R30: the exhaust ledger entry changes no object -/
 theorem crewRec_valid (g : Game) (src : Nat) (a : Ab) (cs : List Nat) (h : Valid12 g) : Valid12 (crewRec g src a cs) := by

@@ -272,28 +272,43 @@ private def madnessExample : Game :=
   let rules : Rules :=
     { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
       cost := fun _ => zero, sorc := fun _ => true,
-      ab := fun _ => [{ mana := zero, discC := true }], mab := fun _ => [], main := true }
+      ab := fun _ => [{ mana := zero, discC := true }, { mana := zero, zk := 2, forecast := true }], mab := fun _ => [], main := true }
   let base := { madnessExample with pls := madnessExample.pls ++ madnessExample.pls, kwT := [] }
   (configureMadness rules base 260 (fun _ => zero)).any fun (r, prepared) =>
-    let run (g : Game) :=
+    let activate (slot : Nat) (g : Game) :=
       let start : FC := { pos := ⟨0, 1, .upkeep⟩, cc := { c :=
         { ps := { s := { g := g }, active := 0, holder := 0, passes := 0 }, pools := [{}, {}] } } }
       (lstep r (fun _ => none) (fun _ => none) (fun _ => .graveyard)
-        (fun _ => []) (fun _ _ => true) {} false start (.m (.act 0 1 0))).cc.c.ps.s
+        (fun _ => []) (fun _ _ => true) {} false start (.m (.act 0 1 slot))).cc.c.ps.s
+    let run := activate 0
     let replace (row : List Int) :=
       { prepared with ext := fun tag => if tag = ReplGame.rTag then [row] else prepared.ext tag }
     let competing := replace [-1, 0, 6, 1, 1, 3, 2, 6, 0, -1, 1]
     let redirected := run competing
+    let forecast := activate 1 competing
     let exiled := run { competing with picks := fun key =>
       if key = (0, ReplGame.rKey + competing.evs.length) then 1 else 0 }
+    let entryRows :=
+      [[-1, 0, 6, 1, 1, 5, 2, 2, 0, -1, 1],
+       [-1, 0, 6, 1, 1, 2, 7, 0, 0, -1, 1],
+       [-1, 0, 6, 1, 1, 2, 8, 2, 0, -1, 1]]
+    let entryExt tag := if tag = ReplGame.rTag then entryRows else prepared.ext tag
+    let permanent := prepared.objs.map fun o =>
+      { o with p := { o.p with ctype := 1 <<< SB.CT.creature, tough := 2 } }
+    let entered := run { prepared with ext := entryExt, objs := permanent }
     let cancelled := run (replace [-1, 0, 6, 1, 1, 3, 0, 0, 0, -1, 1])
     let prohibited := run (replace [-1, 0, 6, 1, 1, 5, 11, 0, 0, -1, 1])
-    (objById redirected.g 2).any (fun o => o.zone == .command) &&
+    (findHand forecast.g 0 1).isSome && forecast.stack == [(1, 3)] &&
+      forecast.g.ext ReplGame.rTag == competing.ext ReplGame.rTag &&
+      (objById redirected.g 2).any (fun o => o.zone == .command) &&
       !redirected.g.evs.contains (madnessExiledEvent 2 260 0) &&
       redirected.stack == [(1, 1)] && (redirected.g.ext ReplGame.rTag).isEmpty &&
       (objById exiled.g 2).any (fun o => o.zone == .exile) &&
       exiled.g.evs.contains (madnessExiledEvent 2 260 0) &&
       (exiled.stack.head?).any (fun key => key.1 == 2 && isKT key) &&
+      (objById entered.g 2).any (fun o => o.zone == .battlefield && o.p.tapped && o.p.plus == 2) &&
+      entered.stack == [(1, 1)] && (entered.g.ext ReplGame.rTag).isEmpty &&
+      !entered.g.evs.contains (madnessExiledEvent 2 260 0) &&
       cancelled.stack == [(1, 1)] && (cancelled.g.ext ReplGame.rTag).isEmpty &&
       (findHand cancelled.g 0 1).isSome &&
       prohibited.stack.isEmpty && (findHand prohibited.g 0 1).isSome

@@ -779,13 +779,25 @@ theorem selfCost_back (a : Ab) (g : Game) (pl src : Nat) : Keeps (selfCost a g p
   · exact ⟨o, ho, rfl, hz⟩
   rename_i z hz0
   have hzz := Game.sourceCostZ_allowed _ _ _ _ hz0 (by unfold selfZ; split <;> simp)
-  change o ∈ (moveFirst (selfQ a pl src) z g).objs at ho
-  unfold moveFirst at ho; split at ho
-  · exact ⟨o, ho, rfl, hz⟩
-  · rename_i r hr
-    rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz', _⟩
+  change o ∈ (moveActivationSource _ _ _).objs at ho
+  rcases moveActivationSource_cases g (selfQ a pl src) z with same | moved | ⟨source, _, _, entered⟩
+  · rw [same] at ho
+    exact ⟨o, ho, rfl, hz⟩
+  · rw [moved] at ho
+    unfold moveFirst at ho
+    split at ho
     · exact ⟨o, ho, rfl, hz⟩
-    · exact (hzz.2.1 (hz'.symm.trans hz)).elim
+    · rename_i result event
+      rcases firstTo_tok _ _ _ _ result event o ho with old | ⟨dest, _⟩
+      · exact ⟨o, old, rfl, hz⟩
+      · exact (hzz.1 (dest.symm.trans hz)).elim
+  · rw [entered] at ho
+    change o ∈ (toBf (activationEntryInput g source) source).objs at ho
+    unfold toBf at ho
+    simp only [List.mem_append, List.mem_filter, List.mem_singleton] at ho
+    rcases ho with ⟨old, _⟩ | rfl
+    · exact ⟨o, old, rfl, hz⟩
+    · cases hz
 
 theorem activate_v6 (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (h : Valid₆ c.ps.s) :
     Valid₆ (activate abil m c pl src k cs).ps.s :=

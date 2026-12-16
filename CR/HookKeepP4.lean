@@ -80,9 +80,18 @@ theorem activate_hk (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) :
   · rcases handAct_cases abil m c pl src k with e | ⟨a, p', e⟩ <;> rw [e]
     · exact HK.refl _
     · exact (selfCost_ind (XE c.ps.s.g) _ _ _ _ (XE.refl _) (fun z => by
-          have moved := moveFirst_xe (selfQ a pl src) z c.ps.s.g
-          exact ⟨moved.h, moved.j, by
-            simpa [recordDiscard, recordDiscardAt, discardReceiptTag, KwSneak.sneakTgtTag] using moved.x⟩)
+          rcases moveActivationSource_cases c.ps.s.g (selfQ a pl src) z with same | moved | ⟨o, _, _, entered⟩
+          · rw [same, recordDiscard_same]; exact XE.refl _
+          · rw [moved]
+            have keep := moveFirst_xe (selfQ a pl src) z c.ps.s.g
+            exact ⟨keep.h, keep.j, by
+              simpa [recordDiscard, recordDiscardAt, discardReceiptTag, KwSneak.sneakTgtTag] using keep.x⟩
+          · rw [entered]
+            refine ⟨rfl, rfl, ?_⟩
+            show (recordDiscard _ (finishActivationEntry _ _ (toBf (activationEntryInput _ _) _)) _ _).ext 23 = _
+            simp [recordDiscard, recordDiscardAt, discardReceiptTag, finishActivationEntry,
+              activationEntryInput, entTag, lsTag, toBf, battlefieldEntryExt, battlefieldEntryTag,
+              entryCounterPlacerTag, entryCounterExt, counterStampTag, KwSneak.sneakTgtTag])
         (show XE _ (revealForecast _ _) from ⟨rfl,rfl,rfl⟩)).hk
   intro a g0 p' hq
   obtain ⟨f, rfl⟩ := payCtrs_only pl _ _ _ hq

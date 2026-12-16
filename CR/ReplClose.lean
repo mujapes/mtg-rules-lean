@@ -26,11 +26,11 @@ theorem self_replaced (a : Ab) (g : Game) (pl src : Nat) (h : g.sourceCostZ src 
     (noReveal : (a.forecast && a.zk == 2) = false) : selfCost a g pl src = g := by
   simp [selfCost, h, noReveal]
 
-/-- the discard / exile cost goes where the one step sends it among the supported zones -/
+/-- the discard / exile cost goes where the one step sends it while preserving battlefield entry modifications -/
 theorem self_dest (a : Ab) (g : Game) (pl src : Nat) (z : Zone) (h : g.sourceCostZ src (selfZ a) = some z)
     (noReveal : (a.forecast && a.zk == 2) = false) :
-    selfCost a g pl src = recordDiscard g (moveFirst (selfQ a pl src) z g) pl src ∧
-      (z ≠ .battlefield ∧ z ≠ .stack ∧ z ≠ .outside) :=
+    selfCost a g pl src = recordDiscard g (moveActivationSource g (selfQ a pl src) z) pl src ∧
+      (z ≠ .stack ∧ z ≠ .outside) :=
   ⟨by simp [selfCost, h, noReveal], Game.sourceCostZ_allowed _ _ _ _ h (by unfold selfZ; split <;> simp)⟩
 
 /-- a life payment the one step replaced by nothing loses no life -/
