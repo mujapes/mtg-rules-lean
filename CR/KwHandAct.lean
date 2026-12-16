@@ -150,7 +150,8 @@ theorem tm_sorcery (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (
 theorem cycle_run (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (mc : Cost) (p' : Mana)
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = some o)
     (ha : (abil o)[k]? = some (cycAb mc)) (ht : mayCast false m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true)
-    (hm : payS c pl mc = some p') (hc : c.ps.s.g.costZ src .graveyard = some .graveyard) :
+    (hm : payS c pl (handActivationCost c.ps.s pl src k (cycAb mc)) = some p')
+    (hc : c.ps.s.g.costZ src .graveyard = some .graveyard) :
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
     (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .hand .graveyard] := by
   rw [hand_run abil m c pl src k cs o (cycAb mc) p' hp hb hh ha rfl rfl ht hm]

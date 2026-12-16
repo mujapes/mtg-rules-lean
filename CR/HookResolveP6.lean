@@ -24,7 +24,7 @@ theorem fcstep_pass_key (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (tg : 
     ∃ o ∈ (fcstep R ctr cpy dest tgt legal X a s (.m .pass tg)).cc.c.ps.s.g.objs, keyOf o = k := by
   have h := fcAct_key (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active (.t (.base .pass))
     (preAct s (actTg (tgtC s tgt) tg) .pass).cc k hz I hI hpres hsafe hk
-  unfold fcstep; rw [if_neg (by simp [hd])]; dsimp only; rw [if_neg (by simp [hb])]; exact h
+  unfold fcstep; rw [if_neg (by simp [hd])]; dsimp only; rw [if_neg (by simp [hb, actOpponentChoiceBad])]; exact h
 
 /-- THEOREM (800.4a + 117.5 via gstep): when the game is not over and the input is a pass (or the
 player has left, so the input is a forced pass), the record survives -/
