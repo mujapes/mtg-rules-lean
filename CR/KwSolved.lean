@@ -67,12 +67,15 @@ private def solvedPermanent (o : GO) : Bool :=
 /-- Install the solved condition for card data in the normal trigger and
 activation paths. Keep printed trigger slots stable for targeting and
 resolution, irrespective of the current designation. -/
-def withSolvedAbilities (R : Rules) (triggered activated : Nat → Nat → Bool) : Rules :=
+def withSolvedAbilities (R : Rules) (triggered activated : Nat → Nat → Bool)
+    (mana : Nat → Nat → Bool := fun _ _ => false) : Rules :=
   { R with
     abil := fun o => (R.abil o).zipIdx.map fun (pat, index) =>
       if triggered o.p.name index && !solvedPermanent o then fun _ _ => false else pat
     actWhen := fun o index pos g =>
-      R.actWhen o index pos g && (!activated (l1 g o.p).name index || solvedPermanent o) }
+      R.actWhen o index pos g && (!activated (l1 g o.p).name index || solvedPermanent o)
+    manaAllowed := fun g o index =>
+      R.manaAllowed g o index && (!mana (l1 g o.p).name index || solvedPermanent o) }
 
 theorem solvedActivation_blocked (R : Rules) (triggered activated : Nat → Nat → Bool)
     (o : GO) (index : Nat) (pos : TurnPos) (g : Game)
@@ -84,5 +87,37 @@ theorem solvedActivation_blocked (R : Rules) (triggered activated : Nat → Nat 
 theorem solvedTrigger_keeps_slots (R : Rules) (triggered activated : Nat → Nat → Bool) (o : GO) :
     ((withSolvedAbilities R triggered activated).abil o).length = (R.abil o).length := by
   simp [withSolvedAbilities]
+
+private def solvedManaPerm (solved : Bool) : SB.Perm :=
+  { id := 1, ctrl := 0, name := 1, tough := 0, damage := 0, dt := false,
+    legend := false, creatureOrBattle := false, des := if solved then [.solved] else [] }
+
+private def solvedManaGame (solved : Bool) : CS :=
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let g : Game := { objs := [{ zone := .battlefield, p := solvedManaPerm solved }], pls := [player], fresh := 2 }
+  { ps := { s := { g := g }, active := 0, holder := 0, passes := 0 }, pools := [{}] }
+
+private def solvedManaRules : Rules :=
+  withSolvedAbilities
+    { table := ⟨1, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
+      cost := fun _ => ⟨{}, 0, 0, {}⟩, sorc := fun _ => false, ab := fun _ => [], main := true
+      mab := fun _ => [{ tapC := false, out := { u := 1 } }, { tapC := false, out := { r := 1 } }] }
+    (fun _ _ => false) (fun _ _ => false) (fun name slot => name == 1 && slot == 0)
+
+/-- The ordinary mana move checks the designation and leaves
+unrelated mana ability slots available. -/
+theorem solvedManaMoveChecksDesignation :
+    ((Move.mana 0 1 0 false).apply solvedManaRules (solvedManaGame false)).pools = [{}] ∧
+      ((Move.mana 0 1 1 false).apply solvedManaRules (solvedManaGame false)).pools = [{ r := 1 }] ∧
+      ((Move.mana 0 1 0 false).apply solvedManaRules (solvedManaGame true)).pools = [{ u := 1 }] := by
+  have source (solved : Bool) : findBf (solvedManaGame solved).ps.s.g 1 =
+      some { zone := .battlefield, p := solvedManaPerm solved } := rfl
+  have abilities (solved : Bool) :
+      abNow solvedManaRules.mab (solvedManaGame solved).ps.s.g (solvedManaPerm solved) =
+        solvedManaRules.mab 1 := by
+    apply abNow_l1
+    all_goals first | rfl | simp [rowsT, solvedManaGame]
+  simp only [Move.apply, activateMana, source, abilities]
+  decide
 
 end CR.KwSolved

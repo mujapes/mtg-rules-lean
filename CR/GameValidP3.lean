@@ -700,6 +700,8 @@ structure Rules where
     -- 107.4e/118.13a: each symbol's two halves in the base or selected alternative cost
   alts : Nat → List Cost := fun _ => []     -- 118.9/601.2b: alternative costs the card offers (at most one may be chosen)
   altOK : Game → Nat → Nat → Nat → Bool := fun _ _ _ _ => true   -- 601.2b (R30, GAPS 336): may player pl choose alternative cost j of card nm in game g now (card-data condition such as spectacle's, 702.137a)
+  manaAllowed : Game → GO → Nat → Bool := fun _ _ _ => true
+    -- 602.5: restrictions on a mana ability, indexed in the separate mana-ability table
   manaReplacement : Game → GO → MAb → Mana := fun _ _ a => a.out
   mtrig : Game → GO → MAb → Mana := fun _ _ _ => {}   -- 605.1b/605.4a (R30, GAPS 325): the mana added by triggered mana abilities in force that trigger on activating mana ability a of o (they resolve at once, no stack)
   adds : Nat → List Cost := fun _ => []     -- 118.8/601.2b: optional additional costs (kicker etc.), each at most once
@@ -810,7 +812,11 @@ theorem xsCast_cases (P : CS → Prop) (R : Rules) (pl : Nat) (c c' : CS) (h0 : 
 def Move.apply (R : Rules) : Move → CS → CS
   | .cast pl i, c => if decide (R.table.n ≤ pl) || landCast R c pl i || legCastBad c pl i then c else xsCast R pl c (Gm.cast R.cost R.sorc R.main c pl i)   -- 305.9, 205.4e; R33 (b) sacrifice cost part
   | .act pl src k cs, c => activate (fun o => abNow R.ab c.ps.s.g o.p) R.main c pl src k cs
-  | .mana pl src k paying, c => activateMana (fun o => (abNow R.mab c.ps.s.g o.p).map (mTrig R c.ps.s.g o)) paying c pl src k   -- 605.4a (R30): with the triggered mana abilities it sets off
+  | .mana pl src k paying, c =>
+    let g := c.ps.s.g
+    activateMana (fun o =>
+      if R.manaAllowed g o k then (abNow R.mab g o.p).map (mTrig R g o) else [])
+      paying c pl src k
   | .pass, c => { c with ps := gpass R.table R.abil (effOf R.eff) c.ps }
 
 theorem Move.apply_cast (R : Rules) (c : CS) (pl i : Nat) :
