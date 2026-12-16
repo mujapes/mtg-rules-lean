@@ -42,11 +42,26 @@ private theorem replToken_NG (P) (p : SB.Perm) : NG P (replToken p) := by
 /-! ## NG -/
 
 
+private theorem replacePrimitive_NG (P) (source : Nat) (q : Prim) :
+    NG P (replacePrimitive source q) := by
+  have decode : ∀ e, NG P (decodePrimitive source e) :=
+    dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)
+  refine replacePrimitive_all (NG P) (fun _ _ h => h) (fun _ _ a b => ⟨a, b⟩)
+    source q (evT_NG P _ _ _ decode trivial) ?_ trivial decode
+  intro g x found
+  have same : (effectDamageWriteBack (.prim source q) g).fcast = g.fcast := by
+    unfold effectDamageWriteBack prevLog ReplGame.wbG
+    dsimp only
+    split <;> split <;> rfl
+  exact .inl (same ▸ found)
+
 theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .prims src ps, _ =>
-      foldr_seq (NG P) (fun _ _ ha hb => ⟨ha, hb⟩) (fun q => evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) (.prims src []) (fun _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) (by trivial)) (by trivial) ps
+      foldr_seq (NG P) (fun _ _ a b => ⟨a, b⟩) (replacePrimitive src)
+        (.prims src []) (replacePrimitive_NG P src) trivial ps
   | .primsK src ps, _ =>
-      foldr_seq (NG P) (fun _ _ ha hb => ⟨ha, hb⟩) (fun q => evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) (.prims src []) (fun _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) (by trivial)) (by trivial) ps
+      foldr_seq (NG P) (fun _ _ a b => ⟨a, b⟩) (replacePrimitive src)
+        (.prims src []) (replacePrimitive_NG P src) trivial ps
   | .draw pl, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .leave t z, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .move t z, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial

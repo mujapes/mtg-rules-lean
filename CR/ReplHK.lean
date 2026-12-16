@@ -50,11 +50,25 @@ private theorem replToken_HKD (p : SB.Perm) : HKD (replToken p) := by
 /-! ## HKD -/
 
 
+private theorem replacePrimitive_HKD  (source : Nat) (q : Prim) :
+    HKD (replacePrimitive source q) := by
+  have decode : ∀ e, HKD (decodePrimitive source e) :=
+    dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)
+  refine replacePrimitive_all HKD (fun _ _ h => h) (fun _ _ a b => ⟨a, b⟩)
+    source q (evT_HKD _ _ _ decode trivial) ?_ trivial decode
+  intro g
+  unfold effectDamageWriteBack prevLog ReplGame.wbG
+  dsimp only
+  split <;> split
+  all_goals first | exact HK.refl _ | exact ⟨rfl, rfl, by simp [rTag, KwSneak.sneakTgtTag]⟩
+
 theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .prims src ps, _ =>
-      foldr_seq HKD (fun _ _ ha hb => ⟨ha, hb⟩) (fun q => evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) (.prims src []) (fun _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) (by trivial)) (by trivial) ps
+      foldr_seq HKD (fun _ _ a b => ⟨a, b⟩) (replacePrimitive src)
+        (.prims src []) (replacePrimitive_HKD src) trivial ps
   | .primsK src ps, _ =>
-      foldr_seq HKD (fun _ _ ha hb => ⟨ha, hb⟩) (fun q => evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) (.prims src []) (fun _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) (by trivial)) (by trivial) ps
+      foldr_seq HKD (fun _ _ a b => ⟨a, b⟩) (replacePrimitive src)
+        (.prims src []) (replacePrimitive_HKD src) trivial ps
   | .draw pl, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .leave t z, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .move t z, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
@@ -81,7 +95,13 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .control _ _, h => h
   | .animate _, h => h
   | .typeC _ _ _ _ _ _ _ _, h => h
-  | .fromOut _ _ _, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
+  | .fromOut _ _ _, _ => by
+    intro selected
+    cases selected with
+    | zero => trivial
+    | succ _ =>
+      intro _
+      exact evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .joinAtk _ _ _, h => h
   | .desig _ _ _, h => h
   | .book _ _, h => h

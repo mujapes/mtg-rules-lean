@@ -18,11 +18,20 @@ theorem dkG_seat (n : Nat) (mk : Nat → Zone → EffI) (tok : Nat → EffI) (hm
     (fun _ _ he hk => ⟨he, hk⟩) (fun _ _ => trivial) (fun _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ => trivial) (fun _ _ => trivial) mk tok hm ht
 /-! ## seatOK -/
 
+private theorem replacePrimitive_seat (n : Nat) (source : Nat) (q : Prim) :
+    (replacePrimitive source q).seatOK n := by
+  have decode : ∀ e, (decodePrimitive source e).seatOK n :=
+    dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)
+  exact replacePrimitive_all (EffI.seatOK n) (fun _ _ h => h)
+    (fun _ _ a b => ⟨a, b⟩) source q (evT_seat n _ _ _ decode trivial) trivial trivial decode
+
 theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .prims src ps, _ =>
-      foldr_seq (EffI.seatOK n) (fun _ _ ha hb => ⟨ha, hb⟩) (fun q => evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) (.prims src []) (fun _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) (by trivial)) (by trivial) ps
+      foldr_seq (EffI.seatOK n) (fun _ _ a b => ⟨a, b⟩) (replacePrimitive src)
+        (.prims src []) (replacePrimitive_seat n src) trivial ps
   | .primsK src ps, _ =>
-      foldr_seq (EffI.seatOK n) (fun _ _ ha hb => ⟨ha, hb⟩) (fun q => evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) (.prims src []) (fun _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) (by trivial)) (by trivial) ps
+      foldr_seq (EffI.seatOK n) (fun _ _ a b => ⟨a, b⟩) (replacePrimitive src)
+        (.prims src []) (replacePrimitive_seat n src) trivial ps
   | .draw pl, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .leave t z, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .move t z, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial

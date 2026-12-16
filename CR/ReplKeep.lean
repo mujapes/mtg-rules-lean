@@ -40,6 +40,26 @@ theorem evT_all (P : EffI → Prop) (hl : ∀ r k, (∀ i, P (k i)) → P (.look
     · exact ho
   · exact ho
 
+theorem replacePrimitive_all (P : EffI → Prop)
+    (hl : ∀ r k, (∀ i, P (k i)) → P (.look r k))
+    (hs : ∀ a b, P a → P b → P (.seq a b)) (source : Nat) (q : Prim)
+    (legacy : P (evT (fun _ => some (.prim source q))
+      (decodePrimitive source) (.primsK source [q])))
+    (writeBack : P (.book (effectDamageWriteBack (.prim source q))
+      (effectDamageWriteBack_book (.prim source q))))
+    (noDamage : P (.prims source []))
+    (outcome : ∀ e, P (decodePrimitive source e)) : P (replacePrimitive source q) := by
+  unfold replacePrimitive
+  dsimp only
+  split
+  · apply lookL_all P hl
+    intro result
+    apply hs _ _ writeBack
+    split
+    · exact noDamage
+    · exact outcome _
+  · exact legacy
+
 theorem rep_all (P : EffI → Prop) (hs : ∀ a b, P a → P b → P (.seq a b)) (hi : P (.book (fun g => g) id_book))
     (e : EffI) (h : P e) : ∀ n, P (rep e n)
   | 0 => hi
