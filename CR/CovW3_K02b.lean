@@ -30,6 +30,15 @@ theorem phase_advance_retires_reselections (R ctr cpy dest tgt legal X a) (s : F
   simp only [fcstep, done, unheld, reset, Bool.false_eq_true, ite_false, ite_true]
   rfl
 
+/-- A normal combat exit consumes earlier requests to enter blocking. -/
+theorem phase_advance_retires_block_requests (R ctr cpy dest tgt legal X a) (s : FC)
+    (i : FIn) (done : s.cc.c.ps.stepDone = true) (unheld : holdC R s = false)
+    (reset : let p := (advStepX R (skipX R s X) a (fsOf s)).pos
+      (p.step = .attackers || p.step = .blockers || p.step = .damage || p.step = .endCombat) = false) :
+    (fcstep R ctr cpy dest tgt legal X a s i).cc.joinedB = s.cc.c.ps.s.g.joinBlk.length := by
+  simp only [fcstep, done, unheld, reset, Bool.false_eq_true, ite_false, ite_true]
+  rfl
+
 /-- Advancing within the same combat preserves the boundary between
 consumed and pending attack-target requests. -/
 theorem phase_advance_within_combat_preserves_reselection_cursor (R ctr cpy dest tgt legal X a)
@@ -1030,7 +1039,7 @@ private def advancedCombatStep (step : Step) (nominated : Nat) (previous : Optio
   let start := { pending with
     pos := ⟨1, 0, step⟩
     cc.chosenCombatDefender := previous
-    cc.c.ps.s.g := singleDefenderGame nominated
+    cc.c.ps.s.g := { singleDefenderGame nominated with joinBlk := [(9, 5)] }
     cc.c.ps.s.stack := []
     cc.c.ps.stepDone := true }
   Canon.crun (reselectionRules (.pl 2)) (fun _ => none) (fun _ => none) (fun _ => .graveyard)
@@ -1042,14 +1051,17 @@ private def advancedCombatStep (step : Step) (nominated : Nat) (previous : Optio
 #guard (advancedCombatStep .beginCombat 2 (some 1)).cc.chosenCombatDefender == some 1
 #guard (advancedCombatStep .endCombat 2 (some 1)).pos.step == .main2
 #guard (advancedCombatStep .endCombat 2 (some 1)).cc.chosenCombatDefender == none
+#guard (advancedCombatStep .endCombat 2 (some 1)).cc.joinedB == 1
 
 private def endedIntoNewCombat : FC :=
-  let g := (AfterPhaseStep.requestAfter 0 1 .damage .beginCombat).run (singleDefenderGame 2)
+  let g := (AfterPhaseStep.requestAfter 0 1 .damage .beginCombat).run
+    { singleDefenderGame 2 with joinBlk := [(9, 5)] }
   EndPhase.endCombat (reselectionRules (.pl 2)) {}
     { pending with cc.c.ps.s.g := g, cc.c.ps.s.stack := [], cc.chosenCombatDefender := some 1 }
 
 #guard endedIntoNewCombat.pos.step == .beginCombat
 #guard endedIntoNewCombat.cc.chosenCombatDefender == some 2
+#guard endedIntoNewCombat.cc.joinedB == 1
 
 private def rangeBeforeTurnBoundary : FC :=
   let fourPlayers := { pending.cc.c.ps.s.g with pls := List.replicate 4 player }

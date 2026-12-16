@@ -240,6 +240,7 @@ private def jump (R : Rules) (X : RCtx) (s : FC) (step : Step) (allowSkip : Bool
   let newTurn := p.turn != s.pos.turn
   { s with
     pos := p, again, cc := { c, prot := ready.prot, joined := c.ps.s.g.joinAtk.length,
+                             joinedB := c.ps.s.g.joinBlk.length
                              joinedR := c.ps.s.g.reatk.length
                              chosenCombatDefender := beginningCombatDefender c.ps.s.g p.active p.step skipped }
     casts := if newTurn then 0 else s.casts
@@ -272,6 +273,12 @@ theorem end_combat_retires_reselections (R : Rules) (X : RCtx) (s : FC)
     (combat : PhaseOrder.isCombat s.pos.step = true) :
     let next := endCombat R X s
     next.cc.c.ps.s.g.reatk.drop next.cc.joinedR = [] := by
+  simp [endCombat, combat, jump]
+
+theorem end_combat_retires_block_requests (R : Rules) (X : RCtx) (s : FC)
+    (combat : PhaseOrder.isCombat s.pos.step = true) :
+    let next := endCombat R X s
+    next.cc.c.ps.s.g.joinBlk.drop next.cc.joinedB = [] := by
   simp [endCombat, combat, jump]
 
 /-- If an effect ends combat and enters another combat, its replacement

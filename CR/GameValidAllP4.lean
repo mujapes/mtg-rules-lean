@@ -1244,6 +1244,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     -- combat steps nothing is attacking (joins made there are used up, never carried into combat)
     let cc0 := if f.pos.step = .attackers || f.pos.step = .blockers || f.pos.step = .damage || f.pos.step = .endCombat then s.cc
       else { c := s.cc.c, prot := s.cc.prot, joined := s.cc.c.ps.s.g.joinAtk.length,
+             joinedB := s.cc.c.ps.s.g.joinBlk.length
              joinedR := s.cc.c.ps.s.g.reatk.length
              chosenCombatDefender := beginningCombatDefender f.ps.s.g f.pos.active f.pos.step f.ps.stepDone }
     let nextC := settleC R { s.cc.c with
