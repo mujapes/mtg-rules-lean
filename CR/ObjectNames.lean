@@ -168,4 +168,102 @@ theorem unnamed_member_prevents_all_different (g : Game) (objects : List GO) (a 
       simp [allDifferent, differentName, unnamed]
     · simp [allDifferent, ih remaining]
 
+/-- A name used as a self-reference is relative to the object that
+has the ability. A captured reference belongs to the specific grant source. -/
+inductive AbilityNameSubject where
+  | self
+  | captured (source : Nat)
+deriving DecidableEq
+
+/-- Compile a name token already identified as a possible self-reference
+using the printed full name and its recorded short forms. -/
+def compileSelfName (printed : String) (shortForms : List String) (word : String) :
+    Option AbilityNameSubject :=
+  if word == printed || shortForms.contains word then some .self else none
+
+theorem compileSelfName_short (printed : String) (aliases : List String) (word : String)
+    (short : word ∈ aliases) : compileSelfName printed aliases word = some .self := by
+  simp [compileSelfName, short]
+
+def AbilityNameSubject.id (subject : AbilityNameSubject) (bearer : Nat) : Nat :=
+  match subject with
+  | .self => bearer
+  | .captured source => source
+
+/-- Resolve the compiled source name by identity at effect time, even
+if its current name has changed or another card has the original name. -/
+def withAbilityNameSubject (subject : AbilityNameSubject) (bearer : Nat)
+    (effect : Nat → EffI) : EffI :=
+  let id := subject.id bearer
+  .look (fun g => if (objById g id).isSome then 1 else 0) fun present =>
+    if present = 1 then effect id else .prims 0 []
+
+theorem withAbilityNameSubject_self (g : Game) (bearer : Nat) (effect : Nat → EffI)
+    (present : (objById g bearer).isSome = true) :
+    (withAbilityNameSubject .self bearer effect).run g = (effect bearer).run g := by
+  simp [withAbilityNameSubject, AbilityNameSubject.id, EffI.run, present]
+
+theorem withAbilityNameSubject_captured (g : Game) (source bearer : Nat) (effect : Nat → EffI)
+    (present : (objById g source).isSome = true) :
+    (withAbilityNameSubject (.captured source) bearer effect).run g = (effect source).run g := by
+  simp [withAbilityNameSubject, AbilityNameSubject.id, EffI.run, present]
+
+theorem withAbilityNameSubject_missing (g : Game) (subject : AbilityNameSubject) (bearer : Nat)
+    (effect : Nat → EffI) (gone : objById g (subject.id bearer) = none) :
+    (withAbilityNameSubject subject bearer effect).run g = g := by
+  simp [withAbilityNameSubject, EffI.run, gone, runPrims]
+
+/-- Only the specific movement performed by this ability can update an
+inherited source reference, and only while its public successor exists. -/
+def publicNamedSuccessor (g : Game) (source : Nat) (events : List Event) : Option Nat :=
+  events.findSome? fun
+    | .zone old fresh origin destination =>
+      if old == source && origin != destination && publicZ destination &&
+          (objById g fresh).any (fun o => o.zone == destination)
+      then some fresh else none
+    | _ => none
+
+def moveCapturedNameSource (source : Nat) (destination : Zone)
+    (next : AbilityNameSubject → EffI) : EffI :=
+  .look (fun g => g.evs.length) fun cursor =>
+    .seq (.move source destination)
+      (.look (fun g => (publicNamedSuccessor g source (g.evs.drop cursor)).getD source)
+        (fun id => next (.captured id)))
+
+theorem publicNamedSuccessor_found (g : Game) (source fresh : Nat) (origin destination : Zone)
+    (different : origin ≠ destination) (visible : publicZ destination = true)
+    (present : (objById g fresh).any (fun o => o.zone == destination) = true) :
+    publicNamedSuccessor g source [.zone source fresh origin destination] = some fresh := by
+  simp [publicNamedSuccessor, different, visible, present]
+
+theorem publicNamedSuccessor_hidden (g : Game) (source fresh : Nat) (origin destination : Zone)
+    (privateZone : publicZ destination = false) :
+    publicNamedSuccessor g source [.zone source fresh origin destination] = none := by
+  simp [publicNamedSuccessor, privateZone]
+
+#guard
+  let card (id name : Nat) : GO :=
+    let p : SB.Perm :=
+      { id := id, ctrl := 0, name := name, power := 1, tough := 2, damage := 0, dt := false
+        legend := false, creatureOrBattle := true }
+    { zone := .battlefield, p := p }
+  let g : Game := { objs := [card 1 5, card 2 5, card 3 7], pls := [], fresh := 4 }
+  let renamed := (setName 1 8).run g
+  let self := compileSelfName "Aster the Bold" ["Aster"] "Aster"
+  let useSelf := self.any fun subject =>
+    let after := (withAbilityNameSubject subject 3 (fun id => .tap id true)).run renamed
+    (objById after 3).any (·.p.tapped) && !(objById after 1).any (·.p.tapped)
+  let bound := (withAbilityNameSubject (.captured 1) 3 (fun id => .tap id true)).run renamed
+  let gone := (EffI.leave 1 .graveyard).run renamed
+  let missed := (withAbilityNameSubject (.captured 1) 3 (fun id => .tap id true)).run gone
+  let moveAndFollow := fun zone =>
+    (CR.ReplGame.replT (moveCapturedNameSource 1 zone fun subject =>
+      withAbilityNameSubject subject 3 (fun id => .move id .exile))).run renamed
+  let publicMove := moveAndFollow .graveyard
+  let hiddenMove := moveAndFollow .hand
+  useSelf && (objById bound 1).any (·.p.tapped) && !(objById bound 2).any (·.p.tapped) &&
+    !(objById missed 2).any (·.p.tapped) &&
+    (objById publicMove 5).any (fun o => o.zone == .exile) &&
+    (objById hiddenMove 4).any (fun o => o.zone == .hand) && (objById hiddenMove 5).isNone
+
 end CR.ObjectNames
