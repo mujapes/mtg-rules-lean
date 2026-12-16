@@ -189,6 +189,18 @@ theorem tdfc_stack_back_value (R : Rules) (g : Game) (o : GO) (front : SB.Perm)
   simp [CR.Dig.manaValueNow, CR.Dig.manaValueWithX, CR.Dig.manaCostNames, l1,
     layout, stack, normal, faceup, unchanged, original, back, Lay.meld, Lay.tdfc]
 
+/-- 712.6d: the back-up permanent reads the front-face mana cost.
+A permanent represented by a copy of that back face has value zero. -/
+theorem tdfc_permanent_back_value (R : Rules) (g : Game) (o : GO) (front : SB.Perm)
+    (layout : o.lay = Lay.tdfc) (battlefield : o.zone = .battlefield)
+    (normal : o.nrm = some front) (faceup : downNow g o.p.id = false)
+    (unchanged : l1Hit g o.p.id = false) (back : g.tback.any (·.1 == o.p.id) = true) :
+    CR.Dig.manaValueNow R g o = if o.copy then 0 else R.mv front.name := by
+  have offStack : o.zone ≠ .stack := by simp [battlefield]
+  rw [CR.Dig.off_stack_mana_value _ _ _ offStack,
+    CR.Dig.transform_back_mana_cost _ _ faceup unchanged layout back]
+  cases copied : o.copy <;> simp [copied, normal]
+
 /-- its name is the chosen set's name; the card's normal name is not on the stack -/
 theorem spell_name (g : Game) (o : GO) (f : SB.Perm) :
     (({ (wear f o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf o }).reborn).name = f.name := by

@@ -2632,7 +2632,7 @@ rule	class	status	theorem	needs	note
 712.6a	behaviour	proved	CovW1_K13.leave_normal	B1a	W1: battlefield -> any zone gives only the normal set (hub W1 H2 leaveP); stack path CovR96a.off_stack_normal
 712.6b	behaviour	partial	CovR96a.tdfc_default_cast; CovR96a.tdfc_stack_back_value; CovR96a.spell_has_chosen	B1	Ordinary nonmodal casts select the front. The supported transformed casts use the back face; an original back-face spell uses the front-face mana value. Other permissions to cast transformed or converted remain open.
 712.6c	behaviour	proved-guarded	TransformFace.physicalFaceTurn_printed; DayNightFace.dnTf_printed_face	B1	A physical turn or day/night change to the front installs the full printed front face when its profile is configured.
-712.6d	behaviour	partial	TransformFace.physicalFaceTurn_printed; DayNightFace.dnTf_printed_face; Dig.transform_back_mana_cost	B1d	Physical and day/night changes use the full printed back profile and preserve active copy effects. Back-face mana value reads the front cost. General copy cases for mana value remain open.
+712.6d	behaviour	partial	TransformFace.physicalFaceTurn_printed; DayNightFace.dnTf_printed_face; CovR96a.tdfc_permanent_back_value	B1d	Physical and day/night changes use the full printed back profile and preserve active copy effects. Back-face mana value reads the front cost. General copy cases for mana value remain open.
 712.6e	behaviour	proved	CovR96a.onto_bf_keeps		
 712.7	behaviour	partial	TransformFace.physicalFaceTurn_single_layout	B1	The profile-checked transform and convert effect tests the physical layout independently of copy effects. Legacy callback-driven instructions still need migration to the physical check.
 712.8	behaviour	proved	FaceDownTransformPT.dt_back		
