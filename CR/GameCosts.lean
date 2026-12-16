@@ -254,6 +254,54 @@ def retraceReq (isLand : Nat → Bool) (g : Game) : List CAct → Bool
   | [.discard j] => g.objs.any fun o => o.p.id == j && isLand o.p.name
   | _ => false
 
+/-- Retrace pays its land discard through the characteristic-qualified
+action cost, after the spell moves to the stack. -/
+def castRetrace (hasRetrace isLand : Nat → Bool) (mana : Nat → Cost) (sorc : Nat → Bool)
+    (main : Bool) (c : CS) (pl source payment : Nat) : CS :=
+  let permitted := fun (zone : Zone) name =>
+    if zone == .graveyard && hasRetrace name then some (mana name) else none
+  castFromA permitted (fun _ _ _ => true) sorc main c .graveyard pl source
+    [.discardMatching payment (fun card => isLand card.p.name)]
+
+/-- The retrace payment checks visibility and characteristics on the
+announced spell's game. Failure rolls back the spell move and mana payment. -/
+theorem castRetrace_bad_discard (hasRetrace isLand : Nat → Bool) (mana : Nat → Cost)
+    (sorc : Nat → Bool) (main : Bool) (c : CS) (pl source payment : Nat) (spell : GO)
+    (found : findIn c.ps.s.g .graveyard pl source = some spell)
+    (unpayable : qualifiedDiscardOK (toStackFrom c.ps.s.g spell) pl payment
+      (fun card => isLand card.p.name) = false) :
+    castRetrace hasRetrace isLand mana sorc main c pl source payment = c := by
+  unfold castRetrace castFromA
+  split
+  · rfl
+  · rw [found]
+    cases granted : hasRetrace spell.p.name <;>
+      simp [granted, payAll, canPay, unpayable]
+    cases payS c pl (mana spell.p.name) <;> simp
+
+/-- After a legal announcement and payment, retrace leaves the spell on the
+stack and commits the state produced by the discard, including its events. -/
+theorem castRetrace_paid (hasRetrace isLand : Nat → Bool) (mana : Nat → Cost)
+    (sorc : Nat → Bool) (main : Bool) (c : CS) (pl source payment : Nat)
+    (spell : GO) (pool : Mana) (after : Game)
+    (seat : seatAllowed c.ps.s.g c.ps.holder pl = true)
+    (found : findIn c.ps.s.g .graveyard pl source = some spell)
+    (granted : hasRetrace spell.p.name = true)
+    (timing : mayCast (sorc spell.p.name) main (seatAllowed c.ps.s.g c.ps.active pl)
+      c.ps.s.stack.isEmpty = true)
+    (paidMana : payS c pl (mana spell.p.name) = some pool)
+    (paidDiscard : payAll (toStackFrom c.ps.s.g spell) pl
+      [.discardMatching payment (fun card => isLand card.p.name)] = some after) :
+    castRetrace hasRetrace isLand mana sorc main c pl source payment =
+      { ps := { c.ps with
+          s := { c.ps.s with
+            g := recordCastColors c.ps.s.g (castPaymentColors c.ps.s.g (c.pools.getD pl {}) pool) after
+            stack := (c.ps.s.g.fresh, 0) :: c.ps.s.stack }
+          passes := 0 }
+        pools := c.pools.set pl pool
+        snow := snowAfter c pl (mana spell.p.name).snowS } := by
+  simp [castRetrace, castFromA, seat, found, granted, timing, paidMana, paidDiscard]
+
 /-- 702.133a jump-start: discard exactly one card (any card) -/
 def jumpStartReq : List CAct → Bool
   | [.discard _] => true
