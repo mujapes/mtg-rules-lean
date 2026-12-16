@@ -93,7 +93,7 @@ theorem fcAct_keep (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (a : Na
     (hb2 : ∀ c : CC, a ∈ c.atk → onBfId (fcAgain R ctr cpy dest tgt legal X ap c).c.ps.s.g a = true ∧
       AgainNoRegeneration R ctr cpy dest tgt legal X ap c a) :
     a ∈ (fcAct R ctr cpy dest tgt legal X ap m cc).atk := by
-  unfold fcAct
+  unfold fcAct fcAfterMove
   have h1 : a ∈ (annW tgt legal (tchPrune R.trinst (withEvs (capply R ctr cpy dest tgt legal X m cc)
       (moveEvents tgt m cc (capply R ctr cpy dest tgt legal X m cc))))).atk := by
     simpa [annW, withEvs, tchPrune] using h

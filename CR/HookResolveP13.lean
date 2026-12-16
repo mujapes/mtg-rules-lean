@@ -102,7 +102,7 @@ theorem fcAct_atkR (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (k : Na
     AtkK k (capply R ctr cpy dest tgt legal X m cc) →
     AtkK k (fcAct R ctr cpy dest tgt legal X ap m cc) := by
   intro c0 hsafe hcr hr h
-  unfold fcAct
+  unfold fcAct fcAfterMove
   have r := fcRound_atkR R ctr cpy dest tgt legal X ap c0 k hz hsafe hcr hr cc c0 .base ⟨?_, ?_⟩
   · exact (fcAgain_atkR R ctr cpy dest tgt legal X ap c0 k hz hsafe hcr hr _ (.round _ _ .base) r).1
   · simpa [c0, annW, withEvs, tchPrune] using h.1

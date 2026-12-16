@@ -1,4 +1,5 @@
 import CR.ManaCast
+import CR.GameCosts
 import CR.AttackTgt
 import CR.Banding
 import CR.GameStrike
@@ -330,6 +331,65 @@ def sacrificePart (i : Nat) (out : REv) : EffI :=
 def inHand (g : Game) (pl i : Nat) : Bool := g.objs.any fun o => o.p.id == i && isZ .hand pl o
 def sacOK (g : Game) (pl q i : Nat) : Bool := g.objs.any fun o => o.p.id == i && onBf o && o.p.ctrl == pl && Qual.hits g q o.p
 
+/-- Resolve a selected discard without mutating the game. Callers commit the
+effect only after all parts of their payment have succeeded. -/
+@[simp] def discardPayment (g : Game) (pl id : Nat) : Option EffI :=
+  if inHand g pl id then
+    (resolveWardDiscard g pl id).map (wardDiscardPayment g id)
+  else none
+
+theorem discardPayment_payE (g : Game) (pl id : Nat) (effect : EffI)
+    (paid : discardPayment g pl id = some effect) : PayE pl effect := by
+  unfold discardPayment at paid
+  split at paid
+  · cases resolved : resolveWardDiscard g pl id with
+    | none => simp [resolved] at paid
+    | some body =>
+      simp only [resolved, Option.map_some, Option.some.injEq] at paid
+      subst effect
+      have valid := resolveWardDiscard_payE g pl id body resolved
+      unfold wardDiscardPayment
+      split
+      · exact valid
+      · exact .discardReveal _ _ valid
+  · cases paid
+
+/-- Resolve a cost that asks for a card with a specified characteristic.
+Use the same payment effect as an unrestricted discard once the card and
+visibility requirements have been checked. -/
+def qualifiedDiscardPayment (g : Game) (pl id : Nat) (quality : GO → Bool) : Option EffI :=
+  if qualifiedDiscardOK g pl id quality then discardPayment g pl id else none
+
+theorem qualifiedDiscardPayment_payE (g : Game) (pl id : Nat) (quality : GO → Bool)
+    (effect : EffI) (paid : qualifiedDiscardPayment g pl id quality = some effect) :
+    PayE pl effect := by
+  unfold qualifiedDiscardPayment at paid
+  split at paid
+  · exact discardPayment_payE g pl id effect paid
+  · cases paid
+
+theorem qualifiedDiscardPayment_rejects (g : Game) (pl id : Nat) (quality : GO → Bool)
+    (failed : qualifiedDiscardOK g pl id quality = false) :
+    qualifiedDiscardPayment g pl id quality = none := by
+  simp [qualifiedDiscardPayment, failed]
+
+#guard
+  let card : SB.Perm :=
+    { id := 1, ctrl := 0, name := 42, tough := 0, damage := 0, dt := false, legend := false }
+  let g : Game := { objs := [{ zone := .hand, p := card }], pls := [], fresh := 2 }
+  let redirect (action : Nat) : Game :=
+    { g with ext := fun tag =>
+        if tag = ReplGame.rTag then [[-1, 0, 6, 1, 1, 3, Int.ofNat action, 0, 0, -1, 1]]
+        else [] }
+  let quality := fun (o : GO) => o.p.name == 42
+  let hidden := redirect 2
+  let revealed := redirect ReplGame.revealRedirectAct
+  (discardPayment hidden 0 1).isSome &&
+    (qualifiedDiscardPayment hidden 0 1 quality).isNone &&
+    (qualifiedDiscardPayment revealed 0 1 quality).any (fun payment =>
+      let paid := payment.run revealed
+      (objById paid 2).any (fun o => o.zone == .library) && paid.rvl.contains (2, none))
+
 /-- one part: the effect it runs, the pool after, the picks left; none = can't be paid now (118.3) -/
 def wpstep (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) : WPart → Option (EffI × Mana × List Nat)
   | .mana k => (pay m k.allMana).map fun m' => (.prims 0 [], m', ids)
@@ -341,9 +401,7 @@ def wpstep (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) : WPart → Option 
     else none
   | .discard => match ids with
     | i :: r =>
-      if inHand g pl i then
-        (resolveWardDiscard g pl i).map (fun e => (wardDiscardPayment g i e, m, r))
-      else none
+      (discardPayment g pl i).map (fun e => (e, m, r))
     | [] => none
   | .sac q => match ids with
     | i :: r =>
@@ -406,20 +464,12 @@ theorem wpstep_payE (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) (p : WPart
     cases ids with
     | nil => cases h
     | cons i t =>
-      simp only [wpstep] at h
-      split at h
-      · cases resolved : resolveWardDiscard g pl i with
-        | none => simp [resolved] at h
-        | some body =>
-          simp only [resolved, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
-          have valid := resolveWardDiscard_payE g pl i body resolved
-          have payment : PayE pl (wardDiscardPayment g i body) := by
-            unfold wardDiscardPayment
-            split
-            · exact valid
-            · exact .discardReveal _ _ valid
-          exact h.1 ▸ payment
-      · cases h
+      change (discardPayment g pl i).map (fun e => (e, m, t)) = some (e, m', r) at h
+      cases resolved : discardPayment g pl i with
+      | none => simp only [resolved, Option.map_none, reduceCtorEq] at h
+      | some body =>
+        simp only [resolved, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+        exact h.1 ▸ discardPayment_payE g pl i body resolved
   | sac q =>
     cases ids with
     | nil => cases h

@@ -73,7 +73,11 @@ private theorem discardWithReplacement_hk (g : Game) (pl i : Nat) :
       unfold castFallbackEnter ReplStack.fin
       split <;> simp [ReplGame.ctlRow, ReplStack.hookG, toBf, battlefieldEntryExt,
         battlefieldEntryTag, entryCounterPlacerTag, entryCounterExt, counterStampTag, lsTag]
-  exact ⟨moved.1, moved.2.1, moved.2.2⟩
+  refine ⟨rfl, rfl, ?_⟩
+  change g.ext 23 <+: (discardWithReplacement g pl i).ext 23
+  simpa only [discardWithReplacement, ReplGame.recordReplacedDiscardMadness,
+    ReplGame.revealDiscardResult, recordDiscard, recordDiscardAt, discardReceiptTag,
+    KwSneak.sneakTgtTag, Nat.reduceEqDiff, ite_false] using moved.2.2
 
 theorem specialAction_hk (a : SAct) (pos : TurnPos) (c : CS) (pl : Nat)
     (h : ∀ g, g.ext KwSneak.sneakTgtTag <+: a.e pl g KwSneak.sneakTgtTag) :

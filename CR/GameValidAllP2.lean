@@ -758,11 +758,18 @@ def capply (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
 @[simp] theorem capply_pass (R ctr cpy dest tgt legal X) (cc : CC) :
     capply R ctr cpy dest tgt legal X (CMove.t (.base .pass)) cc = (CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X cc := rfl
 
-/-- one accepted input: the move, its triggers, then (117.5) SBAs and triggers before anyone gets priority; 115.10 target events of a cast/activation join the move's events -/
+/-- Collect the events of a completed move, including events from its
+costs, before granting the next player priority. -/
+def fcAfterMove (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx)
+    (ap : Nat) (m : CMove) (before after : CC) : CC :=
+  fcAgain R ctr cpy dest tgt legal X ap (fcRound R ctr cpy dest tgt legal X ap before
+    (annW tgt legal (tchPrune R.trinst (withEvs after (moveEvents tgt m before after)))))
+
+/-- One accepted input: apply the move and then process the resulting events. -/
 def fcAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ap : Nat) (m : CMove) (cc : CC) : CC :=
-  fcAgain R ctr cpy dest tgt legal X ap (fcRound R ctr cpy dest tgt legal X ap cc
-    (annW tgt legal (tchPrune R.trinst (withEvs (capply R ctr cpy dest tgt legal X m cc) (moveEvents tgt m cc (capply R ctr cpy dest tgt legal X m cc))))))
+  fcAfterMove R ctr cpy dest tgt legal X ap m cc (capply R ctr cpy dest tgt legal X m cc)
 
 /-- THEOREM (117.5): after every accepted input no state-based action applies and no
 triggered ability is left waiting, so the player who now gets priority sees a settled game -/

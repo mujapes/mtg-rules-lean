@@ -102,7 +102,7 @@ theorem fcAct_atkK (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (k : Na
     (hr : ∀ before after, RoundNoRegeneration R ctr cpy dest tgt legal X ap before after k.1)
     (h : AtkK k (capply R ctr cpy dest tgt legal X m cc)) :
     AtkK k (fcAct R ctr cpy dest tgt legal X ap m cc) := by
-  unfold fcAct
+  unfold fcAct fcAfterMove
   refine fcAgain_atkK _ _ _ _ _ _ _ _ k hz hsafe hcr _ (hr _ _) (fcRound_atkK _ _ _ _ _ _ _ _ k hz hsafe hcr _ _ (hr _ _) ⟨?_, ?_⟩)
   · simpa [annW, withEvs, tchPrune] using h.1
   · simpa only [annW, tchPrune, withEvs, setGame] using h.2
@@ -213,7 +213,7 @@ theorem fcAct_dfdK (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (k : Na
     (hr : ∀ before after, RoundNoRegeneration R ctr cpy dest tgt legal X ap before after k.1)
     (h : DfdK k d (capply R ctr cpy dest tgt legal X m cc)) :
     DfdK k d (fcAct R ctr cpy dest tgt legal X ap m cc) := by
-  unfold fcAct
+  unfold fcAct fcAfterMove
   refine fcAgain_dfdK _ _ _ _ _ _ _ _ k d hz hsafe hcr _ (hr _ _)
     (fcRound_dfdK _ _ _ _ _ _ _ _ k d hz hsafe hcr _ _ (hr _ _) ⟨⟨?_, ?_⟩, ?_⟩)
   · simpa [annW, withEvs, tchPrune] using h.1.1

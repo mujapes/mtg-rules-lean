@@ -455,7 +455,7 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
     (o.p.id, wardKey (ecode (x.1, (putTs tgt (capply R ctr cpy dest tgt legal X m cc) x).1)) k) ∈
       (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.stack := by
   have noDamage := fun before after => moveExcessEvents_no_cast_or_activation m before after hm
-  unfold fcAct
+  unfold fcAct fcAfterMove
   simp only [moveEvents, noDamage, List.append_nil]
   refine fcAgain_keeps _ _ _ _ _ _ _ _ _ _ ?_ (ward_not_bad _ _ _ _ (by simp [isWard, wardKey, wardRaw]; omega))
   unfold fcRound

@@ -72,7 +72,7 @@ theorem fcAct_keyR (m : CMove) (cc : CC) (k : Nat × Zone × Bool × Nat × List
     HasK k (capply R ctr cpy dest tgt legal X m cc) →
     HasK k (fcAct R ctr cpy dest tgt legal X ap m cc) := by
   intro c0 hsafe h
-  unfold fcAct
+  unfold fcAct fcAfterMove
   have r := fcRound_keyR R ctr cpy dest tgt legal X ap c0 k hz hsafe cc c0 .base
     (by simpa only [HasK, c0, annW, tchPrune, withEvs, setGame] using h)
   exact (fcAgain_keyR R ctr cpy dest tgt legal X ap c0 k hz hsafe _ (.round _ _ .base) r).1
@@ -261,7 +261,7 @@ theorem fcAct_dfdR (m : CMove) (cc : CC) (k : Nat × Zone × Bool × Nat × List
     DfdK k d (capply R ctr cpy dest tgt legal X m cc) →
     DfdK k d (fcAct R ctr cpy dest tgt legal X ap m cc) := by
   intro c0 hsafe hcr hr h
-  unfold fcAct
+  unfold fcAct fcAfterMove
   have r := fcRound_dfdR R ctr cpy dest tgt legal X ap c0 k d hz hsafe hcr hr cc c0 .base ⟨⟨?_, ?_⟩, ?_⟩
   · exact (fcAgain_dfdR R ctr cpy dest tgt legal X ap c0 k d hz hsafe hcr hr _ (.round _ _ .base) r).1
   · simpa [c0, annW, withEvs, tchPrune] using h.1.1
