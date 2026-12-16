@@ -441,33 +441,70 @@ theorem sxoOne_T2 (s : WG) (e : Nat × Option Cost) (h : T2 s) : T2 (sxoOne s e)
 theorem sxoRun_T2 (s : WG) (h : T2 s) : T2 (sxoRun s) :=
   sxoRun_pres T2 (fun s h => tfApply_T2 _ (phApply_T2 { s with g := { s.g with sxo := [] } } h)) sxoOne_T2 s h
 
-/-- 708.4 and 608.3: a resolving face-down spell is a permanent
-spell. Replacement effects still apply when it leaves the stack. -/
+/-- 716.3d: a spell resolving with its Adventure characteristics. -/
+def resolvingAdventure (g : Game) (spell : Nat) : Bool :=
+  !spellUsesFaceDownProfile g spell && (objById g spell).any fun o =>
+    o.zone == .stack && o.lay == Lay.adventure && o.altUp
+
+/-- A face-down spell resolves as a permanent. An Adventure card
+resolves into exile. Both moves still go through replacement effects. -/
 def spellResolutionZone (g : Game) (spell : Nat) (destination : Zone) : Zone :=
-  if spellUsesFaceDownProfile g spell then .battlefield else safeZ destination
+  if spellUsesFaceDownProfile g spell then .battlefield
+  else if destination == .graveyard && resolvingAdventure g spell then .exile
+  else safeZ destination
 
 theorem spellResolutionZone_ne_stack (g : Game) (spell : Nat) (destination : Zone) :
     spellResolutionZone g spell destination ≠ .stack := by
   unfold spellResolutionZone
   split
   · decide
-  · exact safeZ_ne _
+  · split
+    · decide
+    · exact safeZ_ne _
 
 theorem spellResolutionZone_ne_outside (g : Game) (spell : Nat) (destination : Zone) :
     spellResolutionZone g spell destination ≠ .outside := by
   unfold spellResolutionZone
   split
   · decide
-  · exact safeZ_out _
+  · split
+    · decide
+    · exact safeZ_out _
 
 theorem spellResolutionZone_battlefield (g : Game) (spell : Nat) :
     spellResolutionZone g spell .battlefield = .battlefield := by
   unfold spellResolutionZone
-  split <;> rfl
+  split
+  · rfl
+  · rfl
 
 def effF (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone) : (Nat × Nat) → WG → WG :=
   fun x s => let s' := sxoRun (effCC tbl x s)
     if isSpell x then leaveStack s' x.1 (spellResolutionZone s.g x.1 (dest x.1)) else s'
+
+/-- A successful Adventure resolution uses the normal replacement-aware
+spell exit with exile in place of its graveyard destination. -/
+theorem effF_adventure_exile (tbl dest) (x : Nat × Nat) (s : WG)
+    (spell : isSpell x = true) (up : spellUsesFaceDownProfile s.g x.1 = false)
+    (adventure : resolvingAdventure s.g x.1 = true) (graveyard : dest x.1 = .graveyard) :
+    effF tbl dest x s = leaveStack (sxoRun (effCC tbl x s)) x.1 .exile := by
+  simp [effF, spell, spellResolutionZone, up, adventure, graveyard]
+
+#guard
+  let front : SB.Perm :=
+    { id := 2, name := 1, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false,
+      creatureOrBattle := true, ctype := 2 ^ SB.CT.creature }
+  let inset := { front with name := 2, creatureOrBattle := false, ctype := 2 ^ SB.CT.instant }
+  let adventure : GO := { zone := .stack, p := inset, nrm := some front, alt := [inset], lay := Lay.adventure }
+  let onStack (o : GO) : WG := { g := { objs := [o], pls := [], fresh := 3 }, stack := [(2, 0)] }
+  let cast := onStack adventure
+  let effect := effF (fun _ => (.prims 0 [], none, none)) (fun _ => .graveyard) (2, 0)
+  let resolved := effect cast
+  let countered := counterWG cast 2
+  let copied := effect (onStack { adventure with copy := true })
+  (objById resolved.g 3).any (fun o => o.zone == .exile && o.p.name == 1) &&
+    (objById countered.g 3).any (·.zone == .graveyard) &&
+    (objById copied.g 3).any (fun o => o.zone == .exile && ceases o)
 
 theorem effF_T2 (tbl dest) : ∀ x s, T2 s → T2 (effF tbl dest x s) := by
   intro x s h
