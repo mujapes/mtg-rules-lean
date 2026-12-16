@@ -29,6 +29,7 @@ theorem event_last (sp : SB.Perm) (pick) (rs : List (Rep Prim)) (src t n : Nat) 
   · intro hr
     simp only [primRD, hq, Bool.false_eq_true, ite_false, hr]
 
+
 end CR.CovSweep_Dmg
 
 namespace CR.CovSweep_Dmg
@@ -139,7 +140,7 @@ theorem absorb_prevents (tag tier t N n : Nat) (sp : SB.Perm) (pick) (src : Nat)
     simp only [replace, List.length_singleton, replaceF, hc, getD_single]; rfl
   exact (event_last sp pick _ src t (n - N) g (.dmg t n) (by simp [nullP]; omega)).1 h1 (by omega) hd hs hl
 
-open CR.GameValidStack
+open CR.GameValidStack CR.GameValid
 
 theorem absorb_instances_separate (amounts : Game → GO → List Nat) (g : Game)
     (source firstTag : Nat) :
@@ -153,7 +154,7 @@ private def absorbCombatExample : Game :=
       name := id, creatureOrBattle := true, kwp := keywords }
   { objs := [{ zone := .battlefield, p := creature 1 [] },
       { zone := .battlefield, p := creature 2 [] },
-      { zone := .battlefield, p := creature 3 [(absorbBit, 1), (absorbBit, 2)] }]
+      { zone := .battlefield, p := creature 3 [(ReplGame.absorbBit, 1), (ReplGame.absorbBit, 2)] }]
     pls := [], fresh := 4 }
 
 example :
@@ -166,13 +167,43 @@ example :
       [(1, .obj 3, 2), (1, .obj 3, 3), (2, .obj 3, 5)] := by
     simp (disch := decide) [dealsNow, protDmg, protFrom, objById, absorbCombatExample,
       kwP6_eq, lsAllP, lsTag, keywordBanTag, kwpBase, downNow, kwPEffsOf, keywordBanMask,
-      l1, l1Hit, lsAllK, l1G, rowsK, chars, order, List.mergeSort, absorbBit,
+      l1, l1Hit, lsAllK, l1G, rowsK, chars, order, List.mergeSort, ReplGame.absorbBit,
       SB.Flag.protection] <;> decide
   unfold GameValidStack.damageStepR
   rw [accepted]
   simp (disch := decide) [mergeDamageAssignments, shMerge, combatReplacements, absorbCombatRows,
-    absorbAmounts, absorbCombatExample, kwP6_eq, lsAllP, lsTag, keywordBanTag, kwpBase,
+    ReplGame.absorbAmounts, absorbCombatExample, kwP6_eq, lsAllP, lsTag, keywordBanTag, kwpBase,
     downNow, kwPEffsOf, keywordBanMask, l1, l1Hit, lsAllK, l1G, rowsK,
-    chars, order, List.mergeSort, onBf, absorbBit] <;> decide
+    chars, order, List.mergeSort, onBf, ReplGame.absorbBit] <;> decide
+
+
+/-- An ordinary effect uses the same two absorb instances. Each
+prevention appears separately in the canonical event log. -/
+theorem effectAbsorbInstances :
+    let after := (ReplGame.replT (.prims 1 [.dmg 3 5])).run absorbCombatExample
+    (findBf after 3).map (·.p.damage) = some 2 ∧
+      (after.evs.filter (fun e => match e with
+        | .ext tag _ => tag == ReplGame.prevTag
+        | _ => false)).length = 2 := by
+  have instances : ReplGame.absorbRows absorbCombatExample =
+      [ReplGame.absorbRow absorbCombatExample 13 3 1,
+        ReplGame.absorbRow absorbCombatExample 16 3 2] := by
+    simp (disch := decide) [ReplGame.absorbRows, ReplGame.absorbAmounts, absorbCombatExample,
+      kwP6_eq, lsAllP, lsTag, keywordBanTag, kwpBase, downNow, kwPEffsOf,
+      keywordBanMask, l1, l1Hit, lsAllK, l1G, rowsK, chars, order,
+      List.mergeSort, onBf, ReplGame.absorbBit] <;> rfl
+  simp only [ReplGame.replT, List.foldr_cons, List.foldr_nil, ReplGame.replacePrimitive,
+    ReplGame.isDmg, Bool.true_eq, ite_true, EffDmg.seq_run, EffI.run, ReplGame.lookL_run, ReplGame.effectDamageRows,
+    ReplGame.effectDamageWriteBack, ReplGame.prevLog, ReplGame.prevEvs, ReplGame.prevRowAt,
+    instances]
+  have outcome :
+      (ReplOne.repl (ReplGame.pickG absorbCombatExample)
+        (ReplGame.rows absorbCombatExample ++
+          [ReplGame.absorbRow absorbCombatExample 13 3 1,
+            ReplGame.absorbRow absorbCombatExample 16 3 2])
+        (.prim 1 (.dmg 3 5))).1 = some (.prim 1 (.dmg 3 2)) := by rfl
+  rw [outcome]
+  simp only [ReplGame.dec_enc, ReplGame.decodePrimitive, ReplGame.dkG, EffI.run]
+  decide
 
 end CR.CovSweep_Dmg

@@ -29,11 +29,6 @@ def chooser (g : Game) (a : Nat × Tgt × Nat) : Nat :=
     | some o => o.ctrl
     | none => ((permOf g a.1).map (·.ctrl)).getD 0
 
-def absorbBit : Nat := 32
-
-def absorbAmounts (g : Game) (o : GO) : List Nat :=
-  ((kwP6 g o).filter (·.1 == absorbBit)).map (·.2)
-
 /-- Each absorb instance supplies a separate ordinary prevention row.
 Rows are rebuilt for each source and each damage event, without spending
 a shield for later events. -/
@@ -41,13 +36,11 @@ def absorbCombatRows (amounts : Game → GO → List Nat)
     (g : Game) (source firstTag : Nat) : List (Rep Prim) :=
   let instances := (g.objs.filter onBf).flatMap fun o => (amounts g o).map (o.p.id, ·)
   instances.zipIdx.map fun ((target, amount), index) =>
-    ReplGame.unP 0 source (ReplGame.rowRep g (firstTag + index)
-      { src := (target : Int), self := false, pat := 0, a := (target : Int)
-        b := -1, c := -1, act := 1, x := (amount : Int), y := 0, fin := -1, once := false })
+    ReplGame.unP 0 source (ReplGame.absorbRow g (firstTag + index) target amount)
 
 def combatReplacements (X : RCtx) (g : Game) (source : SB.Perm) : List (Rep Prim) :=
   let previous := X.reps g source
-  previous ++ absorbCombatRows absorbAmounts g source.id (ReplGame.offOf previous)
+  previous ++ absorbCombatRows ReplGame.absorbAmounts g source.id (ReplGame.offOf previous)
 
 /-- R14: all damage one shielded permanent would be dealt in the step is one prevented event (shMerge, 122.1c + 510.2).
 combat damage through replacement/prevention (614, 615); each event's replacements are

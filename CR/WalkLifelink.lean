@@ -60,7 +60,7 @@ theorem combatLifelinkSeparateSources :
   unfold GameValidStack.damageStepR
   rw [accepted]
   simp (disch := decide) [mergeDamageAssignments, shMerge, combatReplacements, absorbCombatRows,
-    absorbAmounts, combatLifelinkFixture, kwP6_eq, lsAllP, lsTag, keywordBanTag, kwpBase,
+    ReplGame.absorbAmounts, combatLifelinkFixture, kwP6_eq, lsAllP, lsTag, keywordBanTag, kwpBase,
     downNow, kwPEffsOf, keywordBanMask, l1, l1Hit, lsAllK, l1G, rowsK,
     chars, order, List.mergeSort, onBf] <;> decide
 

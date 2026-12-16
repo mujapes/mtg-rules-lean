@@ -127,9 +127,26 @@ theorem wbG_book (tr : List (Nat × Nat × Nat)) : BookOnly (wbG tr) := by
 /-- 615.13 (R8): the Event.ext tag of "damage was prevented" -/
 def prevTag : Nat := 89
 
+def absorbBit : Nat := 32
+
+def absorbAmounts (g : Game) (o : GO) : List Nat :=
+  ((kwP6 g o).filter (·.1 == absorbBit)).map (·.2)
+
+def absorbRow (g : Game) (tag target amount : Nat) : Rep REv :=
+  rowRep g tag
+    { src := (target : Int), self := false, pat := 0, a := (target : Int)
+      b := -1, c := -1, act := 1, x := (amount : Int), y := 0, fin := -1, once := false }
+
+def absorbRows (g : Game) : List (Rep REv) :=
+  let base := g.objs.foldl (fun maxId o => max maxId (o.p.id + 1)) 0
+  let instances := (g.objs.filter onBf).flatMap fun o => (absorbAmounts g o).map (o.p.id, ·)
+  instances.zipIdx.map fun ((target, amount), index) =>
+    absorbRow g (3 * (base + index) + 1) target amount
+
 /-- 615.13: a stored row that is a prevention effect on this event (act 1 prevent up to x, act 0 on damage) -/
 def prevRowAt (g : Game) (e : REv) (tag : Nat) : Bool :=
-  tag % 3 == 0 && (((g.ext rTag)[tag / 3]?).bind parse).any (fun r => prevK r e)
+  if tag % 3 == 0 then (((g.ext rTag)[tag / 3]?).bind parse).any (fun r => prevK r e)
+  else isDmg e && (absorbRows g).any (·.tag == tag)
 
 /-- the event's [source, 0 object / 1 player, target] -/
 def prevWhat : REv → List Int
@@ -483,9 +500,46 @@ def replToken (p : SB.Perm) : EffI :=
   .look (tokenReplacementCount p) fun count =>
     .seq (.book (tokenCreationWriteBack p) (fun g => wbG_book _ g)) (rep (.token p) count)
 
+/-- Effect damage considers absorb in the same ordering decision as
+stored prevention and redirection, including redirection to another recipient. -/
+def effectDamageRows (g : Game) : List (Rep REv) :=
+  rows g ++ absorbRows g
+
+def effectDamageWriteBack (event : REv) (g : Game) : Game :=
+  let candidates := effectDamageRows g
+  let trace := traceF (pickG g) candidates.length candidates event
+  prevLog g event trace (wbG trace g)
+
+theorem effectDamageWriteBack_book (event : REv) : BookOnly (effectDamageWriteBack event) := by
+  intro g
+  unfold effectDamageWriteBack
+  dsimp only
+  let candidates := effectDamageRows g
+  let trace := traceF (pickG g) candidates.length candidates event
+  have log := prevLog_book g event trace (wbG trace g)
+  have store := wbG_book trace g
+  exact ⟨log.1.trans store.1, Nat.le_trans store.2.1 log.2.1,
+    log.2.2.1.trans store.2.2.1, log.2.2.2.1.trans store.2.2.2.1,
+    log.2.2.2.2.trans store.2.2.2.2⟩
+
+def decodePrimitive (source : Nat) : REv → EffI :=
+  dkG (fun i z => .move i z) (fun _ => .prims source [])
+
+def replacePrimitive (source : Nat) (q : Prim) : EffI :=
+  let event := REv.prim source q
+  if isDmg event then
+    lookL (fun g => match (repl (pickG g) (effectDamageRows g) event).1 with
+      | none => []
+      | some outcome => enc outcome) fun result =>
+      .seq (.book (effectDamageWriteBack event) (effectDamageWriteBack_book event))
+        (match dec result with
+        | none => .prims source []
+        | some outcome => decodePrimitive source outcome)
+  else evT (fun _ => some event) (decodePrimitive source) (.primsK source [q])
+
 /-- Wrap each event-producing instruction in the replacement step. -/
 def replT : EffI → EffI
-  | .prims src ps => ps.foldr (fun q acc => .seq (evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) acc) (.prims src [])   -- R8 core item 5: each primitive as written runs on the keyword-aware path
+  | .prims src ps => ps.foldr (fun q acc => .seq (replacePrimitive src q) acc) (.prims src [])   -- R8 core item 5: each primitive as written runs on the keyword-aware path
   | .draw pl => evT (fun _ => some (.draw pl)) (dkG (fun i z => .move i z) (fun _ => .draw pl)) (.draw pl)
   | .leave t z => evT (evMove t z) (dkG (fun i z => .leave i z) (fun _ => .leave t z)) (.leave t z)
   | .move t z => evT (evMove t z) (dkG (fun i z => .move i z) (fun _ => .move t z)) (.move t z)
@@ -505,7 +559,7 @@ def replT : EffI → EffI
   | .attach a t => evT (fun _ => some (.attach a t false)) (dkG (fun i z => .move i z) (fun _ => .attach a t)) (.attach a t)   -- R8 701.3
   | .attachP a q => evT (fun _ => some (.attach a q true)) (dkG (fun i z => .move i z) (fun _ => .attachP a q)) (.attachP a q)
   | .lose who => loseT who   -- R8 104.3 / 614.17: a player loses unless a row replaces it by nothing ("can't lose"); those rows write back
-  | .primsK src ps => ps.foldr (fun q acc => .seq (evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) acc) (.prims src [])
+  | .primsK src ps => ps.foldr (fun q acc => .seq (replacePrimitive src q) acc) (.prims src [])
   | .seq a b => .seq (replT a) (replT b)
   | .under e pl => .under (replT e) pl
   | .bind e k => .bind (replT e) (fun n => replT (k n))
