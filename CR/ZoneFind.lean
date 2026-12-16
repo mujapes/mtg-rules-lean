@@ -124,7 +124,7 @@ theorem withPublicMoveSubject_run (destination : Zone) (key : Nat × Nat) (effec
 
 /-- The battlefield snapshot identifies the Auras that enchanted the
 departing permanent. Match them against that batch and the first SBA round. -/
-def attachedAuraSuccessors (before after : Game) (moves : List Event) (host : Nat) : List Nat :=
+def attachedAuraMoves (before after : Game) (moves : List Event) (host : Nat) : List (Nat × Nat) :=
   if !(moves.any fun
       | .zone old _ .battlefield target => old == host && target != .battlefield
       | _ => false) then []
@@ -139,15 +139,76 @@ def attachedAuraSuccessors (before after : Game) (moves : List Event) (host : Na
         if !(onBf aura && aura.p.aura && aura.p.attached == some host) then none
         else
           let inGraveyard := publicMoveSubject .battlefield .graveyard (· == aura.p.id)
-          (moves.findSome? inGraveyard).orElse fun _ => do
+          let successor ← (moves.findSome? inGraveyard).orElse fun _ => do
             let current ← after.objs.find? (fun o => onBf o && o.p.id == aura.p.id)
             if current.p.aura && current.p.attached == some host &&
                 !(SB.dies { view with bf := departed.p :: view.bf } current.p) then
               sbaMoves.findSome? inGraveyard
             else none
+          some (aura.p.id, successor)
+
+def attachedAuraSuccessors (before after : Game) (moves : List Event) (host : Nat) : List Nat :=
+  (attachedAuraMoves before after moves host).map Prod.snd
 
 theorem attachedAuraSuccessors_no_move (before after : Game) (host : Nat) :
     attachedAuraSuccessors before after [] host = [] := by
-  simp [attachedAuraSuccessors]
+  simp [attachedAuraSuccessors, attachedAuraMoves]
+
+/-! ## 603.6e Aura-departure continuations -/
+
+structure AuraDeparture where
+  permanent : Option (Nat × Zone)
+  aura : Option Nat
+deriving DecidableEq
+
+/-- Capture the successors of both objects for an already-matched
+Aura trigger. The host's successor is usable only in a public zone. -/
+def captureAuraDeparture (before after : Game) (moves : List Event) (aura host : Nat) : AuraDeparture :=
+  { permanent := moves.findSome? fun
+      | .zone old new .battlefield zone =>
+        if old == host && zone != .battlefield && publicZ zone then some (new, zone) else none
+      | _ => none
+    aura := (attachedAuraMoves before after moves host).lookup aura }
+
+def auraDepartureSubjects (g : Game) (captured : AuraDeparture) : Option Nat × Option Nat :=
+  (captured.permanent.bind fun (id, zone) =>
+    if (objById g id).any (·.zone == zone) then some id else none,
+   captured.aura.filter fun id => (objById g id).any (·.zone == .graveyard))
+
+/-- Use the recorded subjects independently. Moving either one again
+ends its reference without invalidating the other. -/
+def withAuraDepartureSubjects (captured : AuraDeparture) (effect : Option Nat → Option Nat → EffI) : EffI :=
+  ReplGame.lookL (fun g =>
+    let (permanent, aura) := auraDepartureSubjects g captured
+    [(permanent.map Nat.succ).getD 0, (aura.map Nat.succ).getD 0]) fun
+      | [permanent, aura] => effect (if permanent = 0 then none else some (permanent - 1))
+          (if aura = 0 then none else some (aura - 1))
+      | _ => .prims 0 []
+
+theorem withAuraDepartureSubjects_run (g : Game) (captured : AuraDeparture)
+    (effect : Option Nat → Option Nat → EffI) :
+    (withAuraDepartureSubjects captured effect).run g =
+      (effect (auraDepartureSubjects g captured).1 (auraDepartureSubjects g captured).2).run g := by
+  simp only [withAuraDepartureSubjects, ReplGame.lookL_run]
+  cases (auraDepartureSubjects g captured).1 <;> cases (auraDepartureSubjects g captured).2 <;> rfl
+
+private def auraDepartureExample : Game :=
+  let host : SB.Perm :=
+    { id := 1, name := 1, ctrl := 0, tough := 3, damage := 0, dt := false, legend := false,
+      ctype := 2 ^ SB.CT.creature, creatureOrBattle := true }
+  let aura :=
+    { host with
+      id := 2, name := 2, ctype := 2 ^ SB.CT.enchantment, creatureOrBattle := false,
+      aura := true, attached := some 1 }
+  { objs := [{ zone := .battlefield, p := host }, { zone := .battlefield, p := aura }],
+    pls := [], fresh := 3 }
+
+#guard
+  let before := auraDepartureExample
+  let after := moveBf before 1 .exile
+  let captured := captureAuraDeparture before after (after.evs.drop before.evs.length) 2 1
+  let settled := step after
+  auraDepartureSubjects settled captured == (some 3, some 4) &&
+    auraDepartureSubjects ((EffI.move 3 .hand).run settled) captured == (none, some 4)
 
 end CR.ZoneFind
