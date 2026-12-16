@@ -1791,6 +1791,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       match findCast (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i with   -- 601.3 (R35): or from the graveyard by its own permission
       | none => s
       | some o =>
+        let printedXs := R.xs
         let R := ckR R o
         let accomplices := conspirePayers s.cc.c.ps.s.g o adds
         if exileCastQualityOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o &&
@@ -1825,7 +1826,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
           if ok then
             let caster := castPl s.cc.c.ps.s.g s.cc.c.ps.holder i
             let required := graveCastRequired R s.cc.c.ps.s.g caster i o.p.name alt
-            match fcCastAct { rulesC s R with cost := redC k o.p.name (costX priceRules o.p.name x) } ctr cpy dest (tgtC { s with chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs } tgt) legal X ap caster i
+            match fcCastAct { rulesC s { R with xs := printedXs } with
+              cost := redC k o.p.name (costX priceRules o.p.name x) } ctr cpy dest (tgtC { s with chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs } tgt) legal X ap caster i
                 required (graveCastPaymentChoice s.cc.c.ps.s.g caster i required)
                 { s.cc with c := fdIn (xR md x (snkR s (conspireRules R accomplices))) fd true o.p.name s.cc.c alt (costSpent (redC k o.p.name (costX priceRules o.p.name x) o.p.name) + asAmt R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) adds (graveCastReceipt R s.cc.c.ps.s.g caster i o alt) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) ((castPl s.cc.c.ps.s.g s.cc.c.ps.holder i), pn) } with
             | none => s

@@ -317,10 +317,6 @@ theorem saK_seats {n : Nat} (kind owner : Nat) (g0 g1 : Game) (base : Seats n g1
         simpa only [(addTime_kept _ _ _).2.2.2.1, (addTime_kept _ _ _).2.2.2.2] using base _ belongs
   · exact base _ (by simpa [saK, suspend] using member)
 
-theorem rulesC_cost_ok {n : Nat} (s : FC) (R : Rules) (cost : Nat → Cost)
-    (hR : RulesOK n R) : RulesOK n { rulesC s R with cost := cost } :=
-  rulesC_ok s R hR
-
 theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a)
     (s : FC) (i : FIn) (h : Seats n s.cc.c.ps.s.g) : Seats n (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), RulesOK n R' → Seats n (fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc).c.ps.s.g := fun R' tg' m hR' =>
@@ -364,7 +360,7 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
           · split
             · exact h
             · rename_i _ success
-              refine fcCastAct_seats_of_result _ X ctr cpy dest _ legal s.pos.active _ _ _ _ _ _ success (rulesC_cost_ok s _ _ hR) hX ?_
+              refine fcCastAct_seats_of_result _ X ctr cpy dest _ legal s.pos.active _ _ _ _ _ _ success hRC hX ?_
               exact fdIn_seats _ _ _ o.p.name s.cc.c _ _ _ _ _ _ h
           · exact h
         · exact h
