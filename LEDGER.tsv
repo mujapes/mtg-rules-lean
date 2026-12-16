@@ -3038,7 +3038,7 @@ rule	class	status	theorem	needs	note
 810.10	behaviour	proved	TeamR104.poison_shared	B2	
 810.10a	behaviour	proved-guarded	TeamR104.poison_read_shared; TeamR104.opponentsPoison	B2	Individual reads use the team total. Opponent-wide reads count one pool per opposing team.
 810.10b	behaviour	partial	Gm.shared_poison_removed; Gm.shared_poison_opponent_unchanged	Effect dispatch	The Game operation drains the shared pool and leaves opponents unchanged. General effect dispatch still needs a poison-loss instruction.
-810.10c	behaviour	open		B2	
+810.10c	behaviour	partial	ReplGame.poison_prohibition_teammate	Damage and poison effects	The primitive replacement pipeline blocks explicit poison placements for every member of the protected pool. Damage-result paths still need to consult the prohibition.
 810.10d	behaviour	proved-guarded	Gm.player_poisoned_shared; Gm.personal_counter_query; CovW3_W1b.poisonRecipient_first	Player counter queries	Poison uses the shared pool in the general player counter query and proliferate. Other player counters remain personal.
 810.11	behaviour	proved	TeamR104.cap_more	B2	CovW4_K36.pregame_giant_life also proves 15 starting life per configured teammate through pregame.
 811.1	behaviour	proved-guarded	TeamR105.alternating_setup_valid	B2	Setup requires at least two equally sized nonempty teams.

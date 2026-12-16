@@ -3131,7 +3131,8 @@ def rTag : Nat := 70
 
 /-- one replacement / prevention effect in force (first-order data). pat (event kind): 0 damage to an
 object, 1 damage to a player, 2 counters put on an object, 3 life gain, 4 life loss, 5 draw, 6 zone move,
-7 destruction, 8 token creation, 9 skip, 10 any damage, 11 tap, 12 untap, 13 attach, 14 lose the game, 15 counters removed (R11), 16 a batch of draws, 17–18 chosen-source shields for damage to an object or player;
+7 destruction, 8 token creation, 9 skip, 10 any damage, 11 tap, 12 untap, 13 attach, 14 lose the game, 15 counters removed (R11), 16 a batch of draws, 17–18 chosen-source shields for damage to an object or player, 19 entry type prohibition,
+20 prohibition on receiving poison counters;
 a b c: filters (-1 any): object/player, source / from-zone, to-zone or chosen-source qualities; act: 0 nothing happens instead, 1 prevent up to x, 2 to zone x instead, 3 redirect to
 object x (y = 0) / player x (y = 1), 4 amount * x + y, 5 regenerate, 7 enters tapped, 8 enters with x +1/+1
 counters, 9 enters under player x's control, 12 enters as a copy of object x (616.1c), 13 enters back face up (616.1d), 10 "damage can't be prevented" marker (615.12, never a candidate), 11 "can't happen" (614.17; tier 1, 614.17c); fin: -1 lasting / Game.cleanups value ("this turn");
@@ -3173,7 +3174,8 @@ def pmatch (r : RRow) : REv → Bool
       | .plus t _ | .ctr t _ _ | .loy t _ => r.pat == 2 && flt r.a t
       | .life p d => ((r.pat == 3 && decide (0 < d)) || (r.pat == 4 && decide (d < 0))) && flt r.a p
       | .unctr t _ _ => r.pat == 15 && flt r.a t   -- R11 (614.1a: any event): counters REMOVED from t
-      | _ => false
+      | .poison p n => r.pat == 20 && r.act == 11 && n != 0 && flt r.a p
+      | .minus _ _ | .heal _ _ => false
   | .draw p => r.pat == 5 && flt r.a p
   | .drawBatch p n => r.pat == 16 && flt r.a p && n != 0
   | .move i fr to _ => r.pat == 6 && flt r.a i && flt r.b (zc fr) && flt r.c (zc to)
@@ -3319,6 +3321,10 @@ def pmatchG (g : Game) (r : RRow) (e : REv) : Bool :=
   match e with
   | .prim _ (.life p _) =>
     pmatch r e || (shared g && r.act == 11 && decide (0 ≤ r.a) &&
+      decide (r.a.toNat < g.pls.length) && teamOf g r.a.toNat == teamOf g p &&
+      pmatch { r with a := -1 } e)
+  | .prim _ (.poison p _) =>
+    pmatch r e || (sharedPoison g && decide (0 ≤ r.a) &&
       decide (r.a.toNat < g.pls.length) && teamOf g r.a.toNat == teamOf g p &&
       pmatch { r with a := -1 } e)
   | .prim source (.dmg _ _) =>

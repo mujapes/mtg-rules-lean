@@ -526,4 +526,25 @@ theorem life_prohibition_other_team (g : Game) (r : RRow) (src p : Nat) (d : Int
     pmatchG g r (.prim src (.life p d)) = pmatch r (.prim src (.life p d)) := by
   simp [pmatchG, ht]
 
+/-- 810.10c: a prohibition applies to all players sharing the named
+player's poison pool. -/
+theorem poison_prohibition_teammate (g : Game) (tag : Nat) (r : RRow)
+    (src p teammate n : Nat) (hs : sharedPoison g = true)
+    (pat : r.pat = 20) (act : r.act = 11) (target : r.a = (teammate : Int))
+    (seated : teammate < g.pls.length) (mates : teamOf g teammate = teamOf g p)
+    (active : alive g r = true) (positive : n ≠ 0) :
+    (rowRep g tag r).applies (.prim src (.poison p n)) = true := by
+  simp [rowRep, pmatchG, pmatch, flt, nullP, hs, pat, act, target, seated, mates,
+    active, positive, preventionInRange, prevK, isDmg, redirOK]
+
+private def protectedPoisonPool : Game :=
+  let player : SB.Pl := { life := 15, poison := 0, drewEmpty := false, lost := false }
+  { objs := [], pls := List.replicate 4 player
+    team := some (fun seat => seat / 2), tshare := true
+    ext := fun tag => if tag = rTag then [[-1, 0, 20, 0, -1, -1, 11, 0, 0, -1, 0]] else [] }
+
+example :
+    let g := (replT (.prims 0 [.poison 1 2, .poison 3 4])).run protectedPoisonPool
+    (poisonV g 1, poisonV g 3) = (0, 4) := by decide
+
 end CR.ReplGame
