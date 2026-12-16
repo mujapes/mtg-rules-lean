@@ -208,9 +208,9 @@ theorem effectAbsorbInstances :
     rfl
   have counted : ReplGame.countPreventionAttempts absorbCombatExample = false := rfl
   simp only [ReplGame.replT, List.foldr_cons, List.foldr_nil, ReplGame.replacePrimitive,
-    ReplGame.isDmg, Bool.true_eq, ite_true, EffDmg.seq_run, EffI.run, ReplGame.lookL_run, candidates,
+    ReplGame.isDmg, ite_true, EffDmg.seq_run, EffI.run, ReplGame.lookL_run, candidates,
     ReplGame.effectDamageWriteBack, ReplGame.prevLog, ReplGame.prevEvs, ReplGame.prevRowAt,
-    ReplGame.damageWritebackTrace, counted, Bool.false_eq_true, ite_false]
+    ReplGame.damageWritebackTrace, counted, Bool.false_eq_true, ite_false, instances]
   have outcome :
       (ReplOne.repl (ReplGame.pickG absorbCombatExample)
         (ReplGame.rows absorbCombatExample ++
@@ -219,6 +219,6 @@ theorem effectAbsorbInstances :
         (.prim 1 (.dmg 3 5))).1 = some (.prim 1 (.dmg 3 2)) := by rfl
   rw [outcome]
   simp only [ReplGame.dec_enc, ReplGame.decodePrimitive, ReplGame.dkG, EffI.run]
-  decide
+  decide +kernel
 
 end CR.CovSweep_Dmg
