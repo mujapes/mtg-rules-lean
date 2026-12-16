@@ -234,6 +234,44 @@ theorem look_ranged_battlefield_count (g : Game) (controller : Nat) (includeObje
   let resolved := (lookRangedBattlefieldCount 0 (fun o => o.p.isCreature) gain).run observerBoard
   (resolved.pls[0]?).map (·.life) == some 22
 
+/-- 801.13a: check the output of a primitive replacement against the
+original effect controller's range. Applying a replacement still writes back
+its uses even if the rewritten instruction cannot affect its recipient. -/
+def replaceRangedPrimitive (options : MP) (seats controller source : Nat) (primitive : Prim) : EffI :=
+  let inRange := fun part g => pIn options seats controller g part
+  let put := fun src part => rg (inRange part) (.primsK src [part])
+  rg (inRange primitive) (ReplGame.evT (fun _ => some (.prim source primitive))
+    (fun event => match event with
+      | .prim src part => put src part
+      | _ => .prims source [])
+    (.primsK source [primitive]))
+
+theorem replaced_primitive_outside (options : MP) (seats controller source : Nat)
+    (g : Game) (original redirected : Prim)
+    (inside : pIn options seats controller g original = true)
+    (result : ReplGame.replG g (.prim source original) = some (.prim source redirected))
+    (changed : ReplGame.enc (.prim source redirected) ≠ ReplGame.enc (.prim source original))
+    (outside : pIn options seats controller
+      (ReplGame.wbF (fun _ => some (.prim source original)) g) redirected = false) :
+    (replaceRangedPrimitive options seats controller source original).run g =
+      ReplGame.wbF (fun _ => some (.prim source original)) g := by
+  unfold replaceRangedPrimitive
+  rw [rg_in _ _ _ inside, ReplGame.evT_run]
+  simp only [result, changed, if_false]
+  exact rg_out _ _ _ outside
+
+#guard
+  let redirectTo (seat : Nat) : Game :=
+    { observerBoard with ext := fun tag => if tag == ReplGame.rTag then
+        [[-1, 0, 1, 1, 10, 0, 3, (seat : Int), 1, -1, 0]]
+      else observerBoard.ext tag }
+  let options : MP := { rng := fun _ => some 1 }
+  let damage := replaceRangedPrimitive options 4 0 10 (.dmgPl 1 3 false)
+  let following := replaceRangedPrimitive options 4 0 10 (.life 0 2)
+  let effect := EffI.seq damage following
+  ((effect.run (redirectTo 2)).pls.map (·.life) == [22, 20, 20, 20]) &&
+    ((effect.run (redirectTo 3)).pls.map (·.life) == [22, 20, 20, 17])
+
 /-- A prevention row outside its permitted range is excluded by the
 actual replacement candidate filter. -/
 theorem prevention_outside_range (g : Game) (tag : Nat) (row : ReplGame.RRow) (event : ReplOne.REv)

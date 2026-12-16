@@ -2920,7 +2920,7 @@ rule	class	status	theorem	needs	note
 801.11	behaviour	partial	CovB2_Range.mem_rangedBattlefield; CovB2_Range.look_ranged_battlefield_count	Effects using the battlefield count reader	A count uses the effect controller’s range as it resolves. Other information reads, battle protectors and continuous effect integration remain open.
 801.12	behaviour	partial	CovB2_Range.world_range_uses_controller; SB.world_unique	Additional reach through a battle’s protector	Canonical world SBAs compare timestamps only among world permanents whose controllers are in range.
 801.13	behaviour	open		B2	cited only in module header Range
-801.13a	behaviour	open		B2	
+801.13a	behaviour	partial	CovB2_Range.replaced_primitive_outside	Effects using the range-aware primitive wrapper	An out-of-range replacement output has no effect while its replacement write-back and other instructions still run. Canonical effect integration and split redirections remain open.
 801.13b	behaviour	partial	ReplGame.preventionInRange_not_damage; CovB2_Range.prevention_outside_range	Prevention rows with a battlefield source	Specified sources or recipients determine the range check. General prevention requires both. Resolved shields need persistent controller metadata.
 801.14	behaviour	proved	CovB2_Range.win_in_loses	B2	winR over EffI.lose; win_out_stays for out-of-range/teammates
 801.15	behaviour	proved	CovB2_Range.drawR_spec	B2	drawR = drawE record + lose for controller and in-range players; others untouched
