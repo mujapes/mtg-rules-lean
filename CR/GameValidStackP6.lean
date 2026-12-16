@@ -201,7 +201,7 @@ theorem wardDiscardEnter_run (pl id : Nat) (mods : EntM) (g : Game) :
       if (findBf moved g.fresh).isSome then (ReplGame.entE mods g.fresh).run moved else moved := by
   change ((if (if (findBf ((discardEffect pl id .battlefield).run g) g.fresh).isSome then 1 else 0) =
       (1 : Nat) then ReplGame.entE mods g.fresh else .prims 0 []).run
-      ((discardEffect pl id .battlefield).run g) = _
+      ((discardEffect pl id .battlefield).run g)) = _
   cases present : (findBf ((discardEffect pl id .battlefield).run g) g.fresh).isSome <;>
     simp [present, EffI.run, runPrims]
 
