@@ -2458,7 +2458,7 @@ rule	class	status	theorem	needs	note
 703.4	heading	open		S703-TurnBasedActions	W0 Part B: heading in sentence form, no machine behaviour
 703.4a	behaviour	proved	TurnBasedLoop.untap_step		
 703.4b	behaviour	proved	DayNightFace.untap_ts		
-703.4c	behaviour	open		S703-TurnBasedActions	cited only in module header TurnBasedLoop | W3 open: the untapping choice after phasing and day/night: untapIn untaps all non-phased (no choice of which to untap)
+703.4c	behaviour	partial	GameValidAll.declineUntap; PhasingLoop.declined_untap_keeps_tapped	S703-TurnBasedActions	The untap turn-based action honors a controller’s recorded choice to leave a permanent tapped if an active effect permits it. The same choice has no effect without the permission. Effects that limit the number of permanents that can untap still need a grouped selection.
 703.4d	behaviour	proved	TurnBasedLoop.draw_step		
 703.4e	behaviour	proved-guarded	CovW4_K34.scheme_main1	S703-TurnBasedActions	Entering the archenemy’s precombat main phase sets the top valid scheme in motion.
 703.4f	behaviour	proved	CovW3_K15.lore_tba	S703-TurnBasedActions	W3 hub: as 505.4 (immediately after the precombat main phase begins, before priority)

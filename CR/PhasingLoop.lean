@@ -66,9 +66,31 @@ step does not replace by nothing (R8 701.26a: "doesn't untap" rows), is untapped
 theorem in_untaps (ap : Nat) (g : Game) (o : GO) (ho : isOut (phStep ap g) o.p.id = false)
     (hb : onBf o = true) (hc : seatAllowed (phStep ap g) ap o.p.ctrl = true) (hs : o.p.ctrs.contains SB.CK.stun = false)
     (hr : (ReplGame.replG (phStep ap g) (.tap o.p.id false)).isNone = false)
-    (free : exertActive (phStep ap g) ap o.p.id = false) :
+    (free : exertActive (phStep ap g) ap o.p.id = false)
+    (untap : declineUntap (phStep ap g) o = false) :
     (untapIn (phStep ap g) ap o).p.tapped = false := by
-  simpa [untapIn, ho, hr, hc, free] using ap_untapped o.p.ctrl o hb rfl hs
+  simpa [untapIn, ho, hr, hc, free, untap] using ap_untapped o.p.ctrl o hb rfl hs
+
+theorem declined_untap_keeps_tapped (g : Game) (active : Nat) (o : GO)
+    (onField : onBf o = true) (declined : declineUntap g o = true) :
+    (untapIn g active o).p.tapped = o.p.tapped := by
+  unfold untapIn
+  split
+  · rfl
+  · simp [onField, declined, SB.Perm.clrF]
+
+private def optionalUntapExample : Game :=
+  let artifact (id : Nat) : SB.Perm :=
+    { id := id, ctrl := 0, tough := 0, damage := 0, dt := false, legend := false,
+      name := id, tapped := true }
+  { objs := [{ zone := .battlefield, p := artifact 1 }, { zone := .battlefield, p := artifact 2 }]
+    pls := [], fresh := 3
+    picks := fun _ => 1
+    ext := fun tag => if tag = optionalUntapTag then [[-1, 1]] else [] }
+
+example :
+    optionalUntapExample.objs.map (fun o => (o.p.id, (untapIn optionalUntapExample 0 o).p.tapped)) =
+      [(1, true), (2, false)] := by decide
 
 /-- the untap step of the loop: phasing, then the untap of the phased-in permanents -/
 theorem phUntap_objs (ap : Nat) (g : Game) : (phUntap ap g).objs = (phStep ap g).objs.map (untapIn (phStep ap g) ap) := rfl

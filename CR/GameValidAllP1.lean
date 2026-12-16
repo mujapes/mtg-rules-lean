@@ -122,10 +122,24 @@ def expireExert (g : Game) (active : Nat) : List (List Int) :=
     | [player, _] => !(0 ≤ player && seatAllowed g active player.toNat)
     | _ => true
 
+/-- A row [source, permanent] permits the current controller to leave
+that permanent tapped in their untap step. A negative source is an
+already-resolved effect. -/
+@[simp] def optionalUntapTag : Nat := 190
+
+def untapChoiceKey (permanent : Nat) : Nat := 2 ^ 53 + permanent
+
+def declineUntap (g : Game) (o : GO) : Bool :=
+  g.picks (o.p.ctrl, untapChoiceKey o.p.id) == 1 &&
+    (g.ext optionalUntapTag).any fun
+      | [source, permanent] =>
+        permanent == (o.p.id : Int) && (source < 0 || lsOnBf g source.toNat)
+      | _ => false
+
 /-- 702.26b: a phased-out permanent does not exist for the untap (502.3) -/
 def untapIn (g : Game) (ap : Nat) (o : GO) : GO :=
   if isOut g o.p.id || (ReplGame.replG g (.tap o.p.id false)).isNone || !seatAllowed g ap o.p.ctrl then o
-  else if onBf o && exertActive g ap o.p.id then { o with p := o.p.clrF SB.Flag.sick }
+  else if onBf o && (exertActive g ap o.p.id || declineUntap g o) then { o with p := o.p.clrF SB.Flag.sick }
   else untapGO o.p.ctrl o
 
 /-- 502.1, 502.3, and 805.4: after the phasing event, both active teammates

@@ -180,6 +180,7 @@ def tags : List Nat := [
   CR.GameValidAll.conspireChoiceTag,
   CR.GameValidStack.demonstrateChoiceTag,
   Gm.phaseControllerTag,
+  CR.GameValidAll.optionalUntapTag,
   Gm.phaseMissedTurnTag,
   CR.GameValidStack.resolvingDelayTag,
   CR.GameValidStack.evokePaidTag,
