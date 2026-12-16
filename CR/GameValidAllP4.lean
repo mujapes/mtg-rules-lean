@@ -174,27 +174,47 @@ def mayhemPermission (R : Rules) (g : Game) (pl i nm : Nat) : Option (Option Nat
 
 def extraGraveCastTag : Nat := 211
 
+structure ExtraGraveCast where
+  cost : Nat
+  exile : Bool
+  stamp : Int
+  flashback : Bool := false
+
 /-- A permission row names the owner, card id, cost index and exile
-flag. A fifth field can restrict it to the current cleanup count. -/
-def extraGraveCastRows (g : Game) (pl i : Nat) : List (Nat × Bool × Int) :=
+flag. A fifth field can restrict it to the current cleanup count. A
+sixth field of 1 marks a temporary flashback grant. -/
+def extraGraveCastRows (g : Game) (pl i : Nat) : List ExtraGraveCast :=
   (g.ext extraGraveCastTag).filterMap fun row =>
     match row with
     | [.ofNat owner, .ofNat card, .ofNat cost, .ofNat exile] =>
-      if owner == pl && card == i && exile <= 1 then some (cost, exile == 1, -1) else none
+      if owner == pl && card == i && exile <= 1 then some ⟨cost, exile == 1, -1, false⟩ else none
     | [.ofNat owner, .ofNat card, .ofNat cost, .ofNat exile, .ofNat stamp] =>
-      if owner == pl && card == i && exile <= 1 then some (cost, exile == 1, Int.ofNat stamp) else none
+      if owner == pl && card == i && exile <= 1 then some ⟨cost, exile == 1, Int.ofNat stamp, false⟩ else none
+    | [.ofNat owner, .ofNat card, .ofNat cost, 1, .ofNat stamp, 1] =>
+      if owner == pl && card == i then some ⟨cost, true, Int.ofNat stamp, true⟩ else none
     | _ => none
 
+def activeExtraGraveCasts (g : Game) (pl i : Nat) : List ExtraGraveCast :=
+  (extraGraveCastRows g pl i).filter fun permission => lsLive g permission.stamp
+
 def extraGraveCasts (g : Game) (pl i : Nat) : List (Nat × Bool) :=
-  (extraGraveCastRows g pl i).filterMap fun (cost, exile, stamp) =>
-    if lsLive g stamp then some (cost, exile) else none
+  (activeExtraGraveCasts g pl i).map fun permission => (permission.cost, permission.exile)
+
+def ExtraGraveCast.castable (g : Game) (i : Nat) (permission : ExtraGraveCast) : Bool :=
+  !permission.flashback || (objById g i).any fun o => o.p.nonperm
+
+def extraGraveCastByIndex (g : Game) (pl i index : Nat) : Option (Nat × Bool) :=
+  (((activeExtraGraveCasts g pl i)[index]?).filter (ExtraGraveCast.castable g i)).map fun permission =>
+    (permission.cost, permission.exile)
 
 /-- A dedicated grant cost stays reserved after the grant expires. -/
 def extraGraveCastReserved (g : Game) (pl i : Nat) (alt : Option Nat) : Bool :=
-  alt.any fun cost => (extraGraveCastRows g pl i).any (·.1 == cost)
+  alt.any fun cost => (extraGraveCastRows g pl i).any (·.cost == cost)
 
 def extraGraveCastAt (g : Game) (pl i : Nat) (alt : Option Nat) : Option (Option Nat × Bool) :=
-  alt.bind fun j => ((extraGraveCasts g pl i).find? (·.1 == j)).map fun p => (some p.1, p.2)
+  alt.bind fun j =>
+    ((activeExtraGraveCasts g pl i).find? (fun p => p.cost == j && p.castable g i)).map
+      fun p => (some p.cost, p.exile)
 
 def gyPermission (R : Rules) (g : Game) (pl i nm : Nat) : Option (Option Nat × Bool) :=
   (R.gyc nm).orElse fun _ => (mayhemPermission R g pl i nm).orElse fun _ =>
@@ -222,7 +242,7 @@ def graveCastChoice (g : Game) (pl i : Nat) : Option (List Int) :=
 
 def selectedExtraGraveCast (g : Game) (pl i : Nat) (alt : Option Nat) : List Int → Option (Option Nat × Bool)
   | [_, _, .ofNat index] => do
-    let (cost, exile) ← (extraGraveCasts g pl i)[index]?
+    let (cost, exile) ← extraGraveCastByIndex g pl i index
     if alt == some cost then some (some cost, exile) else none
   | _ => none
 

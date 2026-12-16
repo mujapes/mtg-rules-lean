@@ -1,4 +1,5 @@
 import CR.KwGraveCast
+import CR.FaceStep
 /-!
 # 702.34a "...if the resulting spell is an instant or sorcery spell" (R37, GAPS 344 residual) — a LEAF
 
@@ -50,5 +51,97 @@ theorem no_gy_use (R : Rules) (isIS kw) (hR : R.gyc = gycIS isIS kw) (g : Game) 
   no_perm R g pl i o ho (by
     have h := fb_needs_is isIS kw _ j hk hi
     simp [gyPermission, mayhemPermission, hR, h, noMayhem, noExtra])
+
+/-- Snapshot the owner's instant and sorcery cards in the graveyard.
+The supplied index is the configured flashback price for that card. -/
+def flashbackGrantRows (g : Game) (owner : Nat) (costIndex : Nat → Option Nat) : List (List Int) :=
+  g.objs.filterMap fun card =>
+    let front := nrmP card card.p
+    if card.zone == .graveyard && card.owner == owner && front.nonperm then
+      (costIndex front.name).map fun cost =>
+        [Int.ofNat owner, Int.ofNat card.p.id, Int.ofNat cost, 1, Int.ofNat g.cleanups, 1]
+    else none
+
+/-- Grant flashback until end of turn to the selected cards owned by
+the player. The grant follows each current object and expires at cleanup. -/
+def grantGraveyardFlashback (owner : Nat) (costIndex : Nat → Option Nat) : EffI :=
+  .book (fun g => { g with ext := fun tag =>
+    if tag == extraGraveCastTag then g.ext tag ++ flashbackGrantRows g owner costIndex else g.ext tag })
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+/-- Past in Flames-style effects use the card's mana cost as its
+flashback price. The configured slot must carry the same mana cost. -/
+def grantFlashbackAtManaCost (R : Rules) (owner : Nat) (costIndex : Nat → Option Nat) : EffI :=
+  grantGraveyardFlashback owner fun name => do
+    let index ← costIndex name
+    let offered ← (R.alts name)[index]?
+    let printed := R.cost name
+    if R.noMC name then none
+    else if offered.colored = printed.colored ∧ offered.generic = printed.generic ∧
+        offered.snowS = printed.snowS ∧ offered.phy = printed.phy then some index else none
+
+theorem flashback_grant_records (g : Game) (owner : Nat) (costIndex : Nat → Option Nat) :
+    ((grantGraveyardFlashback owner costIndex).run g).ext extraGraveCastTag =
+      g.ext extraGraveCastTag ++ flashbackGrantRows g owner costIndex := by
+  simp [grantGraveyardFlashback, EffI.run]
+
+theorem flashback_grant_targets (g : Game) (owner : Nat) (costIndex : Nat → Option Nat)
+    (card : GO) (cost : Nat) (present : card ∈ g.objs)
+    (graveyard : card.zone = .graveyard) (owned : card.owner = owner)
+    (spell : (nrmP card card.p).nonperm = true)
+    (indexed : costIndex (nrmP card card.p).name = some cost) :
+    [Int.ofNat owner, Int.ofNat card.p.id, Int.ofNat cost, 1, Int.ofNat g.cleanups, 1] ∈
+      ((grantGraveyardFlashback owner costIndex).run g).ext extraGraveCastTag := by
+  rw [flashback_grant_records]
+  apply List.mem_append_right
+  apply List.mem_filterMap.mpr
+  exact ⟨card, present, by simp [graveyard, owned, spell, indexed]⟩
+
+/-- A selected flashback grant cannot pay for a permanent spell face. -/
+theorem flashback_grant_rejects_permanent (g : Game) (owner card index : Nat)
+    (grant : ExtraGraveCast) (o : GO)
+    (entry : (activeExtraGraveCasts g owner card)[index]? = some grant)
+    (flashback : grant.flashback = true)
+    (found : objById g card = some o) (permanent : o.p.nonperm = false) :
+    extraGraveCastByIndex g owner card index = none := by
+  simp [extraGraveCastByIndex, entry, ExtraGraveCast.castable, flashback, found, permanent]
+
+#guard
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := fun _ => ⟨{}, 2, 0, {}⟩, sorc := fun _ => true, ab := fun _ => [], mab := fun _ => [],
+      main := true, alts := fun _ => [⟨{}, 1, 0, {}⟩] }
+  let front : SB.Perm :=
+    { id := 1, ctrl := 0, name := 5, tough := 0, damage := 0, dt := false, legend := false,
+      ctype := 1 <<< SB.CT.sorcery }
+  let other : SB.Perm := { front with name := 6, ctype := 1 <<< SB.CT.artifact }
+  let card : GO := { zone := .graveyard, p := front, nrm := some front, alt := [other], lay := Lay.mdfc }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let before : Game :=
+    { objs := [card, { zone := .graveyard, p := { other with id := 2 } },
+        { zone := .graveyard, p := { front with id := 3, ctrl := 1 }, owner := 1 },
+        { zone := .hand, p := { front with id := 4 } }], pls := [player, player], fresh := 5 }
+  let granted := (grantGraveyardFlashback 0 (fun _ => some 0)).run before
+  let matchingRules := { rules with cost := fun _ => ⟨{}, 1, 0, {}⟩ }
+  let samePrice := (grantFlashbackAtManaCost matchingRules 0 (fun _ => some 0)).run before
+  let wrongPrice := (grantFlashbackAtManaCost rules 0 (fun _ => some 0)).run before
+  let noManaCost := (grantFlashbackAtManaCost { matchingRules with noMC := fun _ => true }
+    0 (fun _ => some 0)).run before
+  let run (g : Game) (face cardId : Nat) :=
+    let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c :=
+      { ps := { s := { g := { g with faceCh := fun _ => face } }, active := 0, holder := 0, passes := 0 },
+        pools := [{ c := 1 }, {}] } } }
+    (fcstepF rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+      (fun _ => []) (fun _ _ => true) {} false start (.castC cardId 0 0 [] (some 0))).cc.c
+  let cast := run granted 0 1
+  extraGraveCastAt samePrice 0 1 (some 0) == some (some 0, true) &&
+    (extraGraveCastAt wrongPrice 0 1 (some 0)).isNone &&
+    (extraGraveCastAt noManaCost 0 1 (some 0)).isNone &&
+    cast.ps.s.stack == [(5, 0)] && (cast.pools.head?).any (·.c == 0) &&
+    exZ cast.ps.s.g 5 .graveyard == .exile &&
+    (run granted 1 1).ps.s.g.fresh == 5 &&
+    (run granted 0 2).ps.s.g.fresh == 5 &&
+    (run (cleanupG granted) 0 1).ps.s.g.fresh == 5 &&
+    (extraGraveCastRows granted 1 3).isEmpty && (extraGraveCastRows granted 0 4).isEmpty
 
 end CR.FlashbackIS
