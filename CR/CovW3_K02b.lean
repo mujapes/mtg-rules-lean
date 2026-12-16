@@ -1076,6 +1076,24 @@ private def endedIntoNewCombat : FC :=
 #guard endedIntoNewCombat.cc.chosenCombatDefender == some 2
 #guard endedIntoNewCombat.cc.joinedB == 1
 
+private def rangedAttackDeclaration : FC :=
+  let battle := { attacker with
+    owner := 2, p.id := 9, p.ctrl := 2, p.ctype := 2 ^ SB.CT.battle, p.siege := true }
+  let g := { singleDefenderDeclaration.cc.c.ps.s.g with
+    objs := [attacker, battle], pls := List.replicate 4 player, fresh := 10 }
+  { singleDefenderDeclaration with
+    cc.c.ps.s.g := withCombatRanges g (fun _ => some 1)
+    cc.chosenCombatDefender := none
+    cc.prot := fun id => if id == 9 then some 1 else none }
+
+private def rangedAttackRules : DeclGate.DRules :=
+  { aTgts := fun _ => [.pl 1, .pl 2, .battle 9] }
+
+#guard attackProposalOK 4 rangedAttackDeclaration [(5, .battle 9)]
+#guard DeclGate.gate rangedAttackRules rangedAttackDeclaration (.attack [(5, .battle 9)])
+#guard !attackProposalOK 4 rangedAttackDeclaration [(5, .pl 2)]
+#guard !DeclGate.gate rangedAttackRules rangedAttackDeclaration (.attack [(5, .pl 2)])
+
 private def rangeBeforeTurnBoundary : FC :=
   let fourPlayers := { pending.cc.c.ps.s.g with pls := List.replicate 4 player }
   let configured := withCombatRanges fourPlayers (fun _ => some 1)

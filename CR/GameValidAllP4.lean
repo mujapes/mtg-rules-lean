@@ -1147,7 +1147,8 @@ def attackProposalOK (n : Nat) (s : FC) (as : List (Nat × ATgt)) : Bool :=
   let canAttack := eligible g ap
   !s.cc.attacksDeclared && decide ((as.map (·.1)).Nodup) &&
     as.all (fun x => canAttack.contains x.1 && !s.cc.atk.contains x.1 &&
-      (atkTgtOK g s.cc.prot n ap x.2 && reselectionMatchesChosenDefender s.cc x.2))
+      (atkTgtOK g s.cc.prot n ap x.2 &&
+        (reselectionMatchesChosenDefender s.cc x.2 && combatTargetInRange s.cc x)))
 
 def blockCapacityTag : Nat := 178
 

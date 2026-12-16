@@ -920,23 +920,22 @@ private def combatRange (g : Game) (seat : Nat) : Option Nat :=
     | [player, range] => if player = (seat : Int) then some range.toNat else none
     | _ => none
 
-def configuredReselectionInRange (s : CC) (e : Nat × ATgt) : Bool :=
+/-- 801.3/508.7e: the defender must be within the attacking creature's
+controller's range. A battle is itself in range when its protector is in range (801.2d). -/
+def combatTargetInRange (s : CC) (entry : Nat × ATgt) : Bool :=
   let g := s.c.ps.s.g
   if (g.ext combatRangeTag).isEmpty then true
   else
-    match permOf g e.1 with
+    match permOf g entry.1 with
     | none => false
     | some attacker =>
       match combatRange g attacker.ctrl with
       | none => true
       | some range =>
         let ring := combatRangeRing g.pls.length g
-        let reachable := inRange ring range attacker.ctrl
-        let objectReachable := fun id => (permOf g id).any (fun p => reachable p.ctrl)
-        match e.2 with
-        | .pl player => reachable player
-        | .pw walker => objectReachable walker
-        | .battle battle => objectReachable battle && (protNow g s.prot battle).any reachable
+        (defOf g s.prot entry.2).any (inRange ring range attacker.ctrl)
+
+abbrev configuredReselectionInRange := combatTargetInRange
 
 def reselectionMatchesChosenDefender (s : CC) (target : ATgt) : Bool :=
   match s.chosenCombatDefender with

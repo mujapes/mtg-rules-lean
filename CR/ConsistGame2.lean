@@ -138,7 +138,7 @@ theorem gate_attackers_eligible (D : DRules) (s : FC) (as : ADecl) (h : gate D s
       seatAllowed s.cc.c.ps.s.g s.pos.active o.p.ctrl = true ∧ o.p.tapped = false ∧
       (o.p.has SB.Flag.sick = false ∨ (kw6 s.cc.c.ps.s.g o).testBit SB.Flag.haste = true) ∧
       (kw6 s.cc.c.ps.s.g o).testBit SB.Flag.defender = false := by
-  have hc := (opts_mem _ _ as (gate_atk h).1 x hx).1
+  have hc := (opts_mem _ _ as ((mem_atkCands D s as).mp (gate_atk h).1).1 x hx).1
   have hm := (List.mem_filter.mp hc).1
   simp only [eligible, List.mem_map, List.mem_filter] at hm
   obtain ⟨o, ⟨ho, hc⟩, hid⟩ := hm

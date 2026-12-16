@@ -68,7 +68,7 @@ def atkIn (M : MP) (n : Nat) (s : FC) (a : Nat) : ATgt → Bool
     | none => false
 
 /-- Range for a reselection uses the attacking creature's controller.
-The battle permanent and its current protector must both be reachable. -/
+A battle is reachable through its current protector. -/
 def reselectionInRange (M : MP) (n : Nat) (s : CC) (request : Nat × ATgt) : Bool :=
   let g := s.c.ps.s.g
   match permOf g request.1 with
@@ -80,21 +80,16 @@ def reselectionInRange (M : MP) (n : Nat) (s : CC) (request : Nat × ATgt) : Boo
       match request.2 with
       | .pl player => inR M n g attacker.ctrl player
       | .pw walker => objIn M n g attacker.ctrl walker
-      | .battle battle => objIn M n g attacker.ctrl battle &&
-          (protNow g s.prot battle).any (inR M n g attacker.ctrl)
+      | .battle battle => (protNow g s.prot battle).any (inR M n g attacker.ctrl)
 
-theorem reselection_battle_range_requires_both (M : MP) (n : Nat) (s : CC)
+theorem reselection_battle_requires_reachable_protector (M : MP) (n : Nat) (s : CC)
     (id battle : Nat) (attacker : SB.Perm) (range : Nat)
     (source : permOf s.c.ps.s.g id = some attacker) (limited : M.rng attacker.ctrl = some range)
     (allowed : reselectionInRange M n s (id, .battle battle) = true) :
-    objIn M n s.c.ps.s.g attacker.ctrl battle = true ∧
     ∃ protector, protNow s.c.ps.s.g s.prot battle = some protector ∧
       inR M n s.c.ps.s.g attacker.ctrl protector = true := by
-  simp only [reselectionInRange, source, limited, Bool.and_eq_true] at allowed
-  refine ⟨allowed.1, ?_⟩
-  cases protects : protNow s.c.ps.s.g s.prot battle with
-  | none => simp [protects] at allowed
-  | some protector => exact ⟨protector, rfl, by simpa [protects] using allowed.2⟩
+  simp only [reselectionInRange, source, limited] at allowed
+  simpa only [Option.any_eq_true] using allowed
 
 def mgate (M : MP) (n : Nat) (s : FC) : FIn → Bool
   | .attack as => as.all (fun x => atkIn M n s s.pos.active x.2)
@@ -185,7 +180,7 @@ theorem player_reselection_range_gap (M : MP) (n : Nat) (s : FC) (attacker playe
   · simp [mgate, atkIn, defOK_inR outside]
   · change s.cc.c.ps.s.g.ext combatRangeTag = [] at unconfigured
     simp only [combatRangeTag] at unconfigured
-    simp [reatkOK, atkTgtOK, defOf, attacking, configuredReselectionInRange, unconfigured,
+    simp [reatkOK, atkTgtOK, defOf, attacking, configuredReselectionInRange, combatTargetInRange, unconfigured,
       reselectionMatchesChosenDefender, multipleDefenders]
     dsimp [gOf] at opponent live seated
     exact ⟨⟨opponent, live⟩, seated⟩
@@ -229,9 +224,9 @@ theorem four_seat_reselection_range_gap :
       reatkOK resumed.cc (5, .pl 2) = false ∧
       inR options 4 nextTurn.g 0 2 = true := by decide
 
-/-- Checking the protector alone misses an out-of-range battle. On a
-four-seat table, seat zero can reach protector one but not controller two. -/
-theorem battle_reselection_requires_separate_controller_range :
+/-- 801.2d/801.3/508.7e: seat zero can attack or redirect to a battle
+protected by its neighbor even when the battle's controller sits farther away. -/
+theorem battle_range_follows_protector :
     let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
     let battle : GO := {
       owner := 2, zone := .battlefield
@@ -249,11 +244,10 @@ theorem battle_reselection_requires_separate_controller_range :
     let s : FC := { pos := ⟨1, 0, .damage⟩, cc := combat }
     let options : MP := { rng := fun _ => some 1 }
     let configured := { combat with c.ps.s.g := withCombatRanges g options.rng }
-    inR options 4 g 0 1 = true ∧ objIn options 4 g 0 9 = false ∧
+    inR options 4 g 0 1 = true ∧ inR options 4 g 0 2 = false ∧
       atkIn options 4 s 0 (.battle 9) = true ∧
-      reatkOK combat (5, .battle 9) = true ∧
-      reselectionInRange options 4 combat (5, .battle 9) = false ∧
-      reatkOK configured (5, .battle 9) = false := by decide
+      reselectionInRange options 4 combat (5, .battle 9) = true ∧
+      reatkOK configured (5, .battle 9) = true := by decide
 
 section thms
 variable {M : MP} {R : Rules} {ctr cpy : (Nat × Nat) → Option Nat} {dest : Nat → Zone}

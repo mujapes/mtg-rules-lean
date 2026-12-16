@@ -167,27 +167,50 @@ def attackCandidateTargets (D : DRules) (s : FC) : List ATgt :=
 def attackCandidateSources (s : FC) : List Nat :=
   (Gm.eligible s.cc.c.ps.s.g s.pos.active).filter (!s.cc.atk.contains ·)
 
+def attackRangesOK (s : FC) (attacks : ADecl) : Bool :=
+  if (s.cc.c.ps.s.g.ext combatRangeTag).isEmpty then true
+  else attacks.all (combatTargetInRange s.cc)
+
 def atkCands (D : DRules) (s : FC) : List ADecl :=
-  opts (attackCandidateTargets D s) (attackCandidateSources s)
+  let candidates := opts (attackCandidateTargets D s) (attackCandidateSources s)
+  if (s.cc.c.ps.s.g.ext combatRangeTag).isEmpty then candidates
+  else candidates.filter (attackRangesOK s)
+
+theorem mem_atkCands (D : DRules) (s : FC) (attacks : ADecl) :
+    attacks ∈ atkCands D s ↔
+      attacks ∈ opts (attackCandidateTargets D s) (attackCandidateSources s) ∧
+        attackRangesOK s attacks = true := by
+  dsimp only [atkCands]
+  split
+  · rename_i unrestricted
+    simp only [attackRangesOK, unrestricted, ite_true, and_true]
+  · rename_i limited
+    simp only [attackRangesOK, limited, List.mem_filter]
 
 def attackCandidate (D : DRules) (s : FC) (attacks : ADecl) : Bool :=
   let targets := attackCandidateTargets D s
   (attacks.map Prod.fst).isSublist (attackCandidateSources s) &&
-    attacks.all fun entry => targets.contains entry.2
+    (attacks.all fun entry => targets.contains entry.2) && attackRangesOK s attacks
 
 theorem attackCandidate_iff (D : DRules) (s : FC) (attacks : ADecl) :
     attackCandidate D s attacks = true ↔ attacks ∈ atkCands D s := by
-  simp only [attackCandidate, atkCands, Bool.and_eq_true, List.isSublist_iff_sublist,
+  simp only [attackCandidate, mem_atkCands, Bool.and_eq_true, List.isSublist_iff_sublist,
     List.all_eq_true, List.contains_iff_mem]
-  exact ⟨fun h => sublist_is_attack_candidate _ _ _ h.1 h.2,
-    fun h => ⟨opts_attacker_sublist _ _ _ h, fun entry present => opts_targets _ _ _ h entry present⟩⟩
+  exact ⟨fun h => ⟨sublist_is_attack_candidate _ _ _ h.1.1 h.1.2, h.2⟩,
+    fun h => ⟨⟨opts_attacker_sublist _ _ _ h.1, fun entry present => opts_targets _ _ _ h.1 entry present⟩, h.2⟩⟩
 
 theorem atkCands_target_checks (D : DRules) (s : FC) (attacks : ADecl) (entry : Nat × ATgt)
     (candidate : attacks ∈ atkCands D s) (present : entry ∈ attacks) :
     atkTgtOK s.cc.c.ps.s.g s.cc.prot s.cc.c.ps.s.g.pls.length s.pos.active entry.2 = true ∧
-      reselectionMatchesChosenDefender s.cc entry.2 = true := by
-  have target := opts_targets _ _ _ candidate entry present
-  exact Bool.and_eq_true_iff.mp (List.mem_filter.mp target).2
+      reselectionMatchesChosenDefender s.cc entry.2 = true ∧ combatTargetInRange s.cc entry = true := by
+  obtain ⟨options, range⟩ := (mem_atkCands D s attacks).mp candidate
+  have target := Bool.and_eq_true_iff.mp (List.mem_filter.mp (opts_targets _ _ _ options entry present)).2
+  refine ⟨target.1, target.2, ?_⟩
+  cases config : (s.cc.c.ps.s.g.ext combatRangeTag).isEmpty with
+  | true => simp only [combatTargetInRange, config, ite_true]
+  | false =>
+    simp only [attackRangesOK, config, Bool.false_eq_true, ite_false] at range
+    exact List.all_eq_true.mp range entry present
 
 /-- 509.1a: (blocker, attacker) pairs a defending player could declare -/
 def blkPairs (s : FC) : BDecl :=
@@ -559,7 +582,7 @@ theorem gate_attack_proposal (D : DRules) (s : FC) (attacks : ADecl)
     attackProposalOK s.cc.c.ps.s.g.pls.length s attacks = true := by
   let g := s.cc.c.ps.s.g
   have possible := (gate_atk accepted).1
-  have sub := opts_attacker_sublist _ _ _ possible
+  have sub := opts_attacker_sublist _ _ _ ((mem_atkCands D s attacks).mp possible).1
   have eligibleUnique : (Gm.eligible g s.pos.active).Nodup := by
     unfold Gm.eligible
     exact (List.filter_sublist.map (fun o : GO => o.p.id)).nodup unique
@@ -1209,7 +1232,7 @@ theorem exists_ok (D : DRules) (s : FC) :
     (s.cc.attacksDeclared = false → D.aRestr s [] = true → ∃ as ∈ atkCands D s, gate D s (.attack as) = true) ∧
     (s.cc.blocksDeclared = false → D.bRestr s [] = true → ∃ B ∈ blkCands s, gate D s (.block B) = true) :=
   ⟨fun hfirst h => by
-     obtain ⟨d, hd, hm⟩ := exists_maxOK (D.aRestr s) (attackRequirements D s) (atkCands D s) ⟨[], nil_opts _ _, h⟩
+     obtain ⟨d, hd, hm⟩ := exists_maxOK (D.aRestr s) (attackRequirements D s) (atkCands D s) ⟨[], (mem_atkCands D s []).mpr ⟨nil_opts _ _, by simp [attackRangesOK]⟩, h⟩
      exact ⟨d, hd, by simp [gate, hfirst, hd, hm]⟩,
    fun hfirst h => by
      obtain ⟨d, hd, hm⟩ := exists_maxOK (D.bRestr s) (D.bReqs s) (blkCands s) ⟨[], nil_blkCands s, h⟩

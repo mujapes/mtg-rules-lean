@@ -181,8 +181,8 @@ theorem passOK_none (s : FC) (i : FIn) : passOK {} s i = true := by
       | nil => rfl
       | cons creature rest ih => simp [opts, ih]
     have candidates : atkCands {} s = [[]] := by
-      simp only [atkCands, attackCandidateTargets, List.filter_nil]
-      exact noTargets _
+      simp only [atkCands, attackCandidateTargets, List.filter_nil, noTargets]
+      split <;> simp [attackRangesOK]
     simp [candidates, Req.maxOK]
   have hb (h : s.cc.blocksDeclared = false) : gate {} s (.block []) = true := by
     simp only [gate, h, Bool.not_false, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq]
