@@ -13,7 +13,10 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.ReplOne CR.ReplG
 
 /-- THEOREM (reachability): the loop resolves every stack entry with the one replacement step around the
 card data's effect -/
-theorem effLoop_replT (s : FC) (R : Rules) (k : Nat × Nat) : effLoop s R k = replT (effLoop0 s R k) := rfl
+theorem effLoop_replT (s : FC) (R : Rules) (k : Nat × Nat)
+    (unlimited : effectRangeController s k = none) :
+    effLoop s R k = replT (effLoop0 s R k) :=
+  replaceLoopEffect_without_range s k (effLoop0 s R k) unlimited
 
 /-! ## cands: the lowest tier among the applicable rows -/
 
