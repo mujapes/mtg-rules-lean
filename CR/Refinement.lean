@@ -147,7 +147,7 @@ theorem r58_input_keeps (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : s
   split <;> (try split) <;> (try split) <;> first
     | rfl
     | (unfold preAct; split <;> rfl)
-    | (split <;> rfl)
+    | (split <;> first | rfl | (split <;> rfl))
 
 /-- a step change that does not begin a new turn keeps it -/
 theorem r58_step_keeps (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (hd : s.cc.c.ps.stepDone = true)
