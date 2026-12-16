@@ -1,5 +1,6 @@
 import CR.GameValidP3
 import CR.ReplGame
+import CR.CardWords
 /-!
 # 607 linked abilities on the real Game (GAPS 306, R13)
 
@@ -92,6 +93,130 @@ example :
     let after := (chooseAnchorEntry 0 3 0 77 99).run blocked
     anchorChosen after 1 3 99 = false ∧ (findBf after 1).isNone = true := by
   decide
+
+private def exileEntrySelections (source : Nat) (simultaneous chosen : List Nat)
+    (eligible : GO → Bool) : EffI :=
+  (chosen.eraseDups.filter (fun id => id != source && !simultaneous.contains id)).foldr (fun id rest =>
+    .seq (.look (fun g => if (objById g id).any (fun o => CardWords.isCard o && eligible o)
+          then 1 else 0) fun selected =>
+        if selected == 1 then ReplGame.replT (.move id .exile) else .prims source []) rest)
+    (.prims source [])
+
+private def entryExileReceipts (g : Game) (start count : Nat) (chosen : List Nat) : List Nat :=
+  ((g.evs.drop start).take count).filterMap fun
+    | .zone old fresh _ .exile => if chosen.contains old then some fresh else none
+    | _ => none
+
+private def entryMoveHappened (g : Game) (start source permanent : Nat) : Bool :=
+  (g.evs.drop start).any fun
+    | .zone old fresh _ .battlefield => old == source && fresh == permanent
+    | _ => false
+
+private def resolveEntryExiles (source slot : Nat) (simultaneous chosen : List Nat)
+    (eligible : GO → Bool) (enter : EffI) : EffI :=
+  .look (fun g => if (objById g source).any (fun o => o.zone != .stack && canMoveCardIn g .battlefield o)
+      then 1 else 0) fun possible =>
+    if possible = 0 then enter else
+      .look (fun g => g.evs.length) fun start =>
+      .seq (exileEntrySelections source simultaneous chosen eligible)
+        (.look (fun g => g.evs.length - start) fun count =>
+          .bind enter fun permanent =>
+            ReplGame.lookL (fun g => if entryMoveHappened g (start + count) source permanent then
+              entryExileReceipts g start count chosen else []) fun exiled =>
+                exiled.foldr (fun id rest => .seq (record permanent (.printed slot) id) rest)
+                  (.prims source []))
+
+/-- 614.14: when an effect moves a configured card onto the battlefield,
+its entry replacement may exile selected cards. The simultaneous list
+contains other objects changing zones in the same event. The link uses
+the new identities of the cards actually exiled by this replacement. -/
+def moveWithLinkedEntryExiles (source slot : Nat) (simultaneous chosen : List Nat)
+    (eligible : GO → Bool) : EffI :=
+  let decode := ReplGame.dkG (fun id zone => .move id zone) (fun _ => .prims source [])
+  ReplGame.evT (ReplGame.evMove source .battlefield)
+    (fun result => match result with
+      | .move id _ .battlefield _ =>
+          resolveEntryExiles id slot simultaneous chosen eligible (decode result)
+      | _ => decode result)
+    (resolveEntryExiles source slot simultaneous chosen eligible (.move source .battlefield))
+
+private def linkedEntryFixture : Game :=
+  let p : SB.Perm :=
+    { id := 1, ctrl := 0, name := 2, tough := 2, damage := 0, dt := false,
+      legend := false, creatureOrBattle := true }
+  { anchorEntryExample with
+    objs := anchorEntryExample.objs ++ [{ zone := .graveyard, p := p }]
+    fresh := 2 }
+
+private def graveyardEntryCard (card : GO) : Bool := card.zone == .graveyard
+
+theorem entry_replacement_exile_link :
+    let after := (moveWithLinkedEntryExiles 0 3 [] [0, 1, 1] graveyardEntryCard).run linkedEntryFixture
+    let entryId := ((EffI.move 1 .exile).run linkedEntryFixture).fresh
+    refsG entryId (.printed 3) after = [2] ∧
+      (exileEntrySelections 0 [1] [1] graveyardEntryCard).run linkedEntryFixture = linkedEntryFixture := by
+  refine ⟨?_, rfl⟩
+  have unchanged (simultaneous chosen : List Nat) :
+      (moveWithLinkedEntryExiles 0 3 simultaneous chosen graveyardEntryCard).run linkedEntryFixture =
+        (resolveEntryExiles 0 3 simultaneous chosen graveyardEntryCard (.move 0 .battlefield)).run
+          linkedEntryFixture := by
+    let move := ReplGame.evMove 0 .battlefield
+    let event := ReplOne.REv.move 0 .hand .battlefield {}
+    have proposed : move linkedEntryFixture = some event := rfl
+    have result : ReplGame.replG linkedEntryFixture event = some event := rfl
+    have written : ReplGame.wbF (ReplGame.evMove 0 .battlefield) linkedEntryFixture = linkedEntryFixture := rfl
+    unfold moveWithLinkedEntryExiles
+    rw [ReplGame.evT_run]
+    rw [show ReplGame.evMove 0 .battlefield linkedEntryFixture = some event from proposed]
+    dsimp only
+    rw [result]
+    simp only [ite_true, written]
+  have enterable :
+      (objById linkedEntryFixture 0).any (fun o => o.zone != .stack && canMoveCardIn linkedEntryFixture .battlefield o) =
+        true := rfl
+  have exiled :
+      (exileEntrySelections 0 [] [0, 1, 1] graveyardEntryCard).run linkedEntryFixture =
+        (EffI.move 1 .exile).run linkedEntryFixture := by
+    rfl
+  simp only [unchanged, resolveEntryExiles, EffI.run, enterable, ite_true, if_neg (by decide : (1 : Nat) ≠ 0),
+    ReplGame.lookL_run, exiled]
+  let exileGame := (EffI.move 1 .exile).run linkedEntryFixture
+  let entered := (EffI.move 0 .battlefield).run exileGame
+  have eventLog : entered.evs = exileGame.evs ++ [.zone 0 exileGame.fresh .hand .battlefield] := by
+    simp [entered, exileGame, EffI.run, StickerClock.renewMoved, entZ, entFixGame, moveFirst,
+      firstTo, finishFirstMove, StickerClock.renew, canMoveCardIn, canMoveCard, nbf, nbfx, fixd,
+      linkedEntryFixture, anchorEntryExample, SB.Perm.nonperm]
+  have pregameLog : linkedEntryFixture.evs = [] := rfl
+  have present : entryMoveHappened entered
+      (linkedEntryFixture.evs.length + (exileGame.evs.length - linkedEntryFixture.evs.length))
+      0 exileGame.fresh = true := by
+    simp [entryMoveHappened, eventLog, pregameLog]
+  have receipts : entryExileReceipts entered linkedEntryFixture.evs.length
+      (exileGame.evs.length - linkedEntryFixture.evs.length) [0, 1, 1] = [2] := by
+    have exileLog : exileGame.evs = [.zone 1 2 .graveyard .exile] := by
+      simp [exileGame, EffI.run, StickerClock.renewMoved, entZ, moveFirst, firstTo, finishFirstMove,
+        canMoveCardIn, canMoveCard, nbf, nbfx, fixd, linkedEntryFixture, anchorEntryExample]
+    simp [entryExileReceipts, eventLog, pregameLog, exileLog]
+  have keepsLinks (source : Nat) (zone : Zone) (g : Game) :
+      ((EffI.move source zone).run g).links = g.links := by
+    simp only [EffI.run]
+    split
+    · rfl
+    · change (entZ _ _ (moveFirst _ _ g)).links = g.links
+      unfold entZ
+      split <;> change (moveFirst _ _ g).links = g.links <;> unfold moveFirst <;> split <;> rfl
+  have linksEmpty : entered.links = [] := by
+    exact (keepsLinks 0 .battlefield exileGame).trans (keepsLinks 1 .exile linkedEntryFixture)
+  change refsG exileGame.fresh (.printed 3)
+    ((List.foldr (fun id rest => EffI.seq (record exileGame.fresh (.printed 3) id) rest) (EffI.prims 0 [])
+      (if entryMoveHappened entered
+        (linkedEntryFixture.evs.length + (exileGame.evs.length - linkedEntryFixture.evs.length))
+        0 exileGame.fresh then
+        entryExileReceipts entered linkedEntryFixture.evs.length
+          (exileGame.evs.length - linkedEntryFixture.evs.length) [0, 1, 1]
+       else [])).run entered) = [2]
+  rw [present, if_pos rfl, receipts]
+  simp [refsG, record, EffI.run, runPrims, linksEmpty, Linked.refs, Linked.record]
 
 /-- 607.5: the two abilities installed by one effect share a captured
 grant identity. Different grant effects reserve different identities. -/

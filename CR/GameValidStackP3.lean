@@ -257,12 +257,15 @@ source names the resulting permanent. Row order and remaining amounts stay
 the same. Ordinary replacements and recipient filters are untouched. -/
 def rekeySpellShield (spell permanent : Nat) (row : List Int) : List Int :=
   match row with
-  | [origin, tier, pattern, recipient, source, quality, action, amount, extra, expiry, once] =>
+  | origin :: self :: pattern :: recipient :: source :: quality :: action :: amount :: extra :: expiry :: once :: tail =>
     if source == (spell : Int) && ([0, 1, 10, 17, 18] : List Int).contains pattern &&
       (action == 0 || action == 1) then
-      [origin, tier, pattern, recipient, (permanent : Int), quality, action, amount, extra, expiry, once]
+      [origin, self, pattern, recipient, (permanent : Int), quality, action, amount, extra, expiry, once] ++ tail
     else row
   | _ => row
+
+example : rekeySpellShield 3 7 [-1, 0, 0, 8, 3, -1, 1, 2, 0, -1, 0, 4] =
+    [-1, 0, 0, 8, 7, -1, 1, 2, 0, -1, 0, 4] := by decide
 
 def carrySpellPrevention (spell permanent : Nat) (ext : Nat → List (List Int)) (tag : Nat) : List (List Int) :=
   if tag = ReplGame.rTag then (ext tag).map (rekeySpellShield spell permanent) else ext tag
@@ -270,6 +273,40 @@ def carrySpellPrevention (spell permanent : Nat) (ext : Nat → List (List Int))
 @[simp] theorem carrySpellPrevention_other (spell permanent tag : Nat) (ext : Nat → List (List Int))
     (other : tag ≠ ReplGame.rTag) : carrySpellPrevention spell permanent ext tag = ext tag := by
   simp [carrySpellPrevention, other]
+
+def resolvingAbilityGrantTag : Nat := 195
+
+/-- Card data for a battlefield ability granted with permission to cast
+a permanent spell. The timestamp and expiry belong to the grant. -/
+structure ResolvingAbilityGrant where
+  template : Nat
+  ability : Nat
+  timestamp : Nat
+  expiry : Int := -1
+
+def withResolvingAbilityGrants (R : Rules)
+    (grants : Nat → Option Nat → List ResolvingAbilityGrant) : Rules :=
+  { R with castExt := fun name alternative spell =>
+      R.castExt name alternative spell ++ (grants name alternative).map fun grant =>
+        (resolvingAbilityGrantTag, [(spell : Int), grant.template, grant.ability,
+          grant.timestamp, grant.expiry]) }
+
+/-- 400.7b and 611.3d: translate the spell’s registered grants into
+layer-six rows targeted at the resulting permanent. -/
+def carryResolvingAbilities (spell permanent : Nat) (ext : Nat → List (List Int))
+    (tag : Nat) : List (List Int) :=
+  if tag = lsTag then ext tag ++ (ext resolvingAbilityGrantTag).filterMap (fun row =>
+    match row with
+    | [id, template, ability, timestamp, expiry] =>
+      if id == (spell : Int) then some [(permanent : Int), abRk, 0, template, timestamp, expiry, ability]
+      else none
+    | _ => none)
+  else ext tag
+
+@[simp] theorem carryResolvingAbilities_other (spell permanent tag : Nat)
+    (ext : Nat → List (List Int)) (other : tag ≠ lsTag) :
+    carryResolvingAbilities spell permanent ext tag = ext tag := by
+  simp [carryResolvingAbilities, other]
 
 def stackMoveEvents (spell next : Nat) (z : Zone) (original : GO) (entering : SB.Perm) : List Event :=
   [.zone spell next .stack z] ++
@@ -322,7 +359,7 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
       evs := events
       dnew := g.dnew ++ resolvingEntryDelays g o z events.length
       links := if z = .battlefield then Linked.carryCastExile g.links t g.fresh else g.links
-      ext := if z = .battlefield then battlefieldEntryExt entering g.cleanups (carrySpellPrevention t g.fresh (rkX t g.fresh g.ext))
+      ext := if z = .battlefield then battlefieldEntryExt entering g.cleanups (carrySpellPrevention t g.fresh (carryResolvingAbilities t g.fresh (rkX t g.fresh g.ext)))
         else if z = .graveyard then descentExt g.tbase g.cleanups g.ext [card] [event]
         else g.ext
       ctleffs := if z = .battlefield then
@@ -375,7 +412,7 @@ theorem resolving_spell_prevention (g : Game) (t : Nat) (o : GO)
   rw [found]
   simp only [if_true, ↓reduceIte]
   rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
-  simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterPlacerTag, entryCounterExt, carrySpellPrevention, ReplGame.rTag, counterStampTag, rkX]
+  simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterPlacerTag, entryCounterExt, carrySpellPrevention, carryResolvingAbilities, lsTag, ReplGame.rTag, counterStampTag, rkX]
 
 /-- Every counter kind on the resolving permanent has an entry timestamp record. -/
 theorem resolving_spell_counter_stamps (g : Game) (t : Nat) (o : GO)
@@ -391,9 +428,9 @@ theorem resolving_spell_counter_stamps (g : Game) (t : Nat) (o : GO)
   · simp [entS_id, entO_id]
   · intro key hasCounter
     rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
-    have recorded := entryCounterExt_record _ (carrySpellPrevention t g.fresh (rkX t g.fresh g.ext)) key hasCounter
+    have recorded := entryCounterExt_record _ (carrySpellPrevention t g.fresh (carryResolvingAbilities t g.fresh (rkX t g.fresh g.ext))) key hasCounter
     simpa [entS, entO, SB.Perm.reborn, SB.Perm.printed, SB.Perm.setF, SB.Perm.clrF,
-      battlefieldEntryExt, battlefieldEntryTag, entryCounterPlacerTag, carrySpellPrevention, ReplGame.rTag, counterStampTag] using recorded
+      battlefieldEntryExt, battlefieldEntryTag, entryCounterPlacerTag, carrySpellPrevention, carryResolvingAbilities, lsTag, ReplGame.rTag, counterStampTag] using recorded
 
 /-- 110.2b: the permanent enters under the current spell controller
 while keeping the spell's pre-control-change controller as its default. -/
@@ -536,7 +573,7 @@ theorem moveStackObj_hooks (g : Game) (t : Nat) (z : Zone) : (moveStackObj g t z
   · rfl
   · dsimp only
     rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
-    split <;> (try split) <;> simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterPlacerTag, entryCounterExt, rkX, counterStampTag, descentExt, descentTag, carrySpellPrevention, ReplGame.rTag]
+    split <;> (try split) <;> simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterPlacerTag, entryCounterExt, rkX, counterStampTag, descentExt, descentTag, carrySpellPrevention, carryResolvingAbilities, lsTag, ReplGame.rTag]
 
 /-- BRIDGE (614.1): when no row of the game applies to the spell's move, it leaves exactly as written -/
 theorem leaveStack_norow (s : WG) (t : Nat) (z : Zone)

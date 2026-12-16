@@ -34,12 +34,62 @@ def terminalDeparture (g : Game) : Bool :=
   EffWinLose.globalDraw g ||
     (decide (2 ≤ count) && (decide ((alive count g).length ≤ 1) || teamOver count g))
 
+def departedInfoTag : Nat := 194
+
+structure PlayerInfo where
+  life : Int
+  poison : Nat
+  handSize : Nat
+  librarySize : Nat
+deriving DecidableEq, Repr
+
+def currentPlayerInfo (g : Game) (player : Nat) : PlayerInfo :=
+  { life := lifeV g player
+    poison := poisonV g player
+    handSize := (g.objs.filter (isZ .hand player)).length
+    librarySize := (g.objs.filter (isZ .library player)).length }
+
+private def savedPlayerInfo (g : Game) (player : Nat) : Option PlayerInfo :=
+  (g.ext departedInfoTag).findSome? fun
+    | [seat, life, poison, hand, library] =>
+      if seat == (player : Int) then
+        some { life, poison := poison.toNat, handSize := hand.toNat, librarySize := library.toNat }
+      else none
+    | _ => none
+
+/-- 800.4i: a configured effect can read a player’s last totals and
+zone sizes after that player’s cards have been removed. -/
+def playerInfo (g : Game) (player : Nat) : PlayerInfo :=
+  if liveP g player then currentPlayerInfo g player
+  else (savedPlayerInfo g player).getD (currentPlayerInfo g player)
+
+private def rememberDepartedInfo (g : Game) (player : Nat) : List (List Int) :=
+  if (savedPlayerInfo g player).isSome then g.ext departedInfoTag else
+    let info := currentPlayerInfo g player
+    g.ext departedInfoTag ++ [[(player : Int), info.life, (info.poison : Int),
+      (info.handSize : Int), (info.librarySize : Int)]]
+
 /-- 800.4a for one player on the stack/trigger state -/
 def purge (pl : Nat) (s : WG) : WG :=
   let revealed := revealDepartingForetold s.g pl (terminalDeparture s.g)
-  let records := fun tag => if tag == RevealLoop.revTag then revealed.ext tag else s.g.ext tag
+  let records := fun tag =>
+    if tag == RevealLoop.revTag then revealed.ext tag
+    else if tag == departedInfoTag then rememberDepartedInfo s.g pl
+    else s.g.ext tag
   let g' : Game := { s.g with objs := leaveObjs pl s.g.objs, evs := revealed.evs, ext := records }
   { s with g := g', stack := s.stack.filter (fun x => !owns s.g pl x.1 && !(!isSpell x && ctrls s.g pl x.1)), pend := s.pend.filter (fun w => w.ctrl != pl) }
+
+theorem purge_keeps_last_player_info :
+    let permanent : SB.Perm :=
+      { id := 0, ctrl := 0, name := 1, tough := 2, damage := 0, dt := false,
+        legend := false, creatureOrBattle := true }
+    let player : SB.Pl := { life := 8, poison := 3, drewEmpty := false, lost := true }
+    let before : WG := { g :=
+      { objs := [{ zone := .hand, p := permanent }, { zone := .library, p := { permanent with id := 1 } }]
+        pls := [player], fresh := 2 } }
+    let after := purge 0 (purge 0 before)
+    after.g.objs.isEmpty = true ∧ playerInfo after.g 0 = ⟨8, 3, 1, 1⟩ := by
+  decide
 
 /-- The existing departure check also covers players in a global draw. -/
 def lostAt (g : Game) (p : Nat) : Bool :=

@@ -127,6 +127,6 @@ example :
     cxMark, moveStackObj, resolvingEntryDelays, dfire, DT.lasting, stepCode,
     StickerClock.renewSelected, StickerClock.renewMoved, stackMoveEvents,
     Lay.split, resolvingDelayTag, hasResolvingDelay, EffI.run, moveBf, findBf, onBf, StickerTrace.keepsStickers, battlefieldEntryExt, battlefieldEntryTag,
-    entryCounterPlacerTag, entryCounterExt, counterStampTag, carrySpellPrevention, ReplGame.rTag, rkX, entO_id, StickerClock.renew, StickerTrace.tag]
+    entryCounterPlacerTag, entryCounterExt, counterStampTag, carrySpellPrevention, carryResolvingAbilities, lsTag, ReplGame.rTag, rkX, entO_id, StickerClock.renew, StickerTrace.tag]
 
 end CR.TurnCastKeywords

@@ -131,4 +131,19 @@ example :
     let g : Game := { objs := [openRight], pls := [], trgT := fun _ => [fun _ _ => true] }
     splitTriggerPairs g openRight (UNow.cvOf g.tbase g openRight) = [(2, 0)] := by decide
 
+private def resolvingAbilityExample : Game :=
+  let p : SB.Perm :=
+    { id := 1, ctrl := 0, name := 10, tough := 2, damage := 0, dt := false,
+      legend := false, creatureOrBattle := true }
+  { objs := [{ zone := .stack, p := p }], pls := [], fresh := 2
+    ext := fun tag => if tag = resolvingAbilityGrantTag then [[1, 99, 0, 1, -1]] else [] }
+
+/-- The resolving spell’s registered ability is installed on the new
+permanent, and a move elsewhere does not install it. -/
+theorem stack_entry_inherits_ability_grant :
+    (moveStackObj resolvingAbilityExample 1 .battlefield).ext lsTag =
+      [[2, abRk, 0, 99, 1, -1, 0]] ∧
+    (moveStackObj resolvingAbilityExample 1 .graveyard).ext lsTag = [] := by
+  decide
+
 end CR.RoomStack

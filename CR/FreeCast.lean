@@ -34,6 +34,11 @@ def castableCardCopy (g : Game) (player : Nat) (source : GO) : GO :=
     rgn := []
     p := { printed with id := g.fresh, ctrl := player, ts := g.fresh } }
 
+/-- 112.2a: ownership of the offered copy follows the player who
+creates it and receives the permission. -/
+theorem castableCardCopy_owner (g : Game) (player : Nat) (source : GO) :
+    (castableCardCopy g player source).owner = player := rfl
+
 def offerFreeCardCopy (g : Game) (player source : Nat) : Option Game := do
   let original ← objById g source
   if CardWords.isCard original && !original.p.nontrad && liveP g player &&
@@ -109,6 +114,23 @@ theorem cast_free (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS
   unfold Gm.cast; rw [if_neg (by simp [hfr]), hf]; simp only
   rw [if_neg (by simp [hfr]), hp]; simp only
   exact ⟨trivial, rfl, spellPay_conserves _ _ _ _ _ _ hp, by simp [toStack]⟩
+
+/-- 112.1b: a successfully cast offered card copy is a spell on the
+stack and retains its copy status under the casting player’s control. -/
+theorem cast_offered_copy_is_spell (cost : Nat → Cost) (sorc : Nat → Bool) (main : Bool)
+    (c : CS) (player card : Nat) (o : GO) (pool : Mana)
+    (free : freeFor c.ps.s.g player card = true) (found : findCast c.ps.s.g player card = some o)
+    (copy : o.copy = true) (owner : o.owner = player)
+    (paid : spellPay c player card o (cost o.p.name) = some pool) :
+    let after := Gm.cast cost sorc main c player card
+    after.ps.s.stack.head? = some (c.ps.s.g.fresh, 0) ∧
+      ∃ spell ∈ after.ps.s.g.objs, spell.p.id = c.ps.s.g.fresh ∧
+        spell.zone = .stack ∧ spell.copy = true ∧ spell.owner = player ∧ spell.p.ctrl = player := by
+  dsimp only
+  unfold Gm.cast
+  rw [if_neg (by simp [free]), found]
+  simp only [free, Bool.true_eq_false, false_and, ite_false, paid]
+  exact ⟨rfl, stackCard c.ps.s.g o (some player), by simp [toStack], rfl, rfl, copy, owner, rfl⟩
 
 /-- THEOREM (601.3): without any permission waiting, casting is exactly casting from the hand -/
 theorem cast_no_free (c : CS) (pl i : Nat) (h : c.ps.s.g.fcast = []) (hl : c.ps.s.g.lcast = []) (he : c.ps.s.g.ext 10 = []) :
