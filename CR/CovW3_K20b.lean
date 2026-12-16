@@ -44,6 +44,31 @@ theorem until_requests (src ctl k t : Nat) (g : Game) (s : GO) (h : findBf g src
   refine ⟨rfl, ?_, rfl⟩
   simp [phUntil, untilB]
 
+/-- Resolve the initial phase-out instruction against the event history
+since the spell or activated ability went on the stack or the ability triggered. -/
+def phaseOutBeforeEvent (cursor target : Nat) (event : Event → Bool) : EffI :=
+  .look (fun g =>
+    if cursor ≤ g.evs.length && !(g.evs.drop cursor).any event && (findBf g target).isSome
+    then 1 else 0) fun allowed =>
+      if allowed = 1 then .book (untilB target) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+      else .prims 0 []
+
+theorem phaseOutBeforeEvent_already_occurred (g : Game) (cursor target : Nat) (event : Event → Bool)
+    (happened : (g.evs.drop cursor).any event = true) :
+    (phaseOutBeforeEvent cursor target event).run g = g := by
+  simp only [phaseOutBeforeEvent, EffI.run, happened, Bool.not_true, Bool.and_false,
+    Bool.false_and, Bool.false_eq_true, ite_false, Nat.zero_ne_one, runPrims, List.foldl_nil]
+
+theorem phaseOutBeforeEvent_requests (g : Game) (cursor target : Nat) (event : Event → Bool)
+    (recorded : cursor ≤ g.evs.length) (waiting : (g.evs.drop cursor).any event = false)
+    (present : (findBf g target).isSome = true) :
+    ((phaseOutBeforeEvent cursor target event).run g).phq = g.phq ++ [([target], true)] ∧
+      phUntil ((phaseOutBeforeEvent cursor target event).run g) target = true := by
+  have valid : decide (cursor ≤ g.evs.length) = true := decide_eq_true recorded
+  simp only [phaseOutBeforeEvent, EffI.run, valid, waiting, present, Bool.not_false,
+    Bool.and_self, ite_true]
+  simp [untilB, phUntil]
+
 /-- THEOREM (610.4, 702.26a): carrying out a phase-out request: a requested permanent on the
 battlefield is phased out (the same object, zone .phased) and its phasedOut event is logged -/
 theorem request_phases_out (g : Game) (t : Nat) (o : GO) (ho : o ∈ g.objs) (hi : o.p.id = t) (hz : o.zone = .battlefield) :
@@ -199,5 +224,15 @@ theorem withDeparturePhaseReturns_request (g : Game) (departure : EffI)
   let secondOut := phOne cameIn ([3], true)
   (capturePhaseDeparture before firstOut 1 3).any (fun link =>
     link.active firstOut && !link.active cameIn && !link.active secondOut)
+
+#guard
+  let p : SB.Perm :=
+    { id := 3, ctrl := 0, name := 0, tough := 1, damage := 0, dt := false, legend := false }
+  let event := Event.zone 1 2 .battlefield .exile
+  let g : Game := { objs := [{ zone := .battlefield, p := p }], pls := [], fresh := 4, evs := [event] }
+  let missed := (ReplGame.replT (phaseOutBeforeEvent 0 3 (leavesPat 1))).run g
+  let queued := (ReplGame.replT (phaseOutBeforeEvent 1 3 (leavesPat 1))).run g
+  missed.phq.isEmpty && (objById missed 3).any (fun o => o.zone == .battlefield) &&
+    (phApply queued).out.contains (3, true) && phUntil (phApply queued) 3
 
 end CR.CovW3_K20b
