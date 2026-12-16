@@ -201,10 +201,16 @@ theorem effectAbsorbInstances :
       kwP6_eq, lsAllP, lsTag, keywordBanTag, kwpBase, downNow, kwPEffsOf,
       keywordBanMask, l1, l1Hit, lsAllK, l1G, rowsK, chars, order,
       List.mergeSort, onBf, ReplGame.absorbBit] <;> rfl
+  have candidates : ReplGame.effectDamageRows absorbCombatExample =
+      ReplGame.rows absorbCombatExample ++ [ReplGame.absorbRow absorbCombatExample 13 3 1,
+        ReplGame.absorbRow absorbCombatExample 16 3 2] := by
+    rw [ReplGame.effectDamageRows, instances]
+    rfl
+  have counted : ReplGame.countPreventionAttempts absorbCombatExample = false := rfl
   simp only [ReplGame.replT, List.foldr_cons, List.foldr_nil, ReplGame.replacePrimitive,
-    ReplGame.isDmg, Bool.true_eq, ite_true, EffDmg.seq_run, EffI.run, ReplGame.lookL_run, ReplGame.effectDamageRows,
+    ReplGame.isDmg, Bool.true_eq, ite_true, EffDmg.seq_run, EffI.run, ReplGame.lookL_run, candidates,
     ReplGame.effectDamageWriteBack, ReplGame.prevLog, ReplGame.prevEvs, ReplGame.prevRowAt,
-    instances]
+    ReplGame.damageWritebackTrace, counted, Bool.false_eq_true, ite_false]
   have outcome :
       (ReplOne.repl (ReplGame.pickG absorbCombatExample)
         (ReplGame.rows absorbCombatExample ++
