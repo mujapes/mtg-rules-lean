@@ -301,6 +301,7 @@ private def madnessExample : Game :=
     let competing := replace [-1, 0, 6, 1, 1, 3, 2, 6, 0, -1, 1]
     let redirected := run competing
     let forecast := activate 1 competing
+    let shown := run (replace [-1, 0, 6, 1, 1, 3, Int.ofNat ReplGame.revealRedirectAct, 0, 0, -1, 1])
     let exiled := run { competing with picks := fun key =>
       if key = (0, ReplGame.rKey + competing.evs.length) then 1 else 0 }
     let entryRows :=
@@ -313,7 +314,9 @@ private def madnessExample : Game :=
     let entered := run { prepared with ext := entryExt, objs := permanent }
     let cancelled := run (replace [-1, 0, 6, 1, 1, 3, 0, 0, 0, -1, 1])
     let prohibited := run (replace [-1, 0, 6, 1, 1, 5, 11, 0, 0, -1, 1])
-    (findHand forecast.g 0 1).isSome && forecast.stack == [(1, 3)] &&
+    (objById shown.g 2).any (fun o => o.zone == .library) &&
+      shown.g.rvl.contains (2, none) && (shown.g.ext ReplGame.rTag).isEmpty &&
+      (findHand forecast.g 0 1).isSome && forecast.stack == [(1, 3)] &&
       forecast.g.ext ReplGame.rTag == competing.ext ReplGame.rTag &&
       (objById redirected.g 2).any (fun o => o.zone == .command) &&
       !redirected.g.evs.contains (madnessExiledEvent 2 260 0) &&

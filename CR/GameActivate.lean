@@ -401,6 +401,29 @@ def finishActivationEntry (before : Game) (o : GO) (after : Game) : Game :=
     else after.ext tag
   { after with ext }
 
+/-- A temporary source-cost row records a reveal prescribed by the selected
+replacement. Only a completed move to the library exposes the new identity. -/
+def revealActivationDiscard (before moved : Game) (z : Zone) : Game :=
+  let reveals := if z = .library then
+    match moved.evs[before.evs.length]? with
+    | some (.zone source card .hand .library) =>
+      if (before.ext costTag).contains [3, Int.ofNat source] then moved.rvl ++ [(card, none)]
+      else moved.rvl
+    | _ => moved.rvl
+    else moved.rvl
+  { moved with rvl := reveals }
+
+theorem revealActivationDiscard_same (g : Game) (z : Zone) :
+    revealActivationDiscard g g z = g := by
+  have absent : g.evs[g.evs.length]? = none := by simp
+  simp [revealActivationDiscard, absent]
+
+theorem revealActivationDiscard_library (before moved : Game) (source card : Nat)
+    (discarded : moved.evs[before.evs.length]? = some (.zone source card .hand .library))
+    (revealed : (before.ext costTag).contains [3, Int.ofNat source] = true) :
+    (revealActivationDiscard before moved .library).rvl = moved.rvl ++ [(card, none)] := by
+  simp only [revealActivationDiscard, if_pos rfl, discarded, revealed, ite_true]
+
 def moveActivationSource (g : Game) (q : GO → Bool) (z : Zone) : Game :=
   if z = .battlefield then
     match g.objs.find? q with
@@ -408,14 +431,15 @@ def moveActivationSource (g : Game) (q : GO → Bool) (z : Zone) : Game :=
       if o.p.nonperm then g
       else finishActivationEntry g o (toBf (activationEntryInput g o) o)
     | none => g
-  else moveFirst q z g
+  else revealActivationDiscard g (moveFirst q z g) z
 
 theorem moveActivationSource_other (g : Game) (q : GO → Bool) (z : Zone)
-    (other : z ≠ .battlefield) : moveActivationSource g q z = moveFirst q z g := by
-  simp [moveActivationSource, other]
+    (other : z ≠ .battlefield) (notLibrary : z ≠ .library) :
+    moveActivationSource g q z = moveFirst q z g := by
+  simp [moveActivationSource, revealActivationDiscard, other, notLibrary]
 
 theorem moveActivationSource_cases (g : Game) (q : GO → Bool) (z : Zone) :
-    moveActivationSource g q z = g ∨ moveActivationSource g q z = moveFirst q z g ∨
+    moveActivationSource g q z = g ∨ moveActivationSource g q z = revealActivationDiscard g (moveFirst q z g) z ∨
       ∃ o ∈ g.objs, q o = true ∧
         moveActivationSource g q z = finishActivationEntry g o (toBf (activationEntryInput g o) o) := by
   unfold moveActivationSource

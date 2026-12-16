@@ -115,6 +115,8 @@ theorem landC_seats {n : Nat} (R : Rules) (c : CS) (pl i : Nat) (h : Seats n c.p
 
 theorem discardWithReplacement_seats {n : Nat} (g : Game) (pl id : Nat) (h : Seats n g) :
     Seats n (discardWithReplacement g pl id) := by
+  unfold Seats
+  rw [discardWithReplacement_objects]
   change Seats n (discardMove g pl id)
   rcases discardMove_cases g pl id with same | moved | ⟨card, present, _, mods, entered⟩
   · rwa [same]

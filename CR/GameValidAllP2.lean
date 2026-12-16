@@ -697,14 +697,21 @@ def costRows (g : Game) : List (List Int) :=
   -- the card's id like the sacrifice rows (ids are unique: GameActivate.discSelf / selfCost read costZ)
   (g.objs.filter (fun o => o.zone == .hand || o.zone == .graveyard)).flatMap (fun o =>
     let zt : Zone := if o.zone == .hand then .graveyard else .exile
-    let result := if o.zone == .hand && (ReplGame.discardMadness g o.p.id).isSome then
-      ReplGame.replacedDiscard g o.p.id else ReplGame.replG g (.move o.p.id o.zone zt {})
+    let event : ReplOne.REv := .move o.p.id o.zone zt {}
+    let madness := o.zone == .hand && (ReplGame.discardMadness g o.p.id).isSome
+    let result := if madness then ReplGame.replacedDiscard g o.p.id else ReplGame.replG g event
     match result with
      | none => [[2, (o.p.id : Int)]]
      | some (.move _ _ .battlefield mods) =>
        [[1, Int.ofNat o.p.id, 2, if mods.tap then 1 else 0, Int.ofNat mods.p1,
          Int.ofNat mods.cp, if mods.back then 1 else 0, Int.ofNat mods.ctl]]
-     | some (.move _ _ z _) => if z = zt ∨ z = .stack ∨ z = .outside then [] else [[1, (o.p.id : Int), (ReplGame.zc z : Int)]]
+     | some (.move _ _ z _) =>
+       if z = zt ∨ z = .stack ∨ z = .outside then []
+       else
+         let trace := if madness then ReplGame.discardTrace g o.p.id else ReplGame.traceG g event
+         let reveals := ReplGame.discardRevealDestination g o.p.id result trace
+         [[1, Int.ofNat o.p.id, Int.ofNat (ReplGame.zc z)]] ++
+           (if reveals == some .library then [[3, Int.ofNat o.p.id]] else [])
      | some _ => [])
 
 /-- the state the move's payment sees: the cost record written -/

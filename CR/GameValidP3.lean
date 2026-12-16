@@ -452,7 +452,7 @@ def discQ (pl src : Nat) (o : GO) : Bool := o.p.id == src && isZ .hand pl o
 theorem discSelf_run (g : Game) (pl src : Nat) (hc : g.sourceCostZ src .graveyard = some .graveyard) : discSelf g pl src = recordDiscard g ((EffI.first (discQ pl src) .graveyard).run g) pl src := by
   simp only [EffI.run]; rw [if_neg (by simp), entZ_other _ _ _ (by decide)]
   rw [StickerClock.renewSelected_hidden_source]
-  · unfold discSelf; simp only [hc, moveActivationSource_other _ _ .graveyard (by decide)]; congr 2; funext o; unfold discQ isZ nbfx fixd nbf; generalize (o.p.id == src) = a; generalize (holderOf o == pl) = b; generalize o.p.nontrad = c; generalize o.p.nonperm = d; cases o.zone <;> cases o.token <;> cases a <;> cases b <;> cases c <;> cases d <;> rfl
+  · unfold discSelf; simp only [hc, moveActivationSource_other _ _ .graveyard (by decide) (by decide)]; congr 2; funext o; unfold discQ isZ nbfx fixd nbf; generalize (o.p.id == src) = a; generalize (holderOf o == pl) = b; generalize o.p.nontrad = c; generalize o.p.nonperm = d; cases o.zone <;> cases o.token <;> cases a <;> cases b <;> cases c <;> cases d <;> rfl
   · intro o h; simp only [Bool.and_eq_true, discQ, isZ, beq_iff_eq] at h
     rw [h.2.2.2.1]; rfl
 

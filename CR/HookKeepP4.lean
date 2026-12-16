@@ -85,7 +85,7 @@ theorem activate_hk (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) :
           · rw [moved]
             have keep := moveFirst_xe (selfQ a pl src) z c.ps.s.g
             exact ⟨keep.h, keep.j, by
-              simpa [recordDiscard, recordDiscardAt, discardReceiptTag, KwSneak.sneakTgtTag] using keep.x⟩
+              simpa [recordDiscard, recordDiscardAt, discardReceiptTag, KwSneak.sneakTgtTag, revealActivationDiscard] using keep.x⟩
           · rw [entered]
             refine ⟨rfl, rfl, ?_⟩
             show (recordDiscard _ (finishActivationEntry _ _ (toBf (activationEntryInput _ _) _)) _ _).ext 23 = _

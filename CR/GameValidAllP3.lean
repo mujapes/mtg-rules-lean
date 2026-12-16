@@ -417,6 +417,11 @@ def discardWithReplacement (g : Game) (player id : Nat) : Game :=
   ReplGame.recordReplacedDiscardMadness g
     (ReplGame.revealDiscardResult g.evs.length id reveal after) id
 
+theorem discardWithReplacement_objects (g : Game) (pl id : Nat) :
+    (discardWithReplacement g pl id).objs = (discardMove g pl id).objs := by
+  simp only [discardWithReplacement, ReplGame.recordReplacedDiscardMadness,
+    ReplGame.revealDiscardResult, recordDiscard, recordDiscardAt]
+
 /-- If the replacement removes the event, only its write-back is committed. -/
 theorem discardWithReplacement_cancelled (g : Game) (pl id : Nat)
     (cancelled : ReplGame.replacedDiscard g id = none) :
