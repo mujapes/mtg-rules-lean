@@ -713,9 +713,9 @@ rule	class	status	theorem	needs	note
 308.2	none	open		S308-Kindreds	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 308.3	none	open			
 309.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-309.2	behaviour	partial	DungeonLoop.openDungeonCard_already_inside	B3	A configured venture reads an owned dungeon card from outside the game and uses its command-zone identity. Physical completion and a full deck-registration path remain open.
+309.2	behaviour	partial	DungeonLoop.openDungeonCard_already_inside; DungeonLoop.playerDungeonSba_returns_card	B3	The configured dungeon starts outside the game, becomes a command-zone object on venture, and returns outside on completion. General pregame registration remains open.
 309.2a	behaviour	proved-guarded	DungeonLoop.openDungeonCard_already_inside; DungeonLoop.run_start	B3	The configured opening checks that the player has no dungeon in play, brings the selected owned card into command, and gives the first room the new identity.
-309.2b	behaviour	open		B3	W3 open: as 309.2
+309.2b	behaviour	proved-guarded	HubR111.nontrad_fixed; DungeonLoop.playerDungeonSba_returns_card	B3	The configured dungeon is a nontraditional command-zone object. Ordinary moves leave it there and dungeon completion returns it outside the game.
 309.2c	behaviour	proved-guarded	CommandTypes.nontrad_never_cast; HubR111.nontrad_stays	B3	The dungeon type is nontraditional, and the game’s command-zone move and cast gates protect dungeon cards there.
 309.2d	behaviour	proved-guarded	GameValid.dungeonOutsideAllowed_needs_permission	B3	Generic outside-game effects exclude dungeon cards without the venture permission for that exact card and owner.
 309.3	behaviour	proved	DungeonLoop.run_one_dungeon	B3	R107 real loop
@@ -726,7 +726,7 @@ rule	class	status	theorem	needs	note
 309.5	behaviour	proved	DungeonLoop.run_st	B3	R107 real loop
 309.5a	behaviour	proved	DungeonLoop.run_arrow	B3	R107 real loop
 309.5b	behaviour	proved	DungeonLoop.run_bottom	B3	R107 real loop
-309.6	behaviour	partial	DungeonLoop.playerDungeonSba_completes; DungeonLoop.playerDungeonSba_waits; DungeonLoop.dungeonRun_ok		The dungeon loop completes bottom rooms at priority after their room abilities leave the stack. Each dungeon entry has a distinct identity, so room abilities from a previous entry do not delay removal. The standard window still lacks this check.
+309.6	behaviour	proved-guarded	DungeonLoop.playerDungeonSba_returns_card; DungeonLoop.playerDungeonSba_waits; DungeonLoop.dungeonRun_ok	B3	At the priority boundary a bottom-room dungeon with no outstanding room ability returns outside the game and records completion.
 309.7	behaviour	proved	SplitR101a4.dungeon_completed	B3	R101 (b) completed conjunct
 310.1	behaviour	proved	BattleSBA.nonsiege_types		
 310.2	behaviour	proved	SplitR101a2.battle_resolves	S310-Battles	R101 (a)

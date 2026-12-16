@@ -171,6 +171,20 @@ private def physicalDungeonExample : Game :=
     (objById ((EffI.move 2 .hand).run after) 2).any (·.zone == .command) &&
     (findCast { after with fcast := [(0, 2, none)] } 0 2).isNone
 
+/-- Venture through the current physical dungeon's outgoing arrow.
+A new card is selected only when no dungeon is currently in command. -/
+def ventureDungeonCard (ds : Nat → Dungeon) (player dungeon candidate next : Nat) : EffI :=
+  .look (fun g =>
+    match (stOf g player).cur with
+    | none => 0
+    | some (current, room) =>
+      if ((ds current).exits room).contains next &&
+          (objById g (dungeonSource g player current)).any (selectedDungeon player current .command)
+      then 1 else 2) fun situation =>
+    if situation = 0 then openDungeonCard ds player dungeon candidate
+    else if situation = 1 then ventureE ds player dungeon next
+    else .prims 0 []
+
 theorem venture_source (ds : Nat → Dungeon) (player pick nxt dungeon : Nat) (g : Game) :
     dungeonSource ((ventureE ds player pick nxt).run g) player dungeon =
       ventureSource ds g player pick := by
@@ -394,23 +408,49 @@ def roomAbilityOutstanding (s : WG) (owner dungeon : Nat) : Bool :=
   s.stack.any (isDungeonRoomAbility s.g owner dungeon) ||
     s.pend.any (fun w => isDungeonRoomAbility s.g owner dungeon w.ab)
 
+private def finishedDungeon (player dungeon source : Nat) (o : GO) : Bool :=
+  o.p.id == source && selectedDungeon player dungeon .command o
+
+private def removeFinishedDungeon (g : Game) (player dungeon source : Nat) : Game :=
+  let ready := finishedDungeon player dungeon source
+  { g with
+    objs := g.objs.filter (fun o => !ready o)
+    outside := g.outside ++ (g.objs.filter ready).map (fun o => { o with zone := .outside }) }
+
+private def DungeonFrame (before after : Game) : Prop :=
+  after.objs.Sublist before.objs ∧
+    (∀ o ∈ before.objs, o.zone ≠ .command → o ∈ after.objs) ∧ after.fresh = before.fresh
+
+private theorem DungeonFrame.refl (g : Game) : DungeonFrame g g :=
+  ⟨List.Sublist.refl _, fun _ present _ => present, rfl⟩
+
+private theorem DungeonFrame.trans {a b c : Game} (ab : DungeonFrame a b) (bc : DungeonFrame b c) :
+    DungeonFrame a c :=
+  ⟨bc.1.trans ab.1, fun o present ordinary => bc.2.1 o (ab.2.1 o present ordinary) ordinary,
+    bc.2.2.trans ab.2.2⟩
+
 private def playerDungeonSba (ds : Nat → Dungeon) (s : WG) (g : Game) (player : Nat) : Game :=
   let before := stOf g player
   match before.cur with
   | some (d, _) =>
     let pending := roomAbilityOutstanding s player d
-    if Dng.sbaApplies ds pending before then put g dngTag (enc player (Dng.sba ds pending before))
+    if Dng.sbaApplies ds pending before then
+      let recorded := put g dngTag (enc player (Dng.sba ds pending before))
+      removeFinishedDungeon recorded player d (dungeonSource g player d)
     else g
   | none => g
 
 private theorem playerDungeonSba_frame (ds : Nat → Dungeon) (s : WG) (g : Game) (player : Nat) :
-    (playerDungeonSba ds s g player).objs = g.objs ∧
-      (playerDungeonSba ds s g player).fresh = g.fresh := by
+    DungeonFrame g (playerDungeonSba ds s g player) := by
   unfold playerDungeonSba
   dsimp only
   split
-  · split <;> exact ⟨rfl, rfl⟩
-  · exact ⟨rfl, rfl⟩
+  · split
+    · refine ⟨List.filter_sublist, ?_, rfl⟩
+      intro o present ordinary
+      exact List.mem_filter.mpr ⟨present, by simp [finishedDungeon, selectedDungeon, ordinary]⟩
+    · exact DungeonFrame.refl g
+  · exact DungeonFrame.refl g
 
 theorem playerDungeonSba_waits (ds : Nat → Dungeon) (s : WG) (g : Game) (player d r : Nat)
     (inside : (stOf g player).cur = some (d, r)) (pending : roomAbilityOutstanding s player d = true) :
@@ -424,6 +464,9 @@ theorem playerDungeonSba_completes (ds : Nat → Dungeon) (s : WG) (g : Game) (p
       (stOf (playerDungeonSba ds s g player) player).completed = (stOf g player).completed + 1 := by
   simp only [playerDungeonSba, inside, done, Dng.sbaApplies, bottom, eq_self, decide_true,
     Bool.not_false, Bool.and_self, ite_true]
+  change (stOf (put g dngTag (enc player (Dng.sba ds false (stOf g player)))) player).cur = none ∧
+    (stOf (put g dngTag (enc player (Dng.sba ds false (stOf g player)))) player).completed =
+      (stOf g player).completed + 1
   have tailRow : (enc player (Dng.sba ds false (stOf g player))).head? = some (player : Int) := by
     unfold enc
     split <;> rfl
@@ -436,23 +479,36 @@ theorem playerDungeonSba_completes (ds : Nat → Dungeon) (s : WG) (g : Game) (p
   rw [state]
   exact Dng.sba_completes ds _ d r inside bottom
 
+/-- 309.6: once the bottom room has no outstanding ability, the
+physical dungeon in command returns to its owner's outside cards. -/
+theorem playerDungeonSba_returns_card (ds : Nat → Dungeon) (s : WG) (g : Game)
+    (player d r : Nat) (card : GO)
+    (inside : (stOf g player).cur = some (d, r)) (bottom : (ds d).exits r = [])
+    (done : roomAbilityOutstanding s player d = false) (member : card ∈ g.objs)
+    (selected : finishedDungeon player d (dungeonSource g player d) card = true) :
+    { card with zone := .outside } ∈ (playerDungeonSba ds s g player).outside ∧
+      card ∉ (playerDungeonSba ds s g player).objs := by
+  simp only [playerDungeonSba, inside, done, Dng.sbaApplies, bottom, eq_self, decide_true,
+    Bool.not_false, Bool.and_self, ite_true]
+  constructor
+  · exact List.mem_append_right _ (List.mem_map_of_mem (List.mem_filter.mpr ⟨member, selected⟩))
+  · change card ∉ g.objs.filter (fun o => !finishedDungeon player d (dungeonSource g player d) o)
+    simp [selected]
+
 /-- All dungeon completions use the same snapshot of waiting and stacked abilities. -/
 def completeDungeons (ds : Nat → Dungeon) (s : WG) : Game :=
   (List.range s.g.pls.length).foldl (playerDungeonSba ds s) s.g
 
-theorem completeDungeons_frame (ds : Nat → Dungeon) (s : WG) :
-    (completeDungeons ds s).objs = s.g.objs ∧ (completeDungeons ds s).fresh = s.g.fresh := by
+private theorem completeDungeons_frame (ds : Nat → Dungeon) (s : WG) :
+    DungeonFrame s.g (completeDungeons ds s) := by
   have frame : ∀ (players : List Nat) (g : Game),
-      (players.foldl (playerDungeonSba ds s) g).objs = g.objs ∧
-        (players.foldl (playerDungeonSba ds s) g).fresh = g.fresh := by
+      DungeonFrame g (players.foldl (playerDungeonSba ds s) g) := by
     intro players
     induction players with
-    | nil => intro g; simp
+    | nil => intro g; exact DungeonFrame.refl g
     | cons player rest ih =>
       intro g
-      have previous := ih (playerDungeonSba ds s g player)
-      have step := playerDungeonSba_frame ds s g player
-      exact ⟨previous.1.trans step.1, previous.2.trans step.2⟩
+      exact (playerDungeonSba_frame ds s g player).trans (ih (playerDungeonSba ds s g player))
   exact frame _ s.g
 
 open CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
@@ -464,12 +520,41 @@ theorem applyDungeonSba_ok (ds : Nat → Dungeon) (s : FC) (h : FCOK s) :
     FCOK (applyDungeonSba ds s) := by
   let completed := completeDungeons ds s.cc.c.ps.s
   have frame := completeDungeons_frame ds s.cc.c.ps.s
-  have ids : completed.objs.map (fun o => (o.p.id, o.zone)) =
-      s.cc.c.ps.s.g.objs.map (fun o => (o.p.id, o.zone)) := congrArg _ frame.1
-  have zones : completed.objs.map zt = s.cc.c.ps.s.g.objs.map zt := congrArg _ frame.1
-  refine ⟨setGame_inv completed s.cc.c h.1 ids frame.2 zones, ?_, ?_⟩
-  · exact v6_of_back s.cc.c.ps.s _ (keeps_of_map _ _ ids.symm) (fun _ entry _ => entry) h.2.1
-  · simpa only [CombatOK, applyDungeonSba, setGame, onBfId, frame.1] using h.2.2
+  have retained (o : GO) (member : o ∈ s.cc.c.ps.s.g.objs) (zone : o.zone ≠ .command) :
+      o ∈ completed.objs := frame.2.1 o member zone
+  have battlefield (id : Nat) (live : onBfId s.cc.c.ps.s.g id = true) :
+      onBfId completed id = true := by
+    obtain ⟨o, member, check⟩ := List.any_eq_true.mp live
+    have zone : onBf o = true := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp
+      (Bool.and_eq_true_iff.mp check).1).1).2
+    have field : o.zone = .battlefield := by simpa [onBf] using zone
+    exact List.any_eq_true.mpr ⟨o, retained o member (by simp [field]), check⟩
+  refine ⟨⟨⟨?_, (frame.1.map _).nodup h.1.1.2⟩, ⟨?_, ?_, h.1.2.1.2.2⟩, ?_⟩,
+    ?_, ⟨?_, ?_⟩⟩
+  · intro o member
+    change o.p.id < (completeDungeons ds s.cc.c.ps.s).fresh
+    rw [frame.2.2]
+    exact h.1.1.1 o (frame.1.subset member)
+  · intro entry stacked spell
+    obtain ⟨o, member, identity, zone⟩ := h.1.2.1.1 entry stacked spell
+    exact ⟨o, retained o member (by simp [zone]), identity, zone⟩
+  · exact fun o member => h.1.2.1.2.1 o (frame.1.subset member)
+  · exact fun o member => h.1.2.2 o (frame.1.subset member)
+  · exact fun o member => h.2.1 o (frame.1.subset member)
+  · exact fun a member => battlefield a (h.2.2.1 a member)
+  · intro b member
+    have legal := h.2.2.2 b member
+    exact ⟨battlefield b.1 legal.1, legal.2⟩
+
+#guard
+  let ds : Nat → Dungeon := fun _ => ⟨fun room => if room = 0 then [1] else []⟩
+  let opened := (ventureDungeonCard ds 0 5 1 0).run physicalDungeonExample
+  let bottom := (ventureDungeonCard ds 0 99 99 1).run opened
+  let finished := completeDungeons ds { g := bottom }
+  let reopened := (ventureDungeonCard ds 0 5 2 0).run finished
+  dungeonSource bottom 0 5 == 2 && (stOf bottom 0).cur == some (5, 1) &&
+    finished.objs.isEmpty && (stOf finished 0).cur.isNone && (stOf finished 0).completed == 1 &&
+    (objById reopened 3).any (selectedDungeon 0 5 .command)
 
 /-- 309.6 and 704.5t: at a priority boundary, inspect the waiting and stacked
 room abilities before removing dungeons, then settle the resulting game state. -/
