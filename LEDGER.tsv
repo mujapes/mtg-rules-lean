@@ -2979,20 +2979,20 @@ rule	class	status	theorem	needs	note
 807.2b	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 807.2c	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 807.3	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-807.4	behaviour	open		B2	
-807.4a	behaviour	open		B2	
-807.4b	behaviour	open		B2	
-807.4c	behaviour	open		B2	
-807.4d	behaviour	open		B2	
-807.4e	behaviour	open		B2	
-807.4f	behaviour	open		B2	
-807.4g	behaviour	open		B2	
+807.4	behaviour	partial	GrandMelee.initial_marker_count; GrandMelee.start_ready_marker_state	Turn-marker schedule	The model starts simultaneous marked turns and advances waiting markers. Running multiple canonical turn windows remains open.
+807.4a	behaviour	partial	GrandMelee.initial_marker_count	Initial turn-marker schedule	The initial schedule has one marker per full group of four live players.
+807.4b	behaviour	partial	GrandMelee.initial_marker_position	Initial turn-marker schedule	Markers are numbered from the starting seat and seated at intervals of four. Each initial marker is active.
+807.4c	behaviour	partial	GrandMelee.passed_marker_waits; GrandMelee.departed_turn_keeps_marker; GrandMelee.departed_waiting_marker_passes	Turn-marker schedule	A departed holder’s active turn keeps its marker, and a waiting marker passes immediately to the next live seat.
+807.4d	behaviour	partial	GrandMelee.marker_blocks_start	Turn-marker schedule	A waiting marker cannot begin with another marker in the next three live seats.
+807.4e	behaviour	partial	GrandMelee.departure_candidate_lowest	Turn-marker departure schedule	Departures identify markers on their right. Simultaneous candidate markers are ordered by marker number.
+807.4f	behaviour	partial	GrandMelee.designating_keeps_numbers	Turn-marker departure schedule	Already marked removals are excluded from the count used to determine additional removals.
+807.4g	behaviour	partial	GrandMelee.remove_marker_numbers	Turn-marker departure schedule	Waiting removals are processed immediately. Active markers are removed at turn completion and extra removal designations move right.
 807.4h	behaviour	open		B2	
 807.4i	behaviour	open		B2	
 807.4j	behaviour	open		B2	
 807.5	behaviour	open		B2	
-807.5a	behaviour	open		B2	
-807.5b	behaviour	open		B2	
+807.5a	behaviour	partial	GrandMelee.nearby_entry_allows_stack	Stack availability schema	A stack is available when its turn or one entry is controlled within the player’s range. Canonical multi-stack priority remains open.
+807.5b	behaviour	partial	GrandMelee.legal_stack_choice; GrandMelee.conflicting_stack_requirements	Stack destination schema	A legal stack must meet every supplied source and target requirement. Canonical announcement still needs stack routing.
 808.1	behaviour	proved	TeamR104.team_over	B2	
 808.2	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 808.3	heading	open		B2	W0 Part B: heading in sentence form, no machine behaviour
