@@ -19,12 +19,12 @@ theorem holder_leaves (ext : Nat → List (List Int)) (pls : List SB.Pl) (apl ta
     holderF ext pls apl tag = (if inGame pls apl then some apl else CovW3_K26.nextIn pls apl) ∧
     (inGame pls apl = false → ∀ q, CovW3_K26.nextIn pls apl = some q → inGame pls q = true) ∧
     ((∀ q, inGame pls q = false) → holderF ext pls apl tag = none) := by
-  refine ⟨by simp [holderF, holderV, hl, hout], fun _ q hq => ?_, fun hall => ?_⟩
-  · unfold CovW3_K26.nextIn at hq; exact List.find?_some hq
+  refine ⟨by simp [holderF, holderV, UNowPT.titleHolder, hl, hout], fun _ q hq => ?_, fun hall => ?_⟩
+  · unfold CovW3_K26.nextIn UNowPT.nextTitleSeat at hq; exact List.find?_some hq
   · have h1 : inGame pls apl = false := hall apl
     have h2 : CovW3_K26.nextIn pls apl = none := by
-      unfold CovW3_K26.nextIn; rw [List.find?_eq_none]; intro x _; rw [hall x]; decide
-    simp [holderF, holderV, hl, hout, h1, h2]
+      unfold CovW3_K26.nextIn UNowPT.nextTitleSeat; rw [List.find?_eq_none]; intro x _; rw [hall x]; decide
+    simp [holderF, holderV, UNowPT.titleHolder, hl, hout, h1, h2]
 
 /-- the city's blessing: extension-store tag 68 rows [player] (a designation for the rest of the game) -/
 def cityTag : Nat := 68

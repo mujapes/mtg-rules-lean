@@ -141,9 +141,15 @@ private theorem damageStepR_prefix (X : RCtx) (base : Game) (dealers : List Nat)
     induction entries generalizing g with
     | nil => exact List.prefix_refl _
     | cons a rest ih => exact (each g a).trans (ih (step g a))
-  unfold damageStepR
-  exact (foldPrefix _ (fun g a => damageReplacement_prefix _ _ _ _ _ _) _ _).trans
-    (foldPrefix _ (fun g source => NoBackInTime.gainFromDamage_prefix source g _ _) _ _)
+  let events := combatDamageEvents base dealers assignments
+  let batched := batchedLifelinkSources base events
+  let dealt := events.foldl (applyCombatDamage X base batched) base
+  change base.evs <+: (batched.foldl (applyBatchedLifelink base (dealt.evs.drop base.evs.length)) dealt).evs
+  have damage := foldPrefix (applyCombatDamage X base batched)
+    (fun g a => damageReplacement_prefix _ _ _ _ _ _) events base
+  exact damage.trans
+    (foldPrefix (applyBatchedLifelink base (dealt.evs.drop base.evs.length))
+      (fun g source => NoBackInTime.gainFromDamage_prefix source g _ _) batched dealt)
 
 /-- 510.3a: the fight move preserves the old log and appends the damage
 and replacement events that the priority window reads. -/
