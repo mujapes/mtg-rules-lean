@@ -17,7 +17,7 @@ theorem foldl_generic (f : Nat → Cost) : ∀ (adds : List Nat) (c : Cost),
   | [], c => by simp
   | j :: js, c => by
     simp only [List.foldl_cons, List.map_cons, List.sum_cons]
-    rw [foldl_generic f js]; simp only [costPlus]; omega
+    rw [foldl_generic f js]; simp only [costPlus, Cost.add]; omega
 
 /-- THEOREM (202.4): an additional cost isn't part of the mana cost: the cast pays the mana cost plus
 each chosen additional cost at the same time (one total), while the card's mana cost and mana value

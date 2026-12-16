@@ -2101,7 +2101,7 @@ rule	class	status	theorem	needs	note
 702.102	heading	open			
 702.102a	behaviour	proved	CovR96a.fuse_from_hand_only		
 702.102b	behaviour	partial	Cov702a.fused_combined		SWEEP: partial stays: needs combined characteristics of a fused split card on the stack: GO.alt holds the halves separately and the stack object takes one face (faceCh); no union of both halves
-702.102c	behaviour	open		BK/702.102-Fuse	cited only in module header KwRecords10 | W1b obstacle: fuse total cost: cast path (W2) | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
+702.102c	behaviour	proved-guarded	CovR96a.fused_mana_cost	Fuse	The fused announcement combines the printed costs and X and hybrid symbols from both halves. A single selected half retains its own cost.
 702.102d	behaviour	partial	Cov702a.fused_left_then_right		SWEEP: partial stays: needs one spell with two effects in order: a stack entry resolves one Rules.eff (by name/mode); fuse's left-then-right needs a two-part effect read from both halves
 702.103	heading	open			
 702.103a	behaviour	proved	CovW2_K22c.bestow_def	BK/702.103-Bestow	cited only in module header CostCompose | W2: proved

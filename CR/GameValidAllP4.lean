@@ -12,6 +12,7 @@ import CR.GameValidAllP3
 import CR.KwCompleatedLoop
 import CR.KwImpendingLoop
 import CR.CostReduce
+import CR.CostMod
 -- part 4 of CR.GameValidAll (lines 818-1110 of the pre-split file; kernel/notes/module-splits.md)
 
 namespace CR.GameValidAll
@@ -35,10 +36,7 @@ targets; one that doesn't divides nothing -/
 def divChoiceOK (R : Rules) (nm md : Nat) (tg : List Tgt) (dv : List Nat) : Bool :=
   if R.divs nm md == 0 then dv.isEmpty else Divide.divOK (R.divs nm md) tg.length dv
 
-def costPlus (a b : Cost) : Cost :=
-  { colored := ⟨a.colored.w + b.colored.w, a.colored.u + b.colored.u, a.colored.b + b.colored.b,
-                a.colored.r + b.colored.r, a.colored.g + b.colored.g, a.colored.c + b.colored.c⟩,
-    generic := a.generic + b.generic }
+def costPlus (a b : Cost) : Cost := a.add b
 
 /-- 601.2f: the base (mana cost or the chosen alternative cost) plus every chosen additional cost -/
 def costA (R : Rules) (nm : Nat) (alt : Option Nat) (adds : List Nat) : Nat → Cost :=
@@ -471,7 +469,7 @@ def hybridCastChoicesOK (R : Rules) (g : Game) (player card name : Nat)
 def applyHybridChoices (base : Cost) (symbols : List (Cost × Cost)) (choices : List Int) : Cost :=
   (symbols.zip choices).foldl (fun total (symbol, choice) =>
     let half := if choice == 0 then symbol.1 else symbol.2
-    { costPlus total half with snowS := total.snowS + half.snowS, phy := total.phy.add half.phy }) base
+    costPlus total half) base
 
 private def resolutionManaFields (mana : Mana) : List Int :=
   [mana.w, mana.u, mana.b, mana.r, mana.g, mana.c].map Int.ofNat
@@ -547,9 +545,6 @@ def resolutionCastRules (R : Rules) (g : Game) (player card name : Nat) : Rules 
   let symbols := (resolutionCastTermsOf g player card).map Prod.snd
   { R with xs := fun queried => if queried == name then symbols.getD (R.xs queried) else R.xs queried }
 
-private def addResolutionCost (total next : Cost) : Cost :=
-  { costPlus total next with snowS := total.snowS + next.snowS, phy := total.phy.add next.phy }
-
 /-- The announced cost before splitting its Phyrexian symbols into mana and life. -/
 def castAnnouncedCost (R : Rules) (g : Game) (pl i nm : Nat) (fd : Bool)
     (alt : Option Nat) (adds : List Nat) : Nat → Cost :=
@@ -557,7 +552,7 @@ def castAnnouncedCost (R : Rules) (g : Game) (pl i nm : Nat) (fd : Bool)
   let base := costLast R g pl i nm free adds (costCastF R fd free nm alt adds)
   let base := match resolutionCastCostOf g pl i with
     | some price => fun name => if name == nm then
-        adds.foldl (fun cost key => addResolutionCost cost ((R.adds nm).getD key zeroCost)) price
+        adds.foldl (fun cost key => costPlus cost ((R.adds nm).getD key zeroCost)) price
       else base name
     | none => base
   let symbols := activeHybridSymbols R g pl i nm fd alt
@@ -845,13 +840,29 @@ def ckRed (g : Game) (o : GO) (pl : Nat) : Nat :=
     | some r => if r.kind = .red then r.red g pl v.2 else 0
     | none => 0).sum
 
+/-- The two mana costs are combined only for the fused announcement.
+The ordinary casts of either half continue to use that half's cost. -/
+def fusedCostParts (o : GO) : Option (Nat × Nat) :=
+  if o.lay == Lay.fuse && o.zone == .hand && o.nrm.isSome && !o.altUp then
+    match o.alt with
+    | [left, right] => some (left.name, right.name)
+    | _ => none
+  else none
+
 /-- the rules a cast of object o is made under: card data, then o's cost keywords -/
 def ckR (R : Rules) (o : GO) : Rules :=
   let name := o.p.name
   let alternatives := R.alts name ++ ckCosts o .alt
   let price := modalMayhemPrice R o
   let mayhemIndex := alternatives.length
+  let fused := fusedCostParts o
   { R with
+    cost := fun n => if n == name then
+      (fused.map fun (left, right) => (R.cost left).add (R.cost right)).getD (R.cost n)
+      else R.cost n
+    xs := fun n => if n == name then
+      (fused.map fun (left, right) => R.xs left + R.xs right).getD (R.xs n)
+      else R.xs n
     adds := fun n => if n = name then R.adds n ++ ckCosts o .opt else R.adds n
     alts := fun n => if n = name then alternatives ++ (price.map Prod.snd).toList else R.alts n
     mayhem := fun n => if n == name && price.isSome then some (some mayhemIndex) else R.mayhem n
@@ -860,7 +871,10 @@ def ckR (R : Rules) (o : GO) : Rules :=
         (price.map fun p => R.altOK g pl (graveAbilityName o) p.1).getD (R.altOK g pl n j)
       else R.altOK g pl n j
     hybridSymbols := fun n alt =>
-      if n == name && alt == some mayhemIndex then
+      if n == name && alt.isNone then
+        (fused.map fun (left, right) => R.hybridSymbols left none ++ R.hybridSymbols right none).getD
+          (R.hybridSymbols n alt)
+      else if n == name && alt == some mayhemIndex then
         (price.map fun p => R.hybridSymbols (graveAbilityName o) (some p.1)).getD (R.hybridSymbols n alt)
       else R.hybridSymbols n alt
     cred := fun g pl n => if n = name then R.cred g pl n + ckRed g o pl else R.cred g pl n }
@@ -1238,7 +1252,8 @@ def moveCostProhibited (R : Rules) (g : Game) : Move → Bool
     (findBf g src).any fun o =>
       (abNow R.mab g o.p)[k]?.any (fun a => a.tapC && ReplGame.costProhibited g (.tap src true))
   | .cast pl card => castCostProhibited R g pl card ||
-      (findCast g pl card).any (fun o => !exileCastQualityOK g pl o || R.opponentChoosesMode o.p.name || R.opponentChoosesTargets o.p.name ||
+      (findCast g pl card).any (fun o => o.lay == Lay.split || o.lay == Lay.fuse ||
+        !exileCastQualityOK g pl o || R.opponentChoosesMode o.p.name || R.opponentChoosesTargets o.p.name ||
         !(activeHybridSymbols R g pl card o.p.name false none).isEmpty)
   | _ => false
 

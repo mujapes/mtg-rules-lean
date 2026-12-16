@@ -324,6 +324,60 @@ theorem fuse_from_hand_only (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Na
     have : faceOK false o 0 = true := by simp [faceOK, hl, Lay.split, Lay.fuse, hz]
     simp [this]
 
+/-- Split spells need the cast input that can announce a half or fuse. -/
+theorem split_requires_cast_announcement (R : Rules) (g : Game) (pl card : Nat) (o : GO)
+    (found : findCast g pl card = some o) (layout : o.lay = Lay.split ∨ o.lay = Lay.fuse) :
+    moveCostProhibited R g (.cast pl card) = true := by
+  rcases layout with layout | layout <;>
+    simp [moveCostProhibited, found, layout]
+
+/-- 702.102c: a fused spell includes both halves' mana, hybrid
+symbols, and printed occurrences of X in the cost proposal. -/
+theorem fused_mana_cost (R : Rules) (o : GO) (left right : Nat)
+    (fused : fusedCostParts o = some (left, right)) :
+    (ckR R o).cost o.p.name = (R.cost left).add (R.cost right) ∧
+      (ckR R o).xs o.p.name = R.xs left + R.xs right ∧
+      (ckR R o).hybridSymbols o.p.name none = R.hybridSymbols left none ++ R.hybridSymbols right none := by
+  simp [ckR, fused]
+
+#guard
+  let combined : SB.Perm :=
+    { id := 1, ctrl := 0, name := 40, tough := 0, damage := 0, dt := false, legend := false,
+      ctype := 1 <<< SB.CT.sorcery }
+  let left := { combined with name := 41 }
+  let right := { combined with name := 42 }
+  let card : GO := { zone := .hand, p := combined, nrm := some combined, alt := [left, right], lay := Lay.fuse }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := fun n => ⟨{}, if n == 41 then 1 else if n == 42 then 2 else 9, 0, {}⟩,
+      sorc := fun _ => true, ab := fun _ => [], mab := fun _ => [], main := true }
+  let run (r : Rules) (half mana x : Nat) (hybridChoice : List Int := []) :=
+    let board : Game :=
+      { objs := [card], pls := [player, player], fresh := 2, faceCh := fun _ => half
+        ext := fun tag => if tag == hybridCastChoiceTag then [0 :: 1 :: hybridChoice] else [] }
+    let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c :=
+      { ps := { s := { g := board }, active := 0, holder := 0, passes := 0 }, pools := [{ c := mana }, {}] } } }
+    gstep r (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+      (fun _ => []) (fun _ _ => true) {} false start (.castC 1 0 x [])
+  let fused := run rules 0 3 0
+  let refused := run rules 0 2 0
+  let half := run rules 2 2 0
+  let variableCost := { rules with
+    xs := fun n => if n == 41 || n == 42 then 1 else 0
+    hybridSymbols := fun n alt =>
+      if (n == 41 || n == 42) && alt.isNone then [(⟨{}, 1, 0, {}⟩, ⟨{}, 2, 0, {}⟩)] else [] }
+  let paidBoth := run variableCost 0 9 2 [0, 0]
+  let missingHalf := run variableCost 0 9 2 [0]
+  (objById fused.cc.c.ps.s.g 2).any (fun o => o.zone == .stack && o.p.name == 40) &&
+    (fused.cc.c.pools.head?).any (·.c == 0) &&
+    refused.cc.c.ps.s.stack.isEmpty && (refused.cc.c.pools.head?).any (·.c == 2) &&
+    (objById half.cc.c.ps.s.g 2).any (fun o => o.zone == .stack && o.p.name == 42) &&
+    (half.cc.c.pools.head?).any (·.c == 0) &&
+    paidBoth.cc.c.ps.s.stack == [(2, 0)] &&
+    (paidBoth.cc.c.pools.head?).any (·.c == 0) &&
+    missingHalf.cc.c.ps.s.stack.isEmpty && (missingHalf.cc.c.pools.head?).any (·.c == 9)
+
 /-! ## 712 double-faced cards -/
 
 /-- (nonmodal double-faced default, part of the second 712 characteristics rule only; not counted) a nonmodal double-faced card is cast with its front face up:

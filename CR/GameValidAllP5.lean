@@ -389,7 +389,7 @@ theorem costA_plain (R : Rules) (nm : Nat) : costA R nm none [] = R.cost := by
 /-- 118.8: each chosen additional cost adds its generic part -/
 theorem costA_add_generic (R : Rules) (nm j : Nat) (c : Cost) (h : (R.adds nm)[j]? = some c) :
     (costA R nm none [j] nm).generic = (R.cost nm).generic + c.generic := by
-  simp [costA, h, costPlus]
+  simp [costA, h, costPlus, Cost.add]
 
 /-- 107.3 + 601.2f: with X = x the spell costs x more generic per {X} -/
 theorem costX_generic (R : Rules) (nm x : Nat) :
