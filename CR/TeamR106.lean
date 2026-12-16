@@ -24,15 +24,29 @@ def emperorSeat (members team : Nat) : Nat := team * members + (members - 1) / 2
 private def emperorAt (members seat : Nat) : Bool :=
   seat == emperorSeat members (seat / members)
 
-/-- 809.6a: find the smallest initial range reaching the required
-number of opposing generals. The radius is measured on the initial ring. -/
-def emperorInitialRange (teams members player : Nat) : Option Nat :=
+private def emperorRangeEnough (teams members player radius : Nat) : Bool :=
   let seats := List.range (teams * members)
   let opposingGenerals := seats.filter fun seat =>
     seat / members != player / members && !emperorAt members seat
   let required := if emperorAt members player then 2 else 1
-  seats.find? fun radius =>
-    decide (required ≤ (opposingGenerals.filter (inRange seats radius player)).length)
+  decide (required ≤ (opposingGenerals.filter (inRange seats radius player)).length)
+
+/-- 809.6a: find the smallest initial range reaching the required
+number of opposing generals. The radius is measured on the initial ring. -/
+def emperorInitialRange (teams members player : Nat) : Option Nat :=
+  (List.range (teams * members)).find? (emperorRangeEnough teams members player)
+
+theorem emperor_initial_range_minimal (teams members player radius : Nat)
+    (found : emperorInitialRange teams members player = some radius) :
+    emperorRangeEnough teams members player radius = true ∧
+      ∀ smaller < radius, emperorRangeEnough teams members player smaller = false := by
+  obtain ⟨enough, index, _, atIndex, earlier⟩ := List.find?_eq_some_iff_getElem.mp found
+  rw [List.getElem_range] at atIndex
+  subst index
+  refine ⟨enough, fun smaller shorter => ?_⟩
+  have prior := earlier smaller shorter
+  rw [List.getElem_range] at prior
+  cases answer : emperorRangeEnough teams members player smaller <;> simp_all
 
 private def emperorOptions (teams members : Nat) : MP :=
   let team := fun player => player / members

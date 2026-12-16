@@ -117,13 +117,13 @@ theorem prolifBook_one_object (g : Game) (id : Nat) (o : GO)
 /-- The proliferating player puts the intended poison recipient first among each
 team's chosen players. Every chosen player still receives their other counter kinds. -/
 def poisonRecipient (g : Game) (chosen : List Nat) (q : Nat) : Bool :=
-  liveP g q && decide (0 < poisonV g q) &&
+  liveP g q && playerPoisoned g q &&
     !(chosen.any fun p => if sharedPoison g then teamOf g p == teamOf g q else p == q)
 
 /-- 810.10a and 810.10d: the first chosen teammate can receive poison using the shared count. -/
 theorem poisonRecipient_first (g : Game) (q : Nat) (hq : liveP g q = true)
     (hs : sharedPoison g = true) (hp : 0 < teamPoison g q) : poisonRecipient g [] q = true := by
-  simp [poisonRecipient, poisonV, hq, hs, hp]
+  simp [poisonRecipient, playerPoisoned, playerHasCounter, playerCounterCount, poisonV, hq, hs, hp]
 
 /-- 701.34b: once a chosen player represents a team, no later teammate receives poison. -/
 theorem poisonRecipient_later (g : Game) (chosen : List Nat) (p q : Nat)

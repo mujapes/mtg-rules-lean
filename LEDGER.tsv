@@ -3012,14 +3012,14 @@ rule	class	status	theorem	needs	note
 809.5b	behaviour	proved	TeamR106.emperor_lost_team_loses	B2	
 809.5c	behaviour	proved-guarded	CovB2_Range.drawR_emperor_team	B2	The scoped draw includes the entire team if it includes the emperor.
 809.6	behaviour	proved-guarded	TeamR106.emperor_setup_size; TeamR106.emperorInitialRange	B2	Accepts larger equal-sized teams with adjusted initial ranges and validates that no opposing emperor starts in range.
-809.6a	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
+809.6a	behaviour	proved-guarded	TeamR106.emperor_initial_range_minimal	B2	Choose the least qualifying radius for each player and validate the opposing emperor exclusion at setup.
 809.7	behaviour	proved	TeamR106.emperor_no_share	B2	
 810.1	behaviour	proved	TeamR103.tgated_ok	B2	
-810.2	behaviour	open		B2	
+810.2	behaviour	proved-guarded	CovW4_K36.pregame_giant_team_turns	B2	Pregame Two-Headed Giant setup enables the shared team turn rules.
 810.3	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 810.4	behaviour	proved	TeamR104.life_shared	B2	
 810.5	behaviour	proved	TeamR106.only_life_shared	B2	
-810.6	behaviour	partial	FirstTurnDraw.team_opening_pnext	Shared team turns	The ordinary opening turn skips the draw step in shared team play.
+810.6	behaviour	proved-guarded	CovW4_K36.pregame_giant_skips_draw; FirstTurnDraw.team_opening_pnext	Shared team turns	The configured opening team advances directly from upkeep to its first main phase.
 810.7	behaviour	proved	MultiR102.atk_teammate	B2	
 810.8	behaviour	proved	TeamR104.team_over	B2	
 810.8a	behaviour	proved	TeamR104.mate_lost_loses	B2	
@@ -3037,9 +3037,9 @@ rule	class	status	theorem	needs	note
 810.9h	behaviour	partial	ReplGame.life_prohibition_teammate	Life exchange and redistribution	Stored prohibitions cover a teammate’s life-loss events, including damage results and ward, Phyrexian, and additional life payments. Zero payment remains available.
 810.10	behaviour	proved	TeamR104.poison_shared	B2	
 810.10a	behaviour	proved-guarded	TeamR104.poison_read_shared; TeamR104.opponentsPoison	B2	Individual reads use the team total. Opponent-wide reads count one pool per opposing team.
-810.10b	behaviour	open		B2	
+810.10b	behaviour	partial	Gm.shared_poison_removed; Gm.shared_poison_opponent_unchanged	Effect dispatch	The Game operation drains the shared pool and leaves opponents unchanged. General effect dispatch still needs a poison-loss instruction.
 810.10c	behaviour	open		B2	
-810.10d	behaviour	partial	CovW3_W1b.poisonRecipient_first	General poisoned predicates	The proliferate effect reads the team poison count when deciding whether a chosen teammate can receive another poison counter.
+810.10d	behaviour	proved-guarded	Gm.player_poisoned_shared; Gm.personal_counter_query; CovW3_W1b.poisonRecipient_first	Player counter queries	Poison uses the shared pool in the general player counter query and proliferate. Other player counters remain personal.
 810.11	behaviour	proved	TeamR104.cap_more	B2	CovW4_K36.pregame_giant_life also proves 15 starting life per configured teammate through pregame.
 811.1	behaviour	proved-guarded	TeamR105.alternating_setup_valid	B2	Setup requires at least two equally sized nonempty teams.
 811.2	heading	open		B2	W0 Part B: heading in sentence form, no machine behaviour

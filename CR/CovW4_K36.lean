@@ -225,6 +225,14 @@ theorem pregame_twoHG_team_life (c : Cfg) (n sh0 ml) (g : Game) (pl : Nat)
     shared (pregameVG c n sh0 ml g) = true ∧ teamLife (pregameVG c n sh0 ml g) pl = 30 := by
   simpa [ht] using pregame_giant_life c n sh0 ml g pl hv hs
 
+/-- 810.2: the configured Two-Headed Giant game uses the engine's
+shared team turn and priority rules. -/
+theorem pregame_giant_team_turns (c : Cfg) (n sh0 ml) (g : Game)
+    (hv : c.v = .twoHG) (hs : (pregameHands c n sh0 ml g).team.isSome = true) :
+    teamTurns (pregameVG c n sh0 ml g) = true := by
+  have sharing := (pregame_giant_life c n sh0 ml g (startOf c % n) hv hs).1
+  simp [teamTurns, sharing]
+
 /-- 103.8b: after Two-Headed Giant setup, regular step advancement
 skips the opening team's draw step. -/
 theorem pregame_giant_skips_draw (c : Cfg) (n sh0 ml) (s : FC) (attacked : Bool)
