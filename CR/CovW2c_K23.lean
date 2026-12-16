@@ -32,7 +32,7 @@ theorem gy_run (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : 
 /-- exiling the card from the graveyard as the cost: one zone event graveyard -> exile, a new object -/
 theorem exile_event (a : Ab) (g : Game) (pl src : Nat) (o : GO) (h1 : a.zk = 1)
     (hg : g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
-    (hc : g.costZ src .exile = some .exile) :   -- R10: the one step leaves the cost event as written
+    (hc : g.sourceCostZ src .exile = some .exile) :   -- R10: the one step leaves the cost event as written
     (selfCost a g pl src).evs = g.evs ++ [.zone src g.fresh .graveyard .exile] ∧ (selfCost a g pl src).fresh = g.fresh + 1 := by
   have hp : ∀ x, selfQ a pl src x = (fun o : GO => o.p.id == src && isZ .graveyard pl o) x := by
     intro x
@@ -113,7 +113,7 @@ theorem exile_from_gy (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some a) (hz : a.zk = 1) (hd : a.discC = false) (hf : permFree a = true)
     (ht : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) (hm : payS c pl (handActivationCost c.ps.s pl src k a) = some p')
-    (hc : c.ps.s.g.costZ src .exile = some .exile) :
+    (hc : c.ps.s.g.sourceCostZ src .exile = some .exile) :
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
     (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .graveyard .exile] := by
   rw [gy_run abil m c pl src k cs o a p' hp hb hh hg ha (.inl hz) hd hf ht hm]
@@ -164,7 +164,7 @@ theorem gy_exile_sorcery (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o :
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some (gyExileAb mc))
-    (hm : payS c pl (handActivationCost c.ps.s pl src k (gyExileAb mc)) = some p') (hc : c.ps.s.g.costZ src .exile = some .exile) :
+    (hm : payS c pl (handActivationCost c.ps.s pl src k (gyExileAb mc)) = some p') (hc : c.ps.s.g.sourceCostZ src .exile = some .exile) :
     (mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true →
       (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
       (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .graveyard .exile]) ∧
@@ -180,7 +180,7 @@ theorem scavenge (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (mc
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some (gyExileAb mc))
-    (hm : payS c pl (handActivationCost c.ps.s pl src k (gyExileAb mc)) = some p') (hc : c.ps.s.g.costZ src .exile = some .exile) :
+    (hm : payS c pl (handActivationCost c.ps.s pl src k (gyExileAb mc)) = some p') (hc : c.ps.s.g.sourceCostZ src .exile = some .exile) :
     (mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true →
       (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
       (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .graveyard .exile]) ∧
@@ -193,7 +193,7 @@ theorem embalm (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (mc :
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some (gyExileAb mc))
-    (hm : payS c pl (handActivationCost c.ps.s pl src k (gyExileAb mc)) = some p') (hc : c.ps.s.g.costZ src .exile = some .exile) :
+    (hm : payS c pl (handActivationCost c.ps.s pl src k (gyExileAb mc)) = some p') (hc : c.ps.s.g.sourceCostZ src .exile = some .exile) :
     (mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true →
       (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
       (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .graveyard .exile]) ∧
@@ -205,7 +205,7 @@ theorem eternalize (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some (gyExileAb mc))
-    (hm : payS c pl (handActivationCost c.ps.s pl src k (gyExileAb mc)) = some p') (hc : c.ps.s.g.costZ src .exile = some .exile) :
+    (hm : payS c pl (handActivationCost c.ps.s pl src k (gyExileAb mc)) = some p') (hc : c.ps.s.g.sourceCostZ src .exile = some .exile) :
     (mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true →
       (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
       (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .graveyard .exile]) ∧
@@ -218,7 +218,7 @@ theorem encore (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (mc :
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some (gyExileAb mc))
-    (hm : payS c pl (handActivationCost c.ps.s pl src k (gyExileAb mc)) = some p') (hc : c.ps.s.g.costZ src .exile = some .exile) :
+    (hm : payS c pl (handActivationCost c.ps.s pl src k (gyExileAb mc)) = some p') (hc : c.ps.s.g.sourceCostZ src .exile = some .exile) :
     (mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true →
       (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
       (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .graveyard .exile]) ∧

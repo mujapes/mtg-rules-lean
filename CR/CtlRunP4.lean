@@ -74,7 +74,7 @@ theorem lstep_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i :
   · ck_rfl
   · split
     · apply (annFC_or R ctr cpy dest tgt legal X _).after ((purgeFC_or R _).after (dnFC_or X _ _))
-      exact OR.mid (cmove_or R X ctr cpy dest tgt legal _ _) rfl (dropC_ctl _)
+      exact OR.mid ((cmove_or R X ctr cpy dest tgt legal _ _).after (trigC_or _ _ _ _ _)) rfl (dropC_ctl _)
     · exact (annFC_or R ctr cpy dest tgt legal X _).after ((purgeFC_or R _).after (dnFC_or X _ (gstep_or R X ctr cpy dest tgt legal a s i)))
 
 
