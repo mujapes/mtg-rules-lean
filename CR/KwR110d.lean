@@ -70,17 +70,20 @@ theorem attack_no_unblocked (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) (a
       Event.unblocked a ∉ declaredPlayerAttackEvs s0.c.ps.s.g ap declared s1.dfd := by
     unfold declaredPlayerAttackEvs
     split <;> simp [attackPlayerEvs]
-  simp [declEvs, attackDeclarationEvs, attackEvs, attackedTargetEvs, creatureAttackEvs,
+  simp [declEvs, attackDeclarationEvs, attackedTargetEvs, creatureAttackEvsBy,
     absent, noBattle, noPlayer]
 
 theorem player_attacks_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) (a : Nat)
-    (ha : a ∈ s1.atk) (hn : a ∉ s0.atk) : Event.playerAttacks ap ∈ declEvs (.attackAt ap as) s0 s1 := by
+    (ha : a ∈ s1.atk) (hn : a ∉ s0.atk)
+    (individualTurn : teamTurns s0.c.ps.s.g = false) :
+    Event.playerAttacks ap ∈ declEvs (.attackAt ap as) s0 s1 := by
   have hne : (s1.atk.filter (!s0.atk.contains ·)).isEmpty = false := by
     cases e : (s1.atk.filter (!s0.atk.contains ·)) with
     | nil => have : a ∈ s1.atk.filter (!s0.atk.contains ·) := by simp [ha, hn]
              rw [e] at this; cases this
     | cons _ _ => rfl
-  simp only [declEvs, attackDeclarationEvs, attackEvs, hne]
+  simp only [declEvs, attackDeclarationEvs, declaredAttackEvs, individualTurn,
+    Bool.false_eq_true, ite_false, attackEvs, hne]
   simp
 
 theorem target_attacked_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) (a : Nat)
@@ -95,8 +98,9 @@ theorem target_attacked_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) 
 
 theorem creature_target_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) (a : Nat)
     (ha : a ∈ s1.atk) (hn : a ∉ s0.atk) :
-    Event.creatureAttacksTarget a ap (s1.dfd a) ∈ declEvs (.attackAt ap as) s0 s1 := by
-  simp only [declEvs, attackDeclarationEvs, creatureAttackEvs]
+    Event.creatureAttacksTarget a (declaringController s0.c.ps.s.g ap a) (s1.dfd a) ∈
+      declEvs (.attackAt ap as) s0 s1 := by
+  simp only [declEvs, attackDeclarationEvs, creatureAttackEvsBy]
   apply List.mem_append_right
   apply List.mem_append_left
   apply List.mem_append_left

@@ -854,6 +854,10 @@ private def teammateAttackDeclaration : FC :=
 #guard teammateAttackDeclaration.cc.atk == [7]
 #guard teammateAttackDeclaration.cc.c.ps.s.g.evs.contains (.playerAttacksPlayer 2 3)
 #guard !teammateAttackDeclaration.cc.c.ps.s.g.evs.contains (.playerAttacksPlayer 0 3)
+#guard teammateAttackDeclaration.cc.c.ps.s.g.evs.contains (.creatureAttacksTarget 7 2 (.pl 3))
+#guard teammateAttackDeclaration.cc.c.ps.s.g.evs.contains (.playerAttacks 2)
+#guard !teammateAttackDeclaration.cc.c.ps.s.g.evs.contains (.playerAttacks 0)
+#guard teammateAttackDeclaration.cc.c.ps.s.g.evs.contains (.attacksAlone 7 2)
 
 private def alternatingTeamBlocks : FC :=
   { alternatingTeamDamage with pos.step := .blockers, cc.blk := [], cc.blocksDeclared := false }

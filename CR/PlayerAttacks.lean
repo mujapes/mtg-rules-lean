@@ -21,6 +21,16 @@ def pat (player : Nat) : GPat := fun _ ev => match ev with
 
 def whenYouAttack : GPat := fun o => pat o.p.ctrl o
 
+theorem team_player_attacks_iff (game : CR.Gm.Game) (ap player : Nat) (declared : List Nat)
+    (sharedTurn : CR.Gm.teamTurns game = true) :
+    CR.Event.playerAttacks player ∈ declaredAttackEvs game ap declared ↔
+      ∃ attacker ∈ declared, declaringController game ap attacker = player := by
+  have alone : CR.Event.playerAttacks player ∉
+      (CR.Exal.alone declared.eraseDups).toList.map
+        (fun attacker => CR.Event.attacksAlone attacker (declaringController game ap attacker)) := by
+    cases CR.Exal.alone declared.eraseDups <;> simp
+  simp [declaredAttackEvs, sharedTurn, alone, List.mem_map]
+
 theorem count (player ap : Nat) (declared : List Nat) :
     (attackEvs ap declared).count (.playerAttacks player) =
       if declared ≠ [] ∧ ap = player then 1 else 0 := by
@@ -124,18 +134,18 @@ def attacksPlayerAlone (events : List CR.Event) (creature defender : Nat) : Bool
     | _ => none
   CR.ExtraPhases.alone declared creature defender
 
-theorem lone_player_event_iff (ap creature defender : Nat) (declared : List Nat)
+theorem lone_player_event_by_iff (controller : Nat → Nat) (creature defender : Nat) (declared : List Nat)
     (target : Nat → CR.ATgt) :
     CR.Event.ext attacksPlayerAloneTag [Int.ofNat creature, Int.ofNat defender] ∈
       attacksPlayerAloneEvs declared target ↔
-    attacksPlayerAlone (creatureAttackEvs ap declared target) creature defender = true := by
+    attacksPlayerAlone (creatureAttackEvsBy controller declared target) creature defender = true := by
   have direct :
-      (creatureAttackEvs ap declared target).filterMap (fun
+      (creatureAttackEvsBy controller declared target).filterMap (fun
         | .creatureAttacksTarget attacker _ (.pl player) => some (attacker, player)
         | _ => none) =
       declared.eraseDups.filterMap (fun attacker =>
         (directPlayer (target attacker)).map fun player => (attacker, player)) := by
-    simp only [creatureAttackEvs, List.filterMap_map]
+    simp only [creatureAttackEvsBy, List.filterMap_map]
     congr 1
     funext attacker
     cases h : target attacker <;> simp [h, directPlayer]
@@ -160,15 +170,23 @@ theorem lone_player_event_iff (ap creature defender : Nat) (declared : List Nat)
     refine ⟨(creature, defender), membership, ?_⟩
     simp [count]
 
+theorem lone_player_event_iff (ap creature defender : Nat) (declared : List Nat)
+    (target : Nat → CR.ATgt) :
+    CR.Event.ext attacksPlayerAloneTag [Int.ofNat creature, Int.ofNat defender] ∈
+      attacksPlayerAloneEvs declared target ↔
+    attacksPlayerAlone (creatureAttackEvs ap declared target) creature defender = true :=
+  lone_player_event_by_iff (fun _ => ap) creature defender declared target
+
 theorem declaration_emits_lone_player_event (ap creature defender : Nat)
     (choices : List (Nat × CR.ATgt)) (before after : CC)
     (alone : attacksPlayerAlone
-      (creatureAttackEvs ap (after.atk.filter (!before.atk.contains ·)) after.dfd)
+      (creatureAttackEvsBy (declaringController before.c.ps.s.g ap)
+        (after.atk.filter (!before.atk.contains ·)) after.dfd)
       creature defender = true) :
     CR.Event.ext attacksPlayerAloneTag [Int.ofNat creature, Int.ofNat defender] ∈
       declEvs (.attackAt ap choices) before after := by
   simp only [declEvs, attackDeclarationEvs]
-  exact List.mem_append_right _ (List.mem_append_right _ ((lone_player_event_iff ap creature defender _ after.dfd).mpr alone))
+  exact List.mem_append_right _ (List.mem_append_right _ ((lone_player_event_by_iff _ creature defender _ after.dfd).mpr alone))
 
 theorem attacksPlayerAlone_other_targets (a b ap defender other : Nat)
     (different : other ≠ defender) :
@@ -177,8 +195,8 @@ theorem attacksPlayerAlone_other_targets (a b ap defender other : Nat)
       a defender = true := by
   by_cases same : a = b
   · subst b
-    simp [attacksPlayerAlone, creatureAttackEvs, CR.ExtraPhases.alone, List.eraseDups_cons]
-  · simp [attacksPlayerAlone, creatureAttackEvs, CR.ExtraPhases.alone, List.eraseDups_cons,
+    simp [attacksPlayerAlone, creatureAttackEvs, creatureAttackEvsBy, CR.ExtraPhases.alone, List.eraseDups_cons]
+  · simp [attacksPlayerAlone, creatureAttackEvs, creatureAttackEvsBy, CR.ExtraPhases.alone, List.eraseDups_cons,
       same, Ne.symm same, different]
 
 example : attacksPlayerAlone
@@ -193,7 +211,7 @@ example : attacksPlayerAlone [.attacks 11, .targetAttacked (.pl 1)] 11 1 = false
 theorem creature_event_iff (a ap : Nat) (t : CR.ATgt) (declared : List Nat) (target : Nat → CR.ATgt) :
     CR.Event.creatureAttacksTarget a ap t ∈ creatureAttackEvs ap declared target ↔
       a ∈ declared ∧ target a = t := by
-  simp [creatureAttackEvs, List.mem_map, and_comm, eq_comm]
+  simp [creatureAttackEvs, creatureAttackEvsBy, List.mem_map, and_comm, eq_comm]
   constructor
   · rintro ⟨x, ⟨hx, ht⟩, hm⟩
     subst x
@@ -202,7 +220,7 @@ theorem creature_event_iff (a ap : Nat) (t : CR.ATgt) (declared : List Nat) (tar
 
 theorem one_event_per_creature (a ap : Nat) (target : Nat → CR.ATgt) :
     creatureAttackEvs ap [a, a] target = [.creatureAttacksTarget a ap (target a)] := by
-  simp [creatureAttackEvs, List.eraseDups_cons]
+  simp [creatureAttackEvs, creatureAttackEvsBy, List.eraseDups_cons]
 
 theorem matches_declaration (o : GO) (a ap : Nat) (t : CR.ATgt) :
     creatureAttacks a t o (.creatureAttacksTarget a ap t) = true ∧

@@ -26,6 +26,16 @@ theorem lone_event_iff (ap a : Nat) (declared : List Nat) :
   cases hs : declared.isEmpty <;> cases h : CR.Exal.alone declared.eraseDups <;>
     simp [attackEvs, hs, h, eq_comm]
 
+theorem declared_lone_event_iff (g : Game) (ap creature player : Nat) (declared : List Nat) :
+    CR.Event.attacksAlone creature player ∈ declaredAttackEvs g ap declared ↔
+      CR.Exal.alone declared.eraseDups = some creature ∧
+        declaringController g ap creature = player := by
+  cases sharedTurn : teamTurns g <;>
+    cases lone : CR.Exal.alone declared.eraseDups <;>
+    cases empty : declared.isEmpty <;>
+    simp [declaredAttackEvs, declaringController, attackEvs, sharedTurn, lone, empty, eq_comm] <;>
+    intro same <;> subst creature <;> rfl
+
 theorem declaration_one (ap a : Nat) :
     attackEvs ap [a] = [.attacks a, .attacksAlone a ap, .playerAttacks ap] := by
   simp [attackEvs, CR.Exal.alone, List.eraseDups_cons]

@@ -1093,6 +1093,30 @@ def attackEvs (ap : Nat) (attackers : List Nat) : List Event :=
   declared.map Event.attacks ++ (CR.Exal.alone declared).toList.map (fun a => Event.attacksAlone a ap) ++
     (if attackers.isEmpty then [] else [Event.playerAttacks ap])
 
+/-- Shared turns still attribute each declaration to the acting creature's controller. -/
+def declaringController (g : Game) (ap attacker : Nat) : Nat :=
+  if teamTurns g then ((findBf g attacker).map (ctlLive g)).getD ap else ap
+
+def declaredAttackEvs (g : Game) (ap : Nat) (attackers : List Nat) : List Event :=
+  if teamTurns g then
+    let declared := attackers.eraseDups
+    let controller := declaringController g ap
+    declared.map Event.attacks ++
+      (CR.Exal.alone declared).toList.map (fun a => Event.attacksAlone a (controller a)) ++
+      ((declared.map controller).eraseDups).map Event.playerAttacks
+  else attackEvs ap attackers
+
+@[simp] theorem declaredAttackEvs_nil (g : Game) (ap : Nat) :
+    declaredAttackEvs g ap [] = [] := by
+  unfold declaredAttackEvs
+  split <;> rfl
+
+@[simp] theorem unblocked_not_mem_declaredAttackEvs (g : Game) (ap : Nat)
+    (attackers : List Nat) (attacker : Nat) :
+    Event.unblocked attacker ∉ declaredAttackEvs g ap attackers := by
+  unfold declaredAttackEvs
+  split <;> simp [attackEvs]
+
 /-- Done by Codex (508.3e). Only a direct attack on a player counts for this event. -/
 def directPlayer : ATgt → Option Nat
   | .pl p => some p
@@ -1136,9 +1160,14 @@ theorem team_player_attack_event_iff (g : Game) (ap player defender : Nat) (atta
 def attackedTargetEvs (attackers : List Nat) (target : Nat → ATgt) : List Event :=
   ((attackers.map target).eraseDups).map Event.targetAttacked
 
-/-- Done by Codex (508.3a/c). Keep the attacker, its controller, and its exact target together. -/
+/-- 508.3a/c: keep each attacker, its controller, and its exact target together. -/
+def creatureAttackEvsBy (controller : Nat → Nat) (attackers : List Nat) (target : Nat → ATgt) :
+    List Event :=
+  attackers.eraseDups.map fun attacker =>
+    .creatureAttacksTarget attacker (controller attacker) (target attacker)
+
 def creatureAttackEvs (ap : Nat) (attackers : List Nat) (target : Nat → ATgt) : List Event :=
-  attackers.eraseDups.map fun a => Event.creatureAttacksTarget a ap (target a)
+  creatureAttackEvsBy (fun _ => ap) attackers target
 
 def battleDefenderEventTag : Nat := 145
 
@@ -1228,8 +1257,9 @@ def attacksPlayerAloneEvs (attackers : List Nat) (target : Nat → ATgt) : List 
 
 def attackDeclarationEvs (ap : Nat) (before after : CC) : List Event :=
   let declared := after.atk.filter (!before.atk.contains ·)
-  attackEvs ap declared ++ declaredPlayerAttackEvs before.c.ps.s.g ap declared after.dfd ++ attackedTargetEvs declared after.dfd ++
-    creatureAttackEvs ap declared after.dfd ++ battleDefenderEvents after declared ++
+  let g := before.c.ps.s.g
+  declaredAttackEvs g ap declared ++ declaredPlayerAttackEvs g ap declared after.dfd ++
+    attackedTargetEvs declared after.dfd ++ creatureAttackEvsBy (declaringController g ap) declared after.dfd ++ battleDefenderEvents after declared ++
     requiredAttackEvents before declared ++ attacksPlayerAloneEvs declared after.dfd
 
 /-- Card data puts (246, 0) in the layered ability parameters when
