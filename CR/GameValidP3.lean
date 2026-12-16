@@ -621,13 +621,28 @@ inductive WPart where
   | sac (q : Nat)       -- 701.21 sacrifice a permanent the payer controls with quality q (Qual.hits)
   | manaX (e : KX)      -- 702.1b "ward {X}": X generic mana, X read when paid
   | lifeX (e : KX)      -- 702.1b "ward—pay X life", X read when paid
+  | manaChoice (key : Nat) (first second : Cost)  -- 118.13b: choose a half of a hybrid symbol at payment
+  | unpayable
 
 /-- 702.1b: the part as it stands NOW (variables evaluated in g); fixed parts unchanged -/
 def WPart.at (g : Game) (src pl : Nat) : WPart → WPart
   | .manaX e => .mana ⟨{}, e.eval g src pl, 0, {}⟩
   | .lifeX e => .life (e.eval g src pl)
+  | .manaChoice key first second =>
+    match g.picks (pl, key) with
+    | 0 => .mana first
+    | 1 => .mana second
+    | _ => .unpayable
   | p => p
 
+
+theorem WPart.at_frozen (before after : Game) (src pl : Nat) (part : WPart) :
+    (part.at before src pl).at after src pl = part.at before src pl := by
+  cases part <;> try rfl
+  case manaChoice key first second =>
+    cases choice : before.picks (pl, key) with
+    | zero => simp [WPart.at, choice]
+    | succ n => cases n <;> simp [WPart.at, choice]
 
 /-- item 0 (12-09): a GENERIC special action (116.2) supplied by the rules record: when player pl may take
 it (ok: turn position, game, player; the loop adds "pl holds priority") and what it does: each object

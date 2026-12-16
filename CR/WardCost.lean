@@ -184,7 +184,8 @@ theorem ward_part_unpayable (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (
     rw [wardParts, hk, List.map_append, List.map_cons]
     apply wpay_part_fails
     intro g m ids
-    cases p <;> exact hp g m ids)
+    rw [WPart.at_frozen]
+    exact hp g m ids)
 
 /-- THEOREM (702.21a): the paid trigger resolves doing nothing; the unpaid one counters
 (restated from KwColour for the general cost: the cost does not enter resolution) -/
@@ -203,12 +204,30 @@ theorem wcost_default (k : Nat) (R : Rules) (h : R.wcost = fun k => [.mana ⟨{}
 theorem manaX_const (g : Game) (src pl n : Nat) : (WPart.manaX (.const n)).at g src pl = .mana ⟨{}, n, 0, {}⟩ := rfl
 theorem lifeX_const (g : Game) (src pl n : Nat) : (WPart.lifeX (.const n)).at g src pl = .life n := rfl
 
+/-- 118.13b: for a hybrid symbol in a resolving ward cost, use
+the half selected by the payer in the game at payment. -/
+theorem wpay_choice_second (g : Game) (src pl key : Nat) (first second : Cost)
+    (pool : Mana) (ids : List Nat) (chosen : g.picks (pl, key) = 1) :
+    wpay pl src [.manaChoice key first second] g pool ids =
+      (pay pool second.allMana).map (g, ·) := by
+  simp only [wpay, WPart.at, chosen, wpstep]
+  cases pay pool second.allMana <;> rfl
+
+theorem wpay_choice_invalid (g : Game) (src pl key : Nat) (first second : Cost)
+    (pool : Mana) (ids : List Nat) (invalid : 2 ≤ g.picks (pl, key)) :
+    wpay pl src [.manaChoice key first second] g pool ids = none := by
+  generalize h : g.picks (pl, key) = choice at *
+  match choice with
+  | 0 | 1 => omega
+  | _ + 2 => simp [wpay, WPart.at, h, wpstep]
+
 /-- fixed parts are untouched by evaluation, whatever the state -/
-theorem at_fixed (g : Game) (src pl : Nat) (p : WPart) (hm : ∀ e, p ≠ .manaX e) (hl : ∀ e, p ≠ .lifeX e) :
-    p.at g src pl = p := by
+theorem at_fixed (g : Game) (src pl : Nat) (p : WPart) (hm : ∀ e, p ≠ .manaX e) (hl : ∀ e, p ≠ .lifeX e)
+    (fixed : ∀ key first second, p ≠ .manaChoice key first second) : p.at g src pl = p := by
   cases p with
   | manaX e => exact absurd rfl (hm e)
   | lifeX e => exact absurd rfl (hl e)
+  | manaChoice key first second => exact absurd rfl (fixed key first second)
   | _ => rfl
 
 /-- an expression with no variables is the same in every state -/
@@ -324,5 +343,28 @@ example :
       some ([.exile], []) := rfl
 
 example : wardTestDiscard 11 .graveyard = none := rfl
+
+private def wardWithHybridChoice (half : Nat) : CS :=
+  let spell := { wardTestCard with zone := .stack }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let game : Game :=
+    { objs := [spell], pls := [player, player], fresh := 2,
+      picks := fun key => if key == (0, 11) then half else 0 }
+  let ward := (0, wardKey (ecode (1, 0)) 0)
+  { ps := { s := { g := game, stack := [ward, (1, 0)] }, active := 0, holder := 1, passes := 1 },
+    pools := [{ r := 1 }, {}] }
+
+private def wardHybridRules : Rules :=
+  { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+    cost := fun _ => { colored := {}, generic := 0 }, sorc := fun _ => true,
+    ab := fun _ => [], mab := fun _ => [], main := true, wpay := fun _ => true,
+    wcost := fun _ => [.manaChoice 11 { colored := { w := 1 }, generic := 0 }
+      { colored := { r := 1 }, generic := 0 }] }
+
+#guard
+  let chosen := wardPay wardHybridRules (wardWithHybridChoice 1)
+  let wrong := wardPay wardHybridRules (wardWithHybridChoice 0)
+  (chosen.pools.getD 0 {}).r == 0 && (wrong.pools.getD 0 {}).r == 1 &&
+    chosen.ps.s.stack != wrong.ps.s.stack
 
 end CR.WardCost

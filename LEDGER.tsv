@@ -147,7 +147,7 @@ rule	class	status	theorem	needs	note
 107.4b	behaviour	proved	ReduceSym.generic_any_type		
 107.4c	behaviour	proved	ReduceSym.colorless_needs_type		
 107.4d	behaviour	proved	ReduceSym.zero_paid		
-107.4e	behaviour	partial	CovW2_K03b.hybrid_chosen_half; CovW2_K03b.missing_hybrid_choices_refused; Dig.printed_mono_hybrid_halves	Hybrid spell costs	A spell’s proposed cost uses each selected half, including a generic half, before applying cost reductions. Hybrid symbols in other payments still need coverage.
+107.4e	behaviour	partial	CovW2_K03b.hybrid_chosen_half; CovW2_K03b.missing_hybrid_choices_refused; Dig.printed_mono_hybrid_halves; WardCost.wpay_choice_second	Hybrid spell costs	A spell’s proposed cost uses each selected half, including a generic half, before applying cost reductions. Hybrid symbols in payments outside casting and ward still need coverage.
 107.4f	behaviour	partial	Gm.phy_split	Hybrid symbols and explicit life choices outside casting	The explicit cast splits single-color symbols between mana and life. Ordinary mana payments, including activation, face-up and mana-only ward costs, charge colored mana for each unresolved symbol. See Gm.cast_phy_short and WardCost.ward_phy_short.
 107.4g	none	open		S107-NumbersandSymbols	R110: definition / vocabulary / physical procedure, no machine behaviour
 107.4h	behaviour	proved	SnowCost.payS_short		
@@ -397,7 +397,7 @@ rule	class	status	theorem	needs	note
 118.12b	behaviour	proved	IfYouDo.search_counts		
 118.13	behaviour	partial	CovW2_K03b.hybrid_chosen_half; SpecialLater.withSpecialActionHybrid	S118-Costs	Hybrid and Phyrexian cost selections are implemented for casts and configurable special actions. Activation and resolution payment integration remains partial.
 118.13a	behaviour	partial	CovW2_K03b.hybrid_chosen_half; CovW2_K03b.missing_hybrid_choices_refused	Hybrid spell costs	The announced spell cast validates one choice per hybrid symbol in its selected base cost. Hybrid symbols in activation costs and additional payments still need coverage.
-118.13b	behaviour	open		S118-Costs	W2 open: as 107.4e (costs paid during resolution)
+118.13b	behaviour	partial	WardCost.wpay_choice_second; WardCost.wpay_choice_invalid	S118-Costs	Configured hybrid symbols in a resolving ward cost use the payer’s choice at payment. Other resolving effects and Phyrexian life choices need the same support.
 118.13c	behaviour	partial	SpecialLater.withSpecialActionHybrid; SpecialLater.special_action_phyrexian_mixed_payment	S118-Costs	Configured special actions check hybrid and Phyrexian choices immediately before payment. The normal action pays the selected mana and life, and rejects an unavailable symbol or insufficient life.
 118.14	behaviour	partial	Gm.spellPay_conserves; Gm.spellPay_findHand; FreeCast.markAnyTypeCast	Casting costs	A marked free-cast or lasting exile permission can use mana of any type to pay its final spell cost. Snow still requires mana from a snow source. Ordinary hand casts and other cost paths do not use this permission.
 119.1	behaviour	proved	StartLife.no_player_loses		

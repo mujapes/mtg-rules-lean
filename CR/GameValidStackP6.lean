@@ -287,6 +287,8 @@ def wpstep (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) : WPart → Option 
     | [] => none
   | .manaX _ => none   -- never reached: wpay evaluates (WPart.at) first
   | .lifeX _ => none
+  | .manaChoice _ _ _ => none   -- never reached after evaluation
+  | .unpayable => none
 
 /-- pay the parts in order, each checked against the state the earlier parts left; any failure =
 nothing paid at all. Result: the game after the actions and the pool after the mana -/
@@ -351,6 +353,8 @@ theorem wpstep_payE (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) (p : WPart
       · cases h
   | manaX _ => cases h
   | lifeX _ => cases h
+  | manaChoice _ _ _ => cases h
+  | unpayable => cases h
 
 /-- 614.17b: a prohibited discard offered as a ward cost makes payment fail. -/
 theorem wpay_prohibited_discard (pl src i : Nat) (ps : List WPart) (g : Game) (m : Mana)
