@@ -34,13 +34,20 @@ theorem paid_other (g : Game) (j id : Nat) (h : id ≠ g.fresh) : altPaid (altMa
   have : (id == g.fresh) = false := by simp [h]
   rw [this]
 
+/-- A slot configured on the selected face keeps its condition.
+The inherited Mayhem price occupies a later slot. -/
+theorem printed_alt_gate (R : Rules) (g : Game) (pl j : Nat) (o : GO)
+    (configured : j < (R.alts o.p.name).length) :
+    altGate (ckR R o) g pl o.p.name (some j) = altGate R g pl o.p.name (some j) := by
+  have separate : j ≠ (R.alts o.p.name).length + (ckCosts o .alt).length := by omega
+  simp [altGate, ckR, separate]
+
 /-- THEOREM (601.2b, 702.137a): an alternative cost whose condition fails now: the cast does nothing -/
 theorem castC_alt_gate (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds dv fd (o : GO)
     (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
-    (hc : altGate R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt = false) :
+    (hc : altGate (ckR R o) s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv fd) = s := by
-  have hc' : altGate (ckR R o) s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt = false := hc
-  simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, hc', Bool.and_false, Bool.false_and]
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, hc, Bool.and_false, Bool.false_and]
 
 /-- "if its alternative cost j was paid, e1; otherwise e0" read as the spell id resolves -/
 def altIf (id j : Nat) (e1 e0 : EffI) : EffI :=

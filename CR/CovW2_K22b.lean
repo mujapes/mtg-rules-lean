@@ -158,9 +158,11 @@ opponent of the caster lost life this turn, casting for the spectacle cost does 
 theorem spectacle_gate (isSpec : Nat → Nat → Bool) (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) adds dv fd (o : GO) (j : Nat)
     (hR : R.altOK = KwAltPaid.spectacleOK isSpec) (hs : isSpec o.p.name j = true)
     (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
+    (configured : j < (R.alts o.p.name).length)
     (hn : ¬ ∃ p d, Event.lifeChg p d ∈ KwAltPaid.thisTurn s.cc.c.ps.s.g ∧ p ≠ castPl s.cc.c.ps.s.g s.cc.c.ps.holder i ∧ d < 0) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg (some j) adds dv fd) = s := by
   apply KwAltPaid.castC_alt_gate R ctr cpy dest tgt legal X a s i md x tg (some j) adds dv fd o hd hf
+  rw [KwAltPaid.printed_alt_gate R _ _ j o configured]
   simp only [altGate, hR]
   cases h : KwAltPaid.spectacleOK isSpec s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name j
   · rfl
@@ -177,10 +179,12 @@ freerunning cost does nothing; noncombat damage never opens it -/
 theorem freerunning_gate (isFree : Nat → Nat → Bool) (was : Game → Nat → Nat → Bool) (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) adds dv fd (o : GO) (j : Nat)
     (hR : R.altOK = freerunGate isFree was) (hs : isFree o.p.name j = true)
     (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
+    (configured : j < (R.alts o.p.name).length)
     (hn : ¬ ∃ src pl n, Event.dmgPl src pl n true ∈ s.cc.c.ps.s.g.evs.drop s.cc.c.ps.s.g.tst ∧
         was s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) src = true ∧ 0 < n) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg (some j) adds dv fd) = s := by
   apply KwAltPaid.castC_alt_gate R ctr cpy dest tgt legal X a s i md x tg (some j) adds dv fd o hd hf
+  rw [KwAltPaid.printed_alt_gate R _ _ j o configured]
   simp only [altGate, hR, freerunGate, hs, Bool.not_true, Bool.false_or]
   cases h : KwCondAlt.freerunOK s.cc.c.ps.s.g.evs s.cc.c.ps.s.g.tst (was s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i))
   · rfl
