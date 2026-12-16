@@ -185,4 +185,35 @@ theorem replace_settled (pick : List (Rep ε) → ε → Nat) (rs : List (Rep ε
     (h : (replace pick rs e).1 = some e') : ∀ r ∈ (replace pick rs e).2, r.applies e' = false :=
   replaceF_settled pick _ rs e e' (Nat.le_refl _) h
 
+/-- If each row preserves an event property whenever it produces an event,
+every surviving result of the replacement loop has that property. -/
+theorem replaceF_preserves (pick : List (Rep ε) → ε → Nat) (P : ε → Prop)
+    (fuel : Nat) (rows : List (Rep ε)) (initial result : ε)
+    (holds : P initial)
+    (preserves : ∀ row ∈ rows, ∀ e out, P e → row.rewrite e = some out → P out)
+    (outcome : (replaceF pick fuel rows initial).1 = some result) : P result := by
+  induction fuel generalizing rows initial with
+  | zero =>
+    simp only [replaceF, Option.some.injEq] at outcome
+    exact outcome ▸ holds
+  | succ remaining ih =>
+    simp only [replaceF] at outcome
+    split at outcome
+    · simp only [Option.some.injEq] at outcome
+      exact outcome ▸ holds
+    · rename_i first rest candidates
+      let row := (first :: rest).getD (pick (first :: rest) initial) first
+      have member : row ∈ rows := cands_sub rows initial row (by
+        rw [candidates]
+        exact getD_mem _ _ _ (by simp))
+      change (match row.rewrite initial with
+        | none => (none, rows.filter (fun r : Rep ε => r.tag != row.tag))
+        | some next => replaceF pick remaining (rows.filter (fun r : Rep ε => r.tag != row.tag)) next).1 = some result at outcome
+      cases chosen : row.rewrite initial with
+      | none => simp [chosen] at outcome
+      | some next =>
+        rw [chosen] at outcome
+        exact ih _ _ (preserves row member initial next holds chosen)
+          (fun r hr => preserves r (List.mem_filter.mp hr).1) outcome
+
 end CR

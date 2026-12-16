@@ -36,6 +36,10 @@ theorem wardPay_ctl (R : Rules) (c : CS) : (wardPay R c).ps.s.g.ctleffs = c.ps.s
         induction he with
         | seq _ _ ha hb => exact fun h => h.elim ha hb
         | discard => simp [discardEffect, HasCtl]
+        | discardEnter =>
+          simp [wardDiscardEnter, discardEffect, ReplGame.entE, ReplGame.entX, ReplGame.copyF, HasCtl]
+          intro entrant entered
+          repeat' split <;> simp_all [HasCtl]
         | _ => exact id
       exact (run_ctl_eq e g hp).trans hg) rfl
 

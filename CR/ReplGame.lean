@@ -834,6 +834,53 @@ def discardTrace (g : Game) (card : Nat) : List (Nat × Nat × Nat) :=
 def replacedDiscard (g : Game) (card : Nat) : Option REv :=
   (repl (pickDiscard g card) (discardRows g card) (.move card .hand .graveyard {})).1
 
+private theorem rowRep_keepsHandMove (g : Game) (tag : Nat) (row : RRow)
+    (card : Nat) (dest : Zone) (mods : EntM) (result : REv)
+    (h : (rowRep g tag row).rewrite (.move card .hand dest mods) = some result) :
+    ∃ to updated, result = .move card .hand to updated := by
+  simp only [rowRep, rwT] at h
+  split at h
+  · cases h; exact ⟨_, _, rfl⟩
+  · simp only [rw] at h
+    split at h <;> simp_all only [REv.move.injEq, Option.some.injEq, reduceCtorEq]
+    all_goals exact ⟨_, _, h.symm⟩
+
+/-- Every surviving discard replacement moves the same source card from
+its hand. Replacement rows may change the destination or entry data. -/
+theorem replacedDiscard_source (g : Game) (card : Nat) (result : REv)
+    (outcome : replacedDiscard g card = some result) :
+    ∃ destination mods, result = .move card .hand destination mods := by
+  refine replaceF_preserves (pickDiscard g card)
+    (fun event => ∃ z m, event = REv.move card .hand z m)
+    (discardRows g card).length (discardRows g card) (.move card .hand .graveyard {}) result
+    ⟨_, _, rfl⟩ ?_ outcome
+  intro row member event out shape rewrite
+  obtain ⟨destination, mods, rfl⟩ := shape
+  have normal (present : row ∈ rows g) : ∃ to updated, out = .move card .hand to updated := by
+    rcases List.mem_append.mp present with storedRow | derivedRow
+    · obtain ⟨entry, _, found⟩ := List.mem_filterMap.mp storedRow
+      cases parsed : parse entry.1 with
+      | none => simp [parsed] at found
+      | some data =>
+        simp only [parsed, Option.map_some, Option.some.injEq] at found
+        subst row
+        exact rowRep_keepsHandMove _ _ _ _ _ _ _ rewrite
+    · rcases List.mem_append.mp derivedRow with regeneration | shield
+      · obtain ⟨source, _, rfl⟩ := List.mem_map.mp regeneration
+        cases rewrite
+        exact ⟨_, _, rfl⟩
+      · obtain ⟨source, _, rfl⟩ := List.mem_map.mp shield
+        cases rewrite
+        exact ⟨_, _, rfl⟩
+  unfold discardRows at member
+  split at member
+  · rcases List.mem_append.mp member with ordinary | temporary
+    · exact normal ordinary
+    · simp only [List.mem_singleton] at temporary
+      subst row
+      cases destination <;> cases rewrite <;> exact ⟨_, _, rfl⟩
+  · exact normal member
+
 /-- Classify the result using the replacement effects that actually ran on
 the discard, including madness. -/
 def discardCostEvent (g : Game) (card : Nat) : CostEvent :=
