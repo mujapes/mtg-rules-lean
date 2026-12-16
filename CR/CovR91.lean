@@ -1,5 +1,7 @@
 import CR.RandomLoop
 import CR.GameBlock
+import CR.LinkedLoop
+import CR.KwEventsLoop
 /-!
 # R91: rules on the Game fields added by the R91 hub batch (goad, dstore, blkd) and on the
 existing die input (Game.dieO, CR.RandomLoop). All effects are `.book` (BookOnly) on the real loop.
@@ -48,6 +50,108 @@ nothing but the random counter changes -/
 theorem roll_is_face (s : Nat) (hs : 0 < s) (k : Nat → EffI) (g : Game) (h : DieOK g) :
     (roll s k).run g = (k (face s g)).run (bump g) ∧ 1 ≤ face s g ∧ face s g ≤ s := by
   have := roll_face g h s hs; exact ⟨rfl, this.1, this.2⟩
+
+private def encodeStoredDice (dice : List (Nat × Nat)) : List Nat :=
+  dice.flatMap fun (sides, result) => [sides, result]
+
+private def decodeStoredDice : List Nat → List (Nat × Nat)
+  | sides :: result :: rest => (sides, result) :: decodeStoredDice rest
+  | _ => []
+
+private theorem decode_stored_dice (dice : List (Nat × Nat)) :
+    decodeStoredDice (encodeStoredDice dice) = dice := by
+  induction dice with
+  | nil => rfl
+  | cons die rest ih =>
+    cases die
+    change (_, _) :: decodeStoredDice (encodeStoredDice rest) = (_, _) :: rest
+    exact congrArg _ ih
+
+def linkedStoredDice (g : Game) (object : Nat) (pair : Linked.Pair) : List (Nat × Nat) :=
+  decodeStoredDice (LinkedLoop.refsG object pair g)
+
+private def matchesDicePair (object : Nat) (pair : Linked.Pair) (record : Linked.Rec) : Bool :=
+  record.obj == object && record.pair == pair
+
+def writeLinkedDice (object : Nat) (pair : Linked.Pair) (dice : List (Nat × Nat)) (g : Game) : Game :=
+  { g with links := (g.links.filter (fun record => !matchesDicePair object pair record)) ++
+    (encodeStoredDice dice).map (fun value => Linked.Rec.mk object pair value) }
+
+theorem linked_dice_written (object : Nat) (pair : Linked.Pair) (dice : List (Nat × Nat)) (g : Game) :
+    linkedStoredDice (writeLinkedDice object pair dice g) object pair = dice := by
+  change decodeStoredDice ((((g.links.filter (fun record => !matchesDicePair object pair record)) ++
+    (encodeStoredDice dice).map (fun value => Linked.Rec.mk object pair value)).filter
+    (matchesDicePair object pair)).map Linked.Rec.val) = dice
+  have vanished (record : Linked.Rec) : (matchesDicePair object pair record &&
+      !matchesDicePair object pair record) = false := by cases matchesDicePair object pair record <;> rfl
+  rw [List.filter_append, List.filter_filter]
+  have empty : g.links.filter (fun _ => false) = [] := List.filter_eq_nil_iff.mpr (by simp)
+  have all : (encodeStoredDice dice).filter (fun _ => true) = encodeStoredDice dice :=
+    List.filter_eq_self.mpr (by simp)
+  simp only [vanished]
+  simp [empty, all, List.filter_map, matchesDicePair, List.map_map, Function.comp_def,
+    decode_stored_dice]
+
+theorem linked_dice_other_pair (object : Nat) (pair other : Linked.Pair) (dice : List (Nat × Nat))
+    (g : Game) (distinct : other ≠ pair) :
+    linkedStoredDice (writeLinkedDice object pair dice g) object other = linkedStoredDice g object other := by
+  change decodeStoredDice ((((g.links.filter (fun record => !matchesDicePair object pair record)) ++
+    (encodeStoredDice dice).map (fun value => Linked.Rec.mk object pair value)).filter
+    (matchesDicePair object other)).map Linked.Rec.val) =
+    decodeStoredDice ((g.links.filter (matchesDicePair object other)).map Linked.Rec.val)
+  have disjoint (record : Linked.Rec) :
+      (matchesDicePair object other record && !matchesDicePair object pair record) =
+        matchesDicePair object other record := by
+    by_cases mate : record.pair = other
+    · simp [matchesDicePair, mate, distinct]
+    · simp [matchesDicePair, mate]
+  rw [List.filter_append, List.filter_filter]
+  simp only [disjoint]
+  have unequal : (pair == other) = false := by simp [Ne.symm distinct]
+  have empty : (encodeStoredDice dice).filter (fun _ => false) = [] :=
+    List.filter_eq_nil_iff.mpr (by simp)
+  simp [List.filter_map, matchesDicePair, Function.comp_def, unequal, empty] <;> rfl
+
+/-- 706.8a/c: record the kind and value under the linked ability pair. -/
+def storeLinkedDice (object : Nat) (pair : Linked.Pair) (player sides count : Nat) : EffI :=
+  KwEventsLoop.rollNumbered ⟨sides, count, fun _ => []⟩ player none fun values =>
+    .book (fun g => writeLinkedDice object pair
+      (linkedStoredDice g object pair ++ values.map (fun result => (sides, result.toNat))) g)
+      (fun g => ⟨rfl, Nat.le_refl g.fresh, rfl, rfl, rfl⟩)
+
+private def rerolledLinkedDice (object : Nat) (pair : Linked.Pair) (player : Nat)
+    (indices : List Nat) (g : Game) : Game :=
+  let (cursor, events, dice) := ((linkedStoredDice g object pair).zipIdx).foldl
+    (fun (cursor, events, dice) ((sides, result), index) =>
+      if indices.contains index then
+        let next := g.dieO cursor sides
+        (cursor + 1, .roll player sides next 0 :: events, (sides, next) :: dice)
+      else (cursor, events, (sides, result) :: dice))
+    (g.nRand, [], [])
+  writeLinkedDice object pair dice.reverse { g with nRand := cursor, evs := g.evs ++ events.reverse }
+
+def rerollLinkedDice (object : Nat) (pair : Linked.Pair) (player : Nat) (indices : List Nat) : EffI :=
+  .book (rerolledLinkedDice object pair player indices)
+    (fun g => ⟨rfl, Nat.le_refl g.fresh, rfl, rfl, rfl⟩)
+
+private def storedDiceExample : Game :=
+  { objs := [], pls := []
+    dieO := fun cursor sides => (cursor + sides) % 5 + 1 }
+
+example :
+    let g := writeLinkedDice 9 (.printed 0) [(6, 3), (20, 17), (6, 3)] storedDiceExample
+    let h := writeLinkedDice 9 (.printed 1) [(4, 1)] g
+    let result := (rerollLinkedDice 9 (.printed 0) 2 [2, 0, 2]).run h
+    (linkedStoredDice result 9 (.printed 0), linkedStoredDice result 9 (.printed 1), result.evs) =
+      ([(6, 2), (20, 17), (6, 3)], [(4, 1)], [.roll 2 6 2 0, .roll 2 6 3 0]) := by
+  decide
+
+example :
+    let g := (storeLinkedDice 9 (.printed 0) 2 6 2).run storedDiceExample
+    linkedStoredDice g 9 (.printed 0) = [(6, 2), (6, 3)] := by
+  simp only [storeLinkedDice, KwEventsLoop.roll_numbered_run, EffI.run]
+  rw [linked_dice_written]
+  decide
 
 /-- 706.8a: store the result of a die roll on permanent i: kind of die and value -/
 def storeG (i s r : Nat) (g : Game) : Game := { g with dstore := g.dstore ++ [(i, s, r)] }

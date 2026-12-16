@@ -2527,10 +2527,10 @@ rule	class	status	theorem	needs	note
 706.5	behaviour	proved-guarded	KwEventsLoop.rollForDoubles; KwEventsLoop.rolled_doubles_pair	S706-RollingaDie	Roll two dice and run the doubles bonus only when their results are equal.
 706.6	behaviour	proved-guarded	KwEventsLoop.ignored_roll_is_lowest; KwEventsLoop.roll_numbered_run	S706-RollingaDie	The player chooses a tied lowest die to ignore. The continuation and trigger log receive only the retained dice.
 706.7	behaviour	proved-guarded	CovW4_K34.pd_roll_event; CovW4_K34.pd_effect_roll; KwEventsLoop.planar_roll_pattern	needs planar die (Planechase) roll triggers	Both planar roll paths emit the generic roll event. The numeric-result accessor returns none for the planar die.
-706.8	behaviour	open		S706-RollingaDie	W0b -> W6: single-card mechanics (Celebr-8000 doubles, Centaur of Attention stored results); stored results are Linked ledger notes already (706.8a/b proved)
+706.8	behaviour	proved-guarded	CovR91.storeLinkedDice; CovR91.rerollLinkedDice	S706-RollingaDie	Effects store and reroll any selected set of linked dice on the game.
 706.8a	behaviour	proved	CovR91.store_notes		
 706.8b	behaviour	proved	CovR91.reroll_replaces		
-706.8c	behaviour	open		S706-RollingaDie	W0b -> W6: single-card mechanics (Celebr-8000 doubles, Centaur of Attention stored results); stored results are Linked ledger notes already (706.8a/b proved)
+706.8c	behaviour	proved-guarded	CovR91.linked_dice_written; CovR91.linked_dice_other_pair	S706-RollingaDie	Store both die kind and value under the object and linked ability pair.
 707.1	heading	open		B4	W0 Part B: heading in sentence form, no machine behaviour
 707.2	behaviour	proved	CopyVal.copy_gets		
 707.2a	behaviour	proved	CovW1_K11.wear_fields	B4	W1: colour, keyword bits/params (rules text) copied with the copiable values
