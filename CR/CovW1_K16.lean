@@ -256,9 +256,15 @@ private def siegeDefeatCast : FC :=
     let waiting := pass start
     let window := waiting.cc.c.ps.s
     let resolved := (pass (pass waiting)).cc.c.ps.s.g
+    let countered := window.etg.any fun record =>
+      let erased := eraseU window record.1
+      let c := waiting.cc.c
+      let checked := ((TMove.check 2 0).apply rules { c with ps := { c.ps with s := erased } }).ps.s
+      record.2.1.1 == 0 && erased.stack.isEmpty && (findBf checked.g 0).isNone &&
+        (objById checked.g erased.g.fresh).any (fun o => o.zone == .graveyard && o.p.name == 10)
     (findBf window.g 0).any (fun o => o.p.defense == 0) &&
       window.stack.length == 1 && window.stack.all (fun key => key.1 == 0 && isKT key) &&
-      resolved.objs.any (fun o => o.zone == .exile && o.p.name == 10 &&
+      countered && resolved.objs.any (fun o => o.zone == .exile && o.p.name == 10 &&
         freeTransformedFor resolved 0 o.p.id)
 
 end CR.CovW1_K16
