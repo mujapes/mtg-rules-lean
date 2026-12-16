@@ -88,25 +88,25 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .arrange _ _ _ _ _, h => h
   | .emblem _, h => h
 
-private theorem guardPrimitives_NG (P : Pm → Prop) (controller source : Nat) (keywordAware : Bool) :
-    ∀ parts, NG P (guardPrimitives controller source keywordAware parts)
+private theorem guardPrimitives_NG (P : Pm → Prop) (protector : Game → Nat → Option Nat) (controller source : Nat) (keywordAware : Bool) :
+    ∀ parts, NG P (guardPrimitives protector controller source keywordAware parts)
   | [] => trivial
   | part :: rest => by
-    refine ⟨fun allowed => ?_, guardPrimitives_NG P _ _ _ rest⟩
+    refine ⟨fun allowed => ?_, guardPrimitives_NG P protector _ _ _ rest⟩
     by_cases accepted : allowed = 1 <;> cases keywordAware <;> simp [accepted, NG]
 
-theorem guardEffectPrimitives_NG (P : Pm → Prop) (controller : Nat) :
-    ∀ effect, NG P effect → NG P (guardEffectPrimitives controller effect)
-  | .prims source parts, _ => guardPrimitives_NG P controller source false parts
-  | .primsK source parts, _ => guardPrimitives_NG P controller source true parts
+theorem guardEffectPrimitives_NG (P : Pm → Prop) (protector : Game → Nat → Option Nat) (controller : Nat) :
+    ∀ effect, NG P effect → NG P (guardEffectPrimitives protector controller effect)
+  | .prims source parts, _ => guardPrimitives_NG P protector controller source false parts
+  | .primsK source parts, _ => guardPrimitives_NG P protector controller source true parts
   | .seq left right, h =>
-    ⟨guardEffectPrimitives_NG P controller left h.1, guardEffectPrimitives_NG P controller right h.2⟩
-  | .under e _, h => guardEffectPrimitives_NG P controller e h
+    ⟨guardEffectPrimitives_NG P protector controller left h.1, guardEffectPrimitives_NG P protector controller right h.2⟩
+  | .under e _, h => guardEffectPrimitives_NG P protector controller e h
   | .bind e next, h =>
-    ⟨guardEffectPrimitives_NG P controller e h.1, fun value => guardEffectPrimitives_NG P controller (next value) (h.2 value)⟩
-  | .choose _ _ _ _ _ _ next, h => fun i => guardEffectPrimitives_NG P controller (next i) (h i)
-  | .look _ next, h => fun i => guardEffectPrimitives_NG P controller (next i) (h i)
-  | .lookToken read next, h => fun i => guardEffectPrimitives_NG P controller (next i) (h i)
+    ⟨guardEffectPrimitives_NG P protector controller e h.1, fun value => guardEffectPrimitives_NG P protector controller (next value) (h.2 value)⟩
+  | .choose _ _ _ _ _ _ next, h => fun i => guardEffectPrimitives_NG P protector controller (next i) (h i)
+  | .look _ next, h => fun i => guardEffectPrimitives_NG P protector controller (next i) (h i)
+  | .lookToken read next, h => fun i => guardEffectPrimitives_NG P protector controller (next i) (h i)
   | .book _ _, h | .gen _ _ _ _, h | .lose _, h | .token _, h | .tokenOf _, h | .emblem _, h
   | .control _ _, h | .fromOut _ _ _, h | .leave _ _, h | .first _ _, h | .move _ _, h
   | .tap _ _, h | .animate _, h | .typeC _ _ _ _ _ _ _ _, h | .joinAtk _ _ _, h
@@ -114,8 +114,8 @@ theorem guardEffectPrimitives_NG (P : Pm → Prop) (controller : Nat) :
   | .putOnto _ _, h | .putOntoC _, h | .destroy _ _, h | .sacrifice _ _, h
   | .bottom _ _, h | .arrange _ _ _ _ _, h | .draw _, h => h
 
-theorem rangedReplacement_NG (P : Pm → Prop) (controller : Nat) (effect : EffI) (h : NG P effect) :
-    NG P (rangedReplacement controller effect) :=
-  guardEffectPrimitives_NG P controller _ (replT_NG P _ (guardEffectPrimitives_NG P controller _ h))
+theorem rangedReplacement_NG (P : Pm → Prop) (protector : Game → Nat → Option Nat) (controller : Nat) (effect : EffI) (h : NG P effect) :
+    NG P (rangedReplacement protector controller effect) :=
+  guardEffectPrimitives_NG P protector controller _ (replT_NG P _ (guardEffectPrimitives_NG P protector controller _ h))
 
 end CR.ReplKeep

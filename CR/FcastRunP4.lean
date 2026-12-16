@@ -154,7 +154,7 @@ theorem effLoop_NG (R : Rules) (hctx : ∀ ap np k e, NG P e → NG P (R.effCtx 
     unfold effLoop replaceLoopEffect
     split
     · exact ReplKeep.replT_NG P _ safe
-    · exact ReplKeep.rangedReplacement_NG P _ _ safe
+    · exact ReplKeep.rangedReplacement_NG P _ _ _ safe
   unfold effLoop0; split
   · exact cascLoop_NG _ _ _ _ hP
   refine hctx _ _ _ _ ?_

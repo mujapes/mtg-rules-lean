@@ -354,6 +354,27 @@ theorem prevention_outside_range (g : Game) (tag : Nat) (row : ReplGame.RRow) (e
   limited.pls.map (·.life) == [22, 20, 20, 20] &&
     unbounded.pls.map (·.life) == [22, 20, 19, 20]
 
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let battle := { triggerObserver 13 2 with
+    p.ctype := 2 ^ SB.CT.battle, p.siege := true, p.defense := 5 }
+  let game := withCombatRanges
+    { objs := battle :: observerBoard.objs, pls := List.replicate 5 player, fresh := 14 }
+    (fun _ => some 1)
+  let entry := (10, 2)
+  let state (protector : Nat) : GameValidAll.FC :=
+    { pos := ⟨1, 0, .main1⟩
+      cc := { prot := fun battle => if battle == 13 then some protector else none
+              c := { pools := List.replicate 5 {}
+                     ps := { active := 0, holder := 0, passes := 0
+                             s := { g := game, stack := [entry], etg := [(1, entry, [])]
+                                    eControllers := [(1, 0)] } } } } }
+  let damage := EffI.prims 10 [.dmg 13 2]
+  let near := (GameValidAll.replaceLoopEffect (state 1) entry damage).run game
+  let far := (GameValidAll.replaceLoopEffect (state 3) entry damage).run game
+  (objById near 13).map (·.p.defense) == some 3 &&
+    (objById far 13).map (·.p.defense) == some 5
+
 /-- 801.14: the players who lose when pl "wins": opponents within pl's range -/
 def winWho (M : MP) (n pl : Nat) (g : Game) : List Nat :=
   (List.range g.pls.length).filter fun q => q != pl && M.team q != M.team pl && inR M n g pl q

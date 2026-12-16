@@ -162,7 +162,7 @@ theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n 
     unfold effLoop replaceLoopEffect
     split
     · exact ReplKeep.replT_seat n _ safe
-    · exact ReplKeep.rangedReplacement_seat n _ _ safe
+    · exact ReplKeep.rangedReplacement_seat n _ _ _ safe
   unfold effLoop0; split
   · exact cascLoop_seatOK _ _ _ _
   refine hR.2.2.2.1 _ _ _ _ ?_

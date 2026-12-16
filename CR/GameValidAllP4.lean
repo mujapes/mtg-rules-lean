@@ -511,7 +511,7 @@ applies the resolving controller's range to the primitive instructions. -/
 def replaceLoopEffect (s : FC) (key : Nat × Nat) (effect : EffI) : EffI :=
   match effectRangeController s key with
   | none => ReplGame.replT effect
-  | some controller => ReplGame.rangedReplacement controller effect
+  | some controller => ReplGame.rangedReplacement (fun g => protNow g s.cc.prot) controller effect
 
 theorem replaceLoopEffect_without_range (s : FC) (key : Nat × Nat) (effect : EffI)
     (unlimited : effectRangeController s key = none) :

@@ -67,25 +67,25 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .arrange _ _ _ _ _, h => h
   | .emblem _, h => h
 
-private theorem guardPrimitives_seat (n : Nat) (controller source : Nat) (keywordAware : Bool) :
-    ∀ parts, (guardPrimitives controller source keywordAware parts).seatOK n
+private theorem guardPrimitives_seat (n : Nat) (protector : Game → Nat → Option Nat) (controller source : Nat) (keywordAware : Bool) :
+    ∀ parts, (guardPrimitives protector controller source keywordAware parts).seatOK n
   | [] => trivial
   | part :: rest => by
-    refine ⟨fun allowed => ?_, guardPrimitives_seat n _ _ _ rest⟩
+    refine ⟨fun allowed => ?_, guardPrimitives_seat n protector _ _ _ rest⟩
     by_cases accepted : allowed = 1 <;> cases keywordAware <;> simp [accepted, EffI.seatOK]
 
-theorem guardEffectPrimitives_seat (n : Nat) (controller : Nat) :
-    ∀ effect, effect.seatOK n → (guardEffectPrimitives controller effect).seatOK n
-  | .prims source parts, _ => guardPrimitives_seat n controller source false parts
-  | .primsK source parts, _ => guardPrimitives_seat n controller source true parts
+theorem guardEffectPrimitives_seat (n : Nat) (protector : Game → Nat → Option Nat) (controller : Nat) :
+    ∀ effect, effect.seatOK n → (guardEffectPrimitives protector controller effect).seatOK n
+  | .prims source parts, _ => guardPrimitives_seat n protector controller source false parts
+  | .primsK source parts, _ => guardPrimitives_seat n protector controller source true parts
   | .seq left right, h =>
-    ⟨guardEffectPrimitives_seat n controller left h.1, guardEffectPrimitives_seat n controller right h.2⟩
-  | .under e _, h => ⟨guardEffectPrimitives_seat n controller e h.1, h.2⟩
+    ⟨guardEffectPrimitives_seat n protector controller left h.1, guardEffectPrimitives_seat n protector controller right h.2⟩
+  | .under e _, h => ⟨guardEffectPrimitives_seat n protector controller e h.1, h.2⟩
   | .bind e next, h =>
-    ⟨guardEffectPrimitives_seat n controller e h.1, fun value => guardEffectPrimitives_seat n controller (next value) (h.2 value)⟩
-  | .choose _ _ _ _ _ _ next, h => fun i => guardEffectPrimitives_seat n controller (next i) (h i)
-  | .look _ next, h => fun i => guardEffectPrimitives_seat n controller (next i) (h i)
-  | .lookToken read next, h => fun i => guardEffectPrimitives_seat n controller (next (read i)) (h i)
+    ⟨guardEffectPrimitives_seat n protector controller e h.1, fun value => guardEffectPrimitives_seat n protector controller (next value) (h.2 value)⟩
+  | .choose _ _ _ _ _ _ next, h => fun i => guardEffectPrimitives_seat n protector controller (next i) (h i)
+  | .look _ next, h => fun i => guardEffectPrimitives_seat n protector controller (next i) (h i)
+  | .lookToken read next, h => fun i => guardEffectPrimitives_seat n protector controller (next (read i)) (h i)
   | .book _ _, h | .gen _ _ _ _, h | .lose _, h | .token _, h | .tokenOf _, h | .emblem _, h
   | .control _ _, h | .fromOut _ _ _, h | .leave _ _, h | .first _ _, h | .move _ _, h
   | .tap _ _, h | .animate _, h | .typeC _ _ _ _ _ _ _ _, h | .joinAtk _ _ _, h
@@ -93,8 +93,8 @@ theorem guardEffectPrimitives_seat (n : Nat) (controller : Nat) :
   | .putOnto _ _, h | .putOntoC _, h | .destroy _ _, h | .sacrifice _ _, h
   | .bottom _ _, h | .arrange _ _ _ _ _, h | .draw _, h => h
 
-theorem rangedReplacement_seat (n : Nat) (controller : Nat) (effect : EffI) (h : effect.seatOK n) :
-    (rangedReplacement controller effect).seatOK n :=
-  guardEffectPrimitives_seat n controller _ (replT_seat n _ (guardEffectPrimitives_seat n controller _ h))
+theorem rangedReplacement_seat (n : Nat) (protector : Game → Nat → Option Nat) (controller : Nat) (effect : EffI) (h : effect.seatOK n) :
+    (rangedReplacement protector controller effect).seatOK n :=
+  guardEffectPrimitives_seat n protector controller _ (replT_seat n _ (guardEffectPrimitives_seat n protector controller _ h))
 
 end CR.ReplKeep

@@ -472,44 +472,45 @@ def replT : EffI → EffI
   | .lookToken r k => .lookToken r (fun i => replT (k i))
   | e => e
 
-private def primitiveObjectInRange (g : Game) (controller id : Nat) : Bool :=
+private def primitiveObjectInRange (g : Game) (protector : Nat → Option Nat) (controller id : Nat) : Bool :=
   (objById g id).any fun o =>
-    o.p.hasType SB.CT.battle || combatSeatInRange g controller o.p.ctrl
+    combatSeatInRange g controller o.p.ctrl ||
+      (o.p.hasType SB.CT.battle && (protector id).any (combatSeatInRange g controller))
 
 /-- 801.10/801.13a: test the recipient of a primitive against the
 effect controller's range. A battle may also be reached through its protector. -/
-def primitiveRecipientInRange (g : Game) (controller : Nat) : Prim → Bool
+def primitiveRecipientInRange (g : Game) (protector : Nat → Option Nat) (controller : Nat) : Prim → Bool
   | .dmgPl player _ _ | .life player _ | .poison player _ =>
     combatSeatInRange g controller player
   | .dmg id _ | .plus id _ | .minus id _ | .ctr id _ _ | .unctr id _ _
-  | .loy id _ | .heal id _ => primitiveObjectInRange g controller id
+  | .loy id _ | .heal id _ => primitiveObjectInRange g protector controller id
 
-def guardPrimitives (controller source : Nat) (keywordAware : Bool) : List Prim → EffI
+def guardPrimitives (protector : Game → Nat → Option Nat) (controller source : Nat) (keywordAware : Bool) : List Prim → EffI
   | [] => .prims source []
   | part :: rest =>
-    .seq (.look (fun g => if primitiveRecipientInRange g controller part then 1 else 0)
+    .seq (.look (fun g => if primitiveRecipientInRange g (protector g) controller part then 1 else 0)
       (fun allowed => if allowed = 1 then
         if keywordAware then .primsK source [part] else .prims source [part]
-      else .prims source [])) (guardPrimitives controller source keywordAware rest)
+      else .prims source [])) (guardPrimitives protector controller source keywordAware rest)
 
 /-- Range is checked as each primitive executes, including primitives
 chosen by effect continuations and those written by replacement effects. -/
-def guardEffectPrimitives (controller : Nat) : EffI → EffI
-  | .prims source parts => guardPrimitives controller source false parts
-  | .primsK source parts => guardPrimitives controller source true parts
-  | .seq left right => .seq (guardEffectPrimitives controller left) (guardEffectPrimitives controller right)
-  | .under effect player => .under (guardEffectPrimitives controller effect) player
-  | .bind effect next => .bind (guardEffectPrimitives controller effect) (fun result => guardEffectPrimitives controller (next result))
+def guardEffectPrimitives (protector : Game → Nat → Option Nat) (controller : Nat) : EffI → EffI
+  | .prims source parts => guardPrimitives protector controller source false parts
+  | .primsK source parts => guardPrimitives protector controller source true parts
+  | .seq left right => .seq (guardEffectPrimitives protector controller left) (guardEffectPrimitives protector controller right)
+  | .under effect player => .under (guardEffectPrimitives protector controller effect) player
+  | .bind effect next => .bind (guardEffectPrimitives protector controller effect) (fun result => guardEffectPrimitives protector controller (next result))
   | .choose player key optional fallback count valid next =>
-    .choose player key optional fallback count valid (fun selected => guardEffectPrimitives controller (next selected))
-  | .look read next => .look read (fun result => guardEffectPrimitives controller (next result))
-  | .lookToken read next => .lookToken read (fun result => guardEffectPrimitives controller (next result))
+    .choose player key optional fallback count valid (fun selected => guardEffectPrimitives protector controller (next selected))
+  | .look read next => .look read (fun result => guardEffectPrimitives protector controller (next result))
+  | .lookToken read next => .lookToken read (fun result => guardEffectPrimitives protector controller (next result))
   | effect => effect
 
 /-- First guard the original instruction, then check any replacement
 output against the same controller's range. -/
-def rangedReplacement (controller : Nat) (effect : EffI) : EffI :=
-  guardEffectPrimitives controller (replT (guardEffectPrimitives controller effect))
+def rangedReplacement (protector : Game → Nat → Option Nat) (controller : Nat) (effect : EffI) : EffI :=
+  guardEffectPrimitives protector controller (replT (guardEffectPrimitives protector controller effect))
 
 /-- the lowest tier among the rows applying to event e (none applies: 5, the tier of an ordinary replacement) -/
 def lowTier (g : Game) (e : REv) : Nat := ((cands (rows g) e).head?.map (·.tier)).getD 5
