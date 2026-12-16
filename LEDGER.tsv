@@ -1049,12 +1049,12 @@ rule	class	status	theorem	needs	note
 602.1b	behaviour	open		S602-ActivatingActivatedAbilities	W2 open: activation instructions after the colon (who may activate, when, cost aspects): Ab fields cover cost/timing (sorc, perTurn, W2b actWhen); "which players can activate" not modelled (only the controller)
 602.1c	behaviour	proved-guarded	ActOnStack.activation_requires_slot; ActOnStack.mana_activation_requires_slot	S602-ActivatingActivatedAbilities	Ordinary and mana activation reject missing entries in their activated ability tables. Triggered and static ability tables supply no activation slots.
 602.1d	none	open			
-602.1e	behaviour	open		S602-ActivatingActivatedAbilities	W2 open: modifications of "activation cost" applying to the total cost: actCost has power-up only; no generic activation-cost modifier
+602.1e	behaviour	partial	ActOnStack.activation_payment_uses_adjusted_total	S602-ActivatingActivatedAbilities	Configured mana increases and reductions affect the total before the engine applies permission to spend mana as though it were any type. Other payment permissions and nonmana modifications remain open.
 602.2	behaviour	proved	GameActivate.act_one		
 602.2a	behaviour	proved	ActOnStack.act_top		
 602.2b	behaviour	proved	EtgRunP1.preAct_er		
-602.3	behaviour	open		S602-ActivatingActivatedAbilities	W2 open: as 601.7 for activations (no chooser seat)
-602.3a	behaviour	open		S602-ActivatingActivatedAbilities	W2 open: as 602.3
+602.3	behaviour	partial	ActTargetInst.activation_uses_selected_opponent_targets	S602-ActivatingActivatedAbilities	A configured activation accepts targets only from the eligible opponent selected by its controller for the current proposal. Mode selection and other delegated choices remain open.
+602.3a	behaviour	partial	ActTargetInst.activation_uses_selected_opponent_targets	S602-ActivatingActivatedAbilities	A configured activation accepts targets only from the eligible opponent selected by its controller for the current proposal. Mode selection and other delegated choices remain open.
 602.3b	behaviour	open		S602-ActivatingActivatedAbilities	W2 open: as 602.3
 602.4	behaviour	proved	CovW3_W2a.resolve_ignores_costs	S602-ActivatingActivatedAbilities	W2 open: cost-altering activation doesn't affect spells already on the stack: costs are paid at cast (castC) so later changes cannot reach them; statement not written | W3 warm-up: the effect any stack entry resolves with (effLoop / rulesC) does not read the cost data, so cost changes after the entry was put on the stack change nothing (proof by the definition of the loop's resolution table)
 602.5	behaviour	proved	CovR95a.prohibited_not_begun		

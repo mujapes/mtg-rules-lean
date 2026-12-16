@@ -102,4 +102,35 @@ theorem instant_timing (a : Ab) (m own empty : Bool) (hs : a.sorc = false) (hl :
     mayCast (a.sorc || a.loy.isSome) m own empty = true := by
   simp [mayCast, hs, hl]
 
+/-- A resolved effect can register payment terms for subsequent
+activations without changing an ability that is already on the stack. -/
+def activationManaEffect (source slot payer : Option Nat) (terms : ActivationManaTerms)
+    (untilCleanup : Bool) : EffI :=
+  .book (fun g => installActivationManaTerms g source slot payer terms
+    (if untilCleanup then some g.cleanups else none))
+    (fun g => ⟨rfl, Nat.le_refl g.fresh, rfl, rfl, rfl⟩)
+
+private def activationManaExample (pool : Mana) : CS :=
+  let card : SB.Perm :=
+    { id := 1, ctrl := 0, name := 15, tough := 0, damage := 0, dt := false, legend := false }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let g : Game :=
+    { objs := [{ zone := .battlefield, p := card }]
+      pls := [player], fresh := 2, evs := [.zone 0 1 .hand .battlefield] }
+  let effect := activationManaEffect (some 1) (some 0) (some 0) ⟨3, 1, true⟩ false
+  { ps := { s := { g := effect.run g }, active := 0, holder := 0, passes := 0 }, pools := [pool] }
+
+private def activationManaAbility : Ab :=
+  { mana := ⟨{ u := 1 }, 1, 0, {}⟩, pup := some ⟨{}, 2, 0, {}⟩ }
+
+theorem activation_payment_uses_adjusted_total :
+    let ability := fun (_ : GO) => [activationManaAbility]
+    let short := activationManaExample { r := 1 }
+    let exactPool := activationManaExample { r := 2 }
+    let refused := activate ability true short 0 1 0
+    let paid := activate ability true exactPool 0 1 0
+    refused.ps.s.stack = [] ∧ refused.pools = [{ r := 1 }] ∧
+      paid.ps.s.stack = [(1, 1)] ∧ paid.pools = [{}] := by
+  decide
+
 end CR.ActOnStack

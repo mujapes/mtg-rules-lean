@@ -65,7 +65,12 @@ by
         have ha' : (actBlocked R s mv ||
             actTgtBad legal (actTg (tgtC s tgt) tg) s.cc.c.ps.s.g mv ||
             actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) tg) mv ||
-            moveCostProhibited R s.cc.c.ps.s.g mv) = false := by simpa using hb
+            moveCostProhibited R s.cc.c.ps.s.g mv) = false := by
+          have normalized : ((actBlocked R s mv || actTgtBad legal (actTg (tgtC s tgt) tg) s.cc.c.ps.s.g mv ||
+              actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) tg) mv ||
+              moveCostProhibited R s.cc.c.ps.s.g mv) || actOpponentChoiceBad s (actTg (tgtC s tgt) tg) mv) = false := by
+            simpa using hb
+          exact (Bool.or_eq_false_iff.mp normalized).1
         exact trans (hg _ _ _ _) (hp mv tg (Bool.or_eq_false_iff.mp ha').1)
     | land j =>
       dsimp only

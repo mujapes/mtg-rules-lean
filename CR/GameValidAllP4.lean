@@ -990,6 +990,61 @@ def actTargetCountOK (R : Rules) (name ability count : Nat) : Bool :=
 
 /-- 602.2b: refuse a target count outside the ability's range or a
 repeated target within one instance of the word "target". -/
+def activationOpponentTag : Nat := 199
+
+private def activationOpponentRow (g : Game) (row : List Int) : Game :=
+  { g with ext := fun tag => if tag = activationOpponentTag then row :: g.ext tag else g.ext tag }
+
+/-- 602.3: the printed activation delegates target selection. -/
+def markActivationOpponentTargets (g : Game) (name slot : Nat) : Game :=
+  activationOpponentRow g [0, (name : Int), (slot : Int)]
+
+private def activationOpponentEligible (g : Game) (controller opponent : Nat) : Bool :=
+  opposingTeam g controller opponent && liveP g opponent && combatSeatInRange g controller opponent
+
+/-- The controller selects an opponent for this proposal. A later
+selection supersedes submitted targets for an earlier proposal. -/
+def chooseActivationOpponent (g : Game) (entry controller source slot opponent : Nat) : Game :=
+  if activationOpponentEligible g controller opponent then
+    activationOpponentRow g [1, Int.ofNat (g.ext activationOpponentTag).length,
+      (entry : Int), (controller : Int), (source : Int), (slot : Int), (opponent : Int)]
+  else g
+
+private def activationOpponent (g : Game) (entry controller source slot : Nat) : Option (Nat × Nat) :=
+  (g.ext activationOpponentTag).findSome? fun
+    | [1, proposal, uid, payer, object, index, chooser] =>
+      if uid == (entry : Int) && payer == (controller : Int) &&
+        object == (source : Int) && index == (slot : Int) then some (proposal.toNat, chooser.toNat) else none
+    | _ => none
+
+/-- Only the selected live opponent can submit targets for a pending
+proposal. The targets still go through the normal legality checks. -/
+def submitActivationOpponentTargets (g : Game) (entry controller source slot opponent : Nat)
+    (targets : List Tgt) : Game :=
+  match activationOpponent g entry controller source slot with
+  | some (proposal, chooser) =>
+    if chooser == opponent && activationOpponentEligible g controller opponent then
+      activationOpponentRow g ([2, (proposal : Int)] ++ targets.map (fun target => (castTargetCode target : Int)))
+    else g
+  | none => g
+
+def activationOpponentTargetsOK (g : Game) (entry controller source name slot : Nat)
+    (targets : List Tgt) : Bool :=
+  !(g.ext activationOpponentTag).contains [0, (name : Int), (slot : Int)] ||
+    (activationOpponent g entry controller source slot).any fun (proposal, opponent) =>
+      activationOpponentEligible g controller opponent &&
+        ((g.ext activationOpponentTag).findSome? fun
+          | 2 :: key :: targets => if key == (proposal : Int) then some targets else none
+          | _ => none) == some (targets.map fun target => (castTargetCode target : Int))
+
+def actOpponentChoiceBad (s : FC) (tgt : (Nat × Nat) → List Tgt) : Move → Bool
+  | .act player source slot _ =>
+    let waiting := s.cc.c.ps.s
+    let g := waiting.g
+    ((findBf g source).orElse (fun _ => findHG g player source)).any fun o =>
+      !activationOpponentTargetsOK g waiting.efresh player source (l1 g o.p).name slot (tgt (source, 2 * slot + 1))
+  | _ => false
+
 def actGrpBad (R : Rules) (g : Game) (tgt : (Nat × Nat) → List Tgt) : Move → Bool
   | .act pl src k _ =>
     match (findBf g src).orElse (fun _ => findHG g pl src) with
@@ -1303,7 +1358,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       turnNo := if newTurn then s.turnNo + 1 else s.turnNo }       -- 502.2/103.8: the counts start over each turn (lands: Game.tlands, reset by the turn transition)
   else match i with
     | .m mv tg =>
-      if actBlocked R s mv || actTgtBad legal (actTg (tgtC s tgt) tg) s.cc.c.ps.s.g mv || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) tg) mv || moveCostProhibited R s.cc.c.ps.s.g mv then s else                                                -- 602.5b
+      if actBlocked R s mv || actTgtBad legal (actTg (tgtC s tgt) tg) s.cc.c.ps.s.g mv || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) tg) mv || moveCostProhibited R s.cc.c.ps.s.g mv ||
+          actOpponentChoiceBad s (actTg (tgtC s tgt) tg) mv then s else                                                -- 602.5b
       let s1 := preAct s (actTg (tgtC s tgt) tg) mv
       let r := { s1 with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X ap (.t (.base mv)) s1.cc }; { r with casts := s.casts + newCasts ap mv s.cc.c.ps.s.g r.cc.c.ps.s.g, acts := recAct s r mv }
     | .attack as => if s.pos.step = .attackers ∧ attackProposalOK R.table.n s as = true then cm (.attackAt ap as) else s      -- 508.1

@@ -74,8 +74,41 @@ def chosenActivationX (s : WG) (player src slot : Nat) (a : Ab) : Nat :=
 private def activationManaX (s : WG) (player src slot : Nat) (a : Ab) : Cost :=
   { a.mana with generic := a.mana.generic + a.xMana * chosenActivationX s player src slot a }
 
+/-- Configured changes to the mana part of an activated ability's cost. -/
+structure ActivationManaTerms where
+  increase : Nat := 0
+  reduction : Nat := 0
+  anyType : Bool := false
+
+def activationManaTag : Nat := 198
+
+/-- A missing source, slot, or payer matches every value. The time
+column is the last cleanup count in which the modifier is active. -/
+def installActivationManaTerms (g : Game) (source slot payer : Option Nat)
+    (terms : ActivationManaTerms) (through : Option Nat) : Game :=
+  let encode := fun id : Option Nat => (id.map Int.ofNat).getD (-1)
+  let row := [encode source, encode slot, encode payer, (terms.increase : Int),
+    (terms.reduction : Int), if terms.anyType then 1 else 0, encode through]
+  { g with ext := fun tag => if tag = activationManaTag then g.ext tag ++ [row] else g.ext tag }
+
+def activationManaTerms (g : Game) (player source slot : Nat) : ActivationManaTerms :=
+  (g.ext activationManaTag).foldl (fun terms row =>
+    match row with
+    | [sourceId, slotId, payer, increase, reduction, anyType, through] =>
+      let selects := fun (selector : Int) (actual : Nat) =>
+        decide (selector < 0) || selector == (actual : Int)
+      if selects sourceId source && selects slotId slot && selects payer player && lsLive g through then
+        ⟨terms.increase + increase.toNat, terms.reduction + reduction.toNat, terms.anyType || anyType != 0⟩
+      else terms
+    | _ => terms) {}
+
+private def adjustActivationMana (terms : ActivationManaTerms) (cost : Cost) : Cost :=
+  let reduced := totalCost cost 0 terms.reduction
+  if terms.anyType then anyTypeCost reduced else reduced
+
 def handActivationCost (s : WG) (player src slot : Nat) (a : Ab) : Cost :=
-  activationManaX s player src slot a
+  let terms := activationManaTerms s.g player src slot
+  adjustActivationMana terms (totalCost (activationManaX s player src slot a) terms.increase 0)
 
 /-- Record a paid variable value by fresh stack-entry id. -/
 def recordActivationX (s : WG) (player src slot : Nat) (a : Ab) : List (Nat × Nat) :=
@@ -484,7 +517,9 @@ def actCost (g : Game) (src : Nat) (a : Ab) : Cost :=
 /-- Add the selected generic mana to the ability's base cost before
 checking any cost reduction. -/
 def battlefieldActivationCost (s : WG) (player src slot : Nat) (a : Ab) : Cost :=
-  actCost s.g src { a with mana := activationManaX s player src slot a }
+  let terms := activationManaTerms s.g player src slot
+  let increased := totalCost (activationManaX s player src slot a) terms.increase 0
+  adjustActivationMana terms (actCost s.g src { a with mana := increased })
 
 /-- 702.184a (R31): the activation remembers which creatures its crew-type cost tapped (station reads
 the tapped creature's power as it resolves) -/

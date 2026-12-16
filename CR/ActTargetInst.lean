@@ -64,4 +64,28 @@ theorem act_count_refused (R ctr cpy dest tgt legal X a) (s : FC) (pl src k : Na
     simp [actGrpBad, actTg, hf, hc]
   simp [fcstep, hd, hbad]
 
+theorem activation_rejects_wrong_opponent_targets (R ctr cpy dest tgt legal X a)
+    (s : FC) (player source slot : Nat) (costObjects : List Nat) (targets : Option (List Tgt))
+    (priority : s.cc.c.ps.stepDone = false)
+    (wrong : actOpponentChoiceBad s (actTg (tgtC s tgt) targets) (.act player source slot costObjects) = true) :
+    fcstep R ctr cpy dest tgt legal X a s (.m (.act player source slot costObjects) targets) = s := by
+  simp [fcstep, priority, wrong]
+
+theorem activation_uses_selected_opponent_targets :
+    let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+    let source : SB.Perm :=
+      { id := 0, ctrl := 0, name := 9, tough := 2, damage := 0, dt := false, legend := false }
+    let game : Game := { objs := [{ zone := .battlefield, p := source }], pls := [player, player, player], fresh := 1 }
+    let marked := markActivationOpponentTargets game 9 0
+    let pending := chooseActivationOpponent marked 5 0 0 0 2
+    let wrongPlayer := submitActivationOpponentTargets pending 5 0 0 0 1 [.pl 1]
+    let selected := submitActivationOpponentTargets pending 5 0 0 0 2 [.pl 1]
+    let changedOpponent := chooseActivationOpponent selected 5 0 0 0 1
+    activationOpponentTargetsOK wrongPlayer 5 0 0 9 0 [.pl 1] = false ∧
+      activationOpponentTargetsOK selected 5 0 0 9 0 [.pl 1] = true ∧
+      activationOpponentTargetsOK selected 5 0 0 9 0 [.pl 2] = false ∧
+      activationOpponentTargetsOK changedOpponent 5 0 0 9 0 [.pl 1] = false ∧
+      activationOpponentTargetsOK selected 6 0 0 9 0 [.pl 1] = false := by
+  decide
+
 end CR.ActTargetInst
