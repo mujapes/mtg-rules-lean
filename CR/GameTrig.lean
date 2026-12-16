@@ -140,7 +140,7 @@ theorem ktEvents_live_teammate (g : Game) (t : KT) (step active pl : Nat)
     simp [ktEvents, hs, ht, hm, he, ha]
 
 def ktChunk (g : Game) (e : Event) (o : GO) (j : Nat) (t : KT) : List (Waiting (Nat × Nat)) :=
-  let events := ktEvents g t e
+  let events := (ktEvents g t e).filter (triggerEventInRange g o)
   let view := g.view
   let ctrl := trigCtl o
   ((kwP6 g o).filter (fun v => v.1 == t.flag)).flatMap fun v =>

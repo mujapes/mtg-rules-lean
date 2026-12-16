@@ -53,25 +53,25 @@ theorem kt_fires_for_event (g : Game) (e ev : Event) (o : GO)
     (ho : o ∈ g.objs) (hd : downNow g o.p.id = false) (visible : triggerFacePublic g o = true)
     (j : Nat) (t : KT) (ht : g.kwT[j]? = some t) (hz : o.zone = t.zone)
     (p : Nat) (hp : (t.flag, p) ∈ kwP6 g o) (x : Nat)
-    (he : ev ∈ ktEvents g t e) (hx : t.pat g.view o p ev = some x) :
+    (he : ev ∈ ktEvents g t e) (within : triggerEventInRange g o ev = true) (hx : t.pat g.view o p ev = some x) :
     (⟨trigCtl o, (o.p.id, kwKey j p (trigCtl o) x)⟩ : Waiting (Nat × Nat)) ∈ ktFires g e := by
   refine (kt_chunk_sub g e o ho hd visible j t ht hz).subset ?_
   unfold chunk ktChunk
   refine List.mem_flatMap.mpr ⟨(t.flag, p), List.mem_filter.mpr ⟨hp, by simp⟩, ?_⟩
-  exact List.mem_filterMap.mpr ⟨ev, he, by simp [hx]⟩
+  exact List.mem_filterMap.mpr ⟨ev, List.mem_filter.mpr ⟨he, within⟩, by simp [hx]⟩
 
 theorem kt_fires_mem (g : Game) (e : Event) (o : GO) (ho : o ∈ g.objs) (hd : downNow g o.p.id = false) (visible : triggerFacePublic g o = true)
     (j : Nat) (t : KT) (ht : g.kwT[j]? = some t) (hz : o.zone = t.zone) (p : Nat) (hp : (t.flag, p) ∈ kwP6 g o)
-    (x : Nat) (hx : t.pat g.view o p e = some x) :
+    (x : Nat) (hx : t.pat g.view o p e = some x) (within : triggerEventInRange g o e = true) :
     (⟨trigCtl o, (o.p.id, kwKey j p (trigCtl o) x)⟩ : Waiting (Nat × Nat)) ∈ ktFires g e :=
-  kt_fires_for_event g e e o ho hd visible j t ht hz p hp x (ktEvents_self g t e) hx
+  kt_fires_for_event g e e o ho hd visible j t ht hz p hp x (ktEvents_self g t e) within hx
 
 /-- THEOREM (702.1, 603.2, 708.2a, 113.6k): EXACTLY these trigger: every trigger of the table
 collector comes from a keyword instance of a row's flag on a face-up object in the row's zone whose
 condition matched the event -/
 theorem kt_fires_iff (g : Game) (e : Event) (w : Waiting (Nat × Nat)) :
     w ∈ ktFires g e ↔ ∃ o ∈ g.objs, downNow g o.p.id = false ∧ triggerFacePublic g o = true ∧ ∃ j t, g.kwT[j]? = some t ∧ o.zone = t.zone ∧
-      ∃ p, (t.flag, p) ∈ kwP6 g o ∧ ∃ ev ∈ ktEvents g t e, ∃ x,
+      ∃ p, (t.flag, p) ∈ kwP6 g o ∧ ∃ ev ∈ ktEvents g t e, triggerEventInRange g o ev = true ∧ ∃ x,
         t.pat g.view o p ev = some x ∧ w = ⟨trigCtl o, (o.p.id, kwKey j p (trigCtl o) x)⟩ := by
   constructor
   · intro hw
@@ -94,39 +94,41 @@ theorem kt_fires_iff (g : Game) (e : Event) (w : Waiting (Nat × Nat)) :
           unfold ktChunk at hw
           obtain ⟨v, hv, hw⟩ := List.mem_flatMap.mp hw
           obtain ⟨ev, he, hw⟩ := List.mem_filterMap.mp hw
+          obtain ⟨he, within⟩ := List.mem_filter.mp he
           obtain ⟨hv, hf⟩ := List.mem_filter.mp hv
           have hf : v.1 = t.flag := by simpa using hf
           cases hx : t.pat g.view o v.2 ev with
           | none => simp [hx] at hw
           | some x =>
             simp only [hx, Option.map_some, Option.some.injEq] at hw
-            exact ⟨o, ho, hd, visible, j, t, ht, hz, v.2, by rw [← hf]; exact hv, ev, he, x, hx, hw.symm⟩
+            exact ⟨o, ho, hd, visible, j, t, ht, hz, v.2, by rw [← hf]; exact hv, ev, he, within, x, hx, hw.symm⟩
         · have : (o.zone == t.zone) = false := by simpa using hz
           simp [this] at hw
     · simp [hd] at hw
-  · rintro ⟨o, ho, hd, visible, j, t, ht, hz, p, hp, ev, he, x, hx, rfl⟩
-    exact kt_fires_for_event g e ev o ho hd visible j t ht hz p hp x he hx
+  · rintro ⟨o, ho, hd, visible, j, t, ht, hz, p, hp, ev, he, within, x, hx, rfl⟩
+    exact kt_fires_for_event g e ev o ho hd visible j t ht hz p hp x he within hx
 
 /-- A registered keyword trigger only observes a source whose face is
 visible to all players. -/
 theorem kt_public_source (g : Game) (e : Event) (w : Waiting (Nat × Nat)) (hw : w ∈ ktFires g e) :
     ∃ o ∈ g.objs, triggerFacePublic g o = true ∧ w.ab.1 = o.p.id := by
-  obtain ⟨o, ho, _, visible, _, _, _, _, _, _, _, _, _, _, rfl⟩ := (kt_fires_iff g e w).mp hw
+  obtain ⟨o, ho, _, visible, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := (kt_fires_iff g e w).mp hw
   exact ⟨o, ho, visible, rfl⟩
 
 /-- THEOREM (708.2a): a face-down object's keywords trigger nothing -/
 theorem kt_down (g : Game) (e : Event) (w : Waiting (Nat × Nat)) (hw : w ∈ ktFires g e) :
     ∃ o ∈ g.objs, downNow g o.p.id = false ∧ w.ab.1 = o.p.id := by
-  obtain ⟨o, ho, hd, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := (kt_fires_iff g e w).mp hw
+  obtain ⟨o, ho, hd, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := (kt_fires_iff g e w).mp hw
   exact ⟨o, ho, hd, rfl⟩
 
 /-- THEOREM (702.1 "each instance triggers separately"): when the row's condition matches the event
 for every parameter, the object gives exactly one trigger per instance of the keyword it has -/
 theorem kt_each (g : Game) (e : Event) (o : GO) (j : Nat) (t : KT)
-    (hs : ktEvents g t e = [e]) (hall : ∀ p, (t.pat g.view o p e).isSome = true) :
+    (hs : ktEvents g t e = [e]) (within : triggerEventInRange g o e = true) (hall : ∀ p, (t.pat g.view o p e).isSome = true) :
     (chunk g e o j t).length = ((kwP6 g o).filter (fun v => v.1 == t.flag)).length := by
   unfold chunk ktChunk
   rw [hs]
+  simp only [List.filter_cons, within, List.filter_nil, if_true]
   generalize (kwP6 g o).filter (fun v => v.1 == t.flag) = l
   induction l with
   | nil => rfl
@@ -165,10 +167,11 @@ theorem printedZoneTrigger_fires (g : Game) (e : Event) (o : GO) (j flag paramet
     (visible : triggerFacePublic g o = true)
     (ht : g.kwT[j]? = some (printedZoneTrigger flag zone pattern))
     (hz : o.zone = zone) (hp : (flag, parameter) ∈ kwP6 g o)
-    (hm : pattern o e = true) :
+    (hm : pattern o e = true) (within : triggerEventInRange g o e = true) :
     (⟨trigCtl o, (o.p.id, kwKey j parameter (trigCtl o) o.p.id)⟩ : Waiting (Nat × Nat)) ∈ ktFires g e := by
   apply kt_fires_for_event g e e o ho hd visible j _ ht hz parameter hp o.p.id
   · cases e <;> simp [ktEvents, printedZoneTrigger]
+  · exact within
   · simp [printedZoneTrigger, hm]
 
 /-- THEOREM (726.2/727.2/729.1 schema): a game-inherent row j that triggers for (c, x) on the event

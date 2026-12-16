@@ -91,10 +91,11 @@ def hauntedDiesT (f : Nat) : KT := { flag := f, zone := .exile, pat := fun v o _
 dies, controlled by the card's owner (trigCtl in exile) -/
 theorem haunted_dies (f : Nat) (g : Game) (j : Nat) (ht : g.kwT[j]? = some (hauntedDiesT f)) (o : GO) (ho : o ∈ g.objs)
     (hz : o.zone = .exile) (hd : downNow g o.p.id = false) (p : Nat) (hp : (f, p) ∈ kwP6 g o)
-    (c n : Nat) (hh : haunts g.ext o.p.id = some c) :
+    (c n : Nat) (hh : haunts g.ext o.p.id = some c)
+    (within : triggerEventInRange g o (.zone c n .battlefield .graveyard) = true) :
     (⟨o.owner, (o.p.id, kwKey j p o.owner n)⟩ : Waiting (Nat × Nat)) ∈ ktFires g (.zone c n .battlefield .graveyard) := by
   have hc : trigCtl o = o.owner := trigCtl_other o (by rw [hz]; decide) (by rw [hz]; decide)
-  have := kt_fires_mem g (.zone c n .battlefield .graveyard) o ho hd (by simp [triggerFacePublic, hz, publicZ]) j (hauntedDiesT f) ht hz p hp n (by simp [hauntedDiesT, Game.view, hh])
+  have := kt_fires_mem g (.zone c n .battlefield .graveyard) o ho hd (by simp [triggerFacePublic, hz, publicZ]) j (hauntedDiesT f) ht hz p hp n (by simp [hauntedDiesT, Game.view, hh]) within
   rw [hc] at this; exact this
 
 /-! ## 702.43 modular N -/

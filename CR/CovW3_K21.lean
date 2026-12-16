@@ -51,10 +51,11 @@ def fJobSelect : Nat := 243
 /-- the general firing statement for a row that functions on the battlefield -/
 theorem fires_bf (t : KT) (hzt : t.zone = .battlefield) (g : Game) (j : Nat) (ht : g.kwT[j]? = some t)
     (o : GO) (ho : o ∈ g.objs) (hz : o.zone = .battlefield) (hd : downNow g o.p.id = false)
-    (p : Nat) (hp : (t.flag, p) ∈ kwP6 g o) (e : Event) (x : Nat) (hx : t.pat g.view o p e = some x) :
+    (p : Nat) (hp : (t.flag, p) ∈ kwP6 g o) (e : Event) (x : Nat) (hx : t.pat g.view o p e = some x)
+    (within : triggerEventInRange g o e = true) :
     (⟨o.p.ctrl, (o.p.id, kwKey j p o.p.ctrl x)⟩ : Waiting (Nat × Nat)) ∈ ktFires g e := by
   rw [← trigCtl_bf o hz]
-  exact kt_fires_mem g e o ho hd (by simp [triggerFacePublic, hz, publicZ]) j t ht (hz.trans hzt.symm) p hp x hx
+  exact kt_fires_mem g e o ho hd (by simp [triggerFacePublic, hz, publicZ]) j t ht (hz.trans hzt.symm) p hp x hx within
 
 /-! ## event patterns shared by several keywords -/
 
@@ -177,7 +178,7 @@ theorem exalted_iff (v : GV) (o : GO) (p : Nat) (e : Event) (x : Nat) :
 theorem exalted_fires (g : Game) (j : Nat) (ht : g.kwT[j]? = some exaltedT) (o : GO) (ho : o ∈ g.objs)
     (hz : o.zone = .battlefield) (hd : downNow g o.p.id = false) (p : Nat) (hp : (fExalted, p) ∈ kwP6 g o) (a : Nat) :
     (⟨o.p.ctrl, (o.p.id, kwKey j p o.p.ctrl a)⟩ : Waiting (Nat × Nat)) ∈ ktFires g (.attacksAlone a o.p.ctrl) :=
-  fires_bf exaltedT rfl g j ht o ho hz hd p hp _ a ((exalted_iff _ o p _ a).mpr rfl)
+  fires_bf exaltedT rfl g j ht o ho hz hd p hp _ a ((exalted_iff _ o p _ a).mpr rfl) (by simp [triggerEventInRange])
 
 /-- THEOREM (702.83a): exalted's effect gives the creature that attacked alone +1/+1 (layer 7c, until end of turn) -/
 theorem exalted_eff (base : Nat → Int × Int) (k : Nat × Nat) (g : Game) (o : GO) (hi : o.p.id = ktX k)
@@ -463,7 +464,8 @@ theorem prowess_fires_noncreature (g : Game) (o : GO) (j param spell name : Nat)
     (⟨trigCtl o, (o.p.id, kwKey j param (trigCtl o) spell)⟩ : Waiting (Nat × Nat)) ∈
       ktFires g (.cast spell name o.p.ctrl) := by
   apply kt_fires_mem g _ o present faceUp (by simp [triggerFacePublic, battlefield, publicZ]) j prowessT row battlefield param keyword
-  simp [prowessT, noncreatureSpell, Game.view, spellType]
+  · simp [prowessT, noncreatureSpell, Game.view, spellType]
+  · simp [triggerEventInRange]
 
 theorem prowess_quiet_creature (g : Game) (o : GO) (param spell name player : Nat)
     (spellType : stackCreatureNow g spell = some true) :
@@ -815,9 +817,9 @@ theorem vanishingLast_matches (g : Game) (o : GO) (parameter amount : Nat)
 row whose condition matched the event, an object gives exactly as many triggers as it has instances
 of the keyword: each instance triggers (and resolves) separately -/
 theorem each_separately (g : Game) (e : Event) (o : GO) (j : Nat) (t : KT) (x : Nat)
-    (hs : ktEvents g t e = [e]) (hall : ∀ p, t.pat g.view o p e = some x) :
+    (hs : ktEvents g t e = [e]) (within : triggerEventInRange g o e = true) (hall : ∀ p, t.pat g.view o p e = some x) :
     (chunk g e o j t).length = ((kwP6 g o).filter (fun v => v.1 == t.flag)).length :=
-  kt_each g e o j t hs (fun p => by rw [hall p]; rfl)
+  kt_each g e o j t hs within (fun p => by rw [hall p]; rfl)
 
 theorem castSelf_iff (o : GO) (e : Event) (x : Nat) : castSelfP o e = some x ↔ (∃ nm c, e = .cast o.p.id nm c) ∧ x = o.p.id := by
   unfold castSelfP; split
@@ -835,7 +837,7 @@ theorem castSelf_fires (t : KT) (ht0 : t.zone = .stack) (hpat : ∀ v o p e, t.p
     (hd : downNow g o.p.id = false) (nm c : Nat) :
     (chunk g (.cast o.p.id nm c) o j t).length = ((kwP6 g o).filter (fun v => v.1 == t.flag)).length ∧
     List.Sublist (chunk g (.cast o.p.id nm c) o j t) (ktFires g (.cast o.p.id nm c)) ∧ trigCtl o = o.p.ctrl := by
-  refine ⟨each_separately g _ o j t o.p.id rfl (fun p => by rw [hpat, castSelf_iff]; exact ⟨⟨nm, c, rfl⟩, rfl⟩),
+  refine ⟨each_separately g _ o j t o.p.id rfl (by simp [triggerEventInRange]) (fun p => by rw [hpat, castSelf_iff]; exact ⟨⟨nm, c, rfl⟩, rfl⟩),
     kt_chunk_sub g _ o ho hd (by simp [triggerFacePublic, hz, publicZ]) j t ht (hz.trans ht0.symm), by simp [trigCtl, hz]⟩
 
 end CR.CovW3_K21

@@ -174,6 +174,16 @@ private def observerBoard : Game :=
   triggered.map (·.ab) == [(10, 2)]
 
 #guard
+  let source := triggerObserver 10 0
+  let faced := { source with p.kwp := [(900, 0)] }
+  let row : KT := { flag := 900, zone := .battlefield
+                    pat := fun _ _ _ _ => some 11 }
+  let game := { observerBoard with
+    objs := faced :: observerBoard.objs.drop 1, kwT := [row] }
+  let triggered := collect (fun _ => []) game game [.becomesBlocked 11, .blocks 12 11]
+  triggered.map (·.ab) == [(10, kwKey 0 0 0 11)]
+
+#guard
   let moved := { triggerObserver 11 0 with owner := 2 }
   let before := { observerBoard with objs := [triggerObserver 10 0, moved, triggerObserver 12 2] }
   let after := { before with objs := [triggerObserver 10 0,
