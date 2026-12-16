@@ -282,13 +282,13 @@ private def madnessExample : Game :=
         (fun _ => []) (fun _ _ => true) {} false start (.m (.act 0 1 0))).cc.c.ps.s
     let replace (row : List Int) :=
       { prepared with ext := fun tag => if tag = ReplGame.rTag then [row] else prepared.ext tag }
-    let competing := replace [-1, 0, 6, 1, 1, 3, 2, 5, 0, -1, 1]
+    let competing := replace [-1, 0, 6, 1, 1, 3, 2, 6, 0, -1, 1]
     let redirected := run competing
     let exiled := run { competing with picks := fun key =>
       if key = (0, ReplGame.rKey + competing.evs.length) then 1 else 0 }
     let cancelled := run (replace [-1, 0, 6, 1, 1, 3, 0, 0, 0, -1, 1])
     let prohibited := run (replace [-1, 0, 6, 1, 1, 5, 11, 0, 0, -1, 1])
-    (objById redirected.g 2).any (fun o => o.zone == .exile) &&
+    (objById redirected.g 2).any (fun o => o.zone == .command) &&
       !redirected.g.evs.contains (madnessExiledEvent 2 260 0) &&
       redirected.stack == [(1, 1)] && (redirected.g.ext ReplGame.rTag).isEmpty &&
       (objById exiled.g 2).any (fun o => o.zone == .exile) &&

@@ -18,19 +18,20 @@ namespace CR.ReplClose
 open CR CR.Gm CR.ReplOne CR.ReplGame CR.GameValid CR.GameValidStack CR.GameValidAll CR.ReplR8
 
 /-- a discard-the-card cost the one step replaced by nothing leaves the game as it is -/
-theorem disc_replaced (g : Game) (pl src : Nat) (h : g.costZ src .graveyard = none) : discSelf g pl src = g := by
+theorem disc_replaced (g : Game) (pl src : Nat) (h : g.sourceCostZ src .graveyard = none) : discSelf g pl src = g := by
   simp [discSelf, h]
 
 /-- a cost moving the card itself (discard / exile from the graveyard) replaced by nothing: no change -/
-theorem self_replaced (a : Ab) (g : Game) (pl src : Nat) (h : g.costZ src (selfZ a) = none)
+theorem self_replaced (a : Ab) (g : Game) (pl src : Nat) (h : g.sourceCostZ src (selfZ a) = none)
     (noReveal : (a.forecast && a.zk == 2) = false) : selfCost a g pl src = g := by
   simp [selfCost, h, noReveal]
 
-/-- the discard / exile cost goes where the one step sends it (graveyard or exile) -/
-theorem self_dest (a : Ab) (g : Game) (pl src : Nat) (z : Zone) (h : g.costZ src (selfZ a) = some z)
+/-- the discard / exile cost goes where the one step sends it among the supported zones -/
+theorem self_dest (a : Ab) (g : Game) (pl src : Nat) (z : Zone) (h : g.sourceCostZ src (selfZ a) = some z)
     (noReveal : (a.forecast && a.zk == 2) = false) :
-    selfCost a g pl src = recordDiscard g (moveFirst (selfQ a pl src) z g) pl src ∧ (z = .graveyard ∨ z = .exile) :=
-  ⟨by simp [selfCost, h, noReveal], Game.costZ_ge _ _ _ _ h (by unfold selfZ; split <;> simp)⟩
+    selfCost a g pl src = recordDiscard g (moveFirst (selfQ a pl src) z g) pl src ∧
+      (z ≠ .battlefield ∧ z ≠ .stack ∧ z ≠ .outside) :=
+  ⟨by simp [selfCost, h, noReveal], Game.sourceCostZ_allowed _ _ _ _ h (by unfold selfZ; split <;> simp)⟩
 
 /-- a life payment the one step replaced by nothing loses no life -/
 theorem life_replaced (g : Game) (pl n : Nat) (h : replG g (.prim pl (.life pl (-(2 * n : Int)))) = none) :
@@ -68,8 +69,8 @@ theorem loy_remove_same (g : Game) (src : Nat) (n : Int) (hn : n < 0)
 theorem cost_kinds :
     (∀ (g : Game) t, g.costNoTap t = true → setTap g t true = g) ∧
     (∀ (g : Game) src o, findBf g src = some o → g.costZ src (finZ o) = none → sacSelf g src true = g) ∧
-    (∀ (g : Game) pl src, g.costZ src .graveyard = none → discSelf g pl src = g) ∧
-    (∀ (a : Ab) (g : Game) pl src, g.costZ src (selfZ a) = none →
+    (∀ (g : Game) pl src, g.sourceCostZ src .graveyard = none → discSelf g pl src = g) ∧
+    (∀ (a : Ab) (g : Game) pl src, g.sourceCostZ src (selfZ a) = none →
       (a.forecast && a.zk == 2) = false → selfCost a g pl src = g) ∧
     (∀ (g : Game) (pl n : Nat), replG g (.prim pl (.life pl (-(2 * n : Int)))) = none → phyLoss g pl n = 0) ∧
     (∀ (g : Game) src (n : Int), 0 < n → replG g (.prim src (.loy src n.toNat)) = none → loyAmt g src n = 0) ∧

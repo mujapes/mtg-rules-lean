@@ -3240,26 +3240,49 @@ rows [0, id] = tapping permanent id is replaced by nothing; [1, id, zone code] =
 paid (rulings: replaced cost events, HOLES R9). No row: as written. -/
 def costTag : Nat := 93
 def Game.costNoTap (g : Game) (t : Nat) : Bool := (g.ext 93).contains [0, (t : Int)]
-def Game.costZ (g : Game) (t : Nat) (z : Zone) : Option Zone :=
+def Game.costZWith (g : Game) (t : Nat) (z : Zone)
+    (allowed : Zone → Prop) [DecidablePred allowed] : Option Zone :=
   if (g.ext 93).contains [2, (t : Int)] then none else
   match (g.ext 93).find? (fun r => r.take 2 == [1, (t : Int)]) with
-  | some r => let z' := ReplGame.zd (r.getD 2 0).toNat
-    if z' = .graveyard ∨ z' = .exile then some z' else some z   -- R9 OWN CALL: only a graveyard / exile rewrite of a sacrifice cost is applied (the cost's card stays a dying permanent)
+  | some r => let dest := ReplGame.zd (r.getD 2 0).toNat
+    if allowed dest then some dest else some z
   | none => some z
 
-/-- no cost record: every cost move goes as written -/
-theorem Game.costZ_nil (g : Game) (t : Nat) (z : Zone) (h : g.ext 93 = []) : g.costZ t z = some z := by
-  simp [Game.costZ, h]
+/-- Sacrifice keeps its graveyard or exile destination policy. -/
+def Game.costZ (g : Game) (t : Nat) (z : Zone) : Option Zone :=
+  g.costZWith t z (fun dest => dest = .graveyard ∨ dest = .exile)
 
-theorem Game.costZ_ge (g : Game) (t : Nat) (z0 z : Zone) (h : g.costZ t z0 = some z)
-    (h0 : z0 = .graveyard ∨ z0 = .exile) : z = .graveyard ∨ z = .exile := by
-  unfold Game.costZ at h; split at h
+/-- Activation costs moving a card from hand or graveyard can redirect among nonbattlefield zones. -/
+def Game.sourceCostZ (g : Game) (t : Nat) (z : Zone) : Option Zone :=
+  g.costZWith t z (fun dest => dest ≠ .battlefield ∧ dest ≠ .stack ∧ dest ≠ .outside)
+
+/-- No cost record leaves the payment as written. -/
+theorem Game.costZ_nil (g : Game) (t : Nat) (z : Zone) (h : g.ext 93 = []) : g.costZ t z = some z := by
+  simp [Game.costZ, Game.costZWith, h]
+
+theorem Game.costZWith_allowed (g : Game) (t : Nat) (original dest : Zone)
+    (allowed : Zone → Prop) [DecidablePred allowed]
+    (h : g.costZWith t original allowed = some dest) (initial : allowed original) : allowed dest := by
+  unfold Game.costZWith at h
+  split at h
   · simp at h
   · split at h
-    · dsimp only at h; split at h
+    · dsimp only at h
+      split at h
       · cases h; assumption
-      · cases h; exact h0
-    · cases h; exact h0
+      · cases h; exact initial
+    · cases h; exact initial
+
+theorem Game.costZ_ge (g : Game) (t : Nat) (z0 z : Zone) (h : g.costZ t z0 = some z)
+    (h0 : z0 = .graveyard ∨ z0 = .exile) : z = .graveyard ∨ z = .exile :=
+  g.costZWith_allowed t z0 z _ h h0
+
+theorem Game.sourceCostZ_allowed (g : Game) (t : Nat) (original dest : Zone)
+    (h : g.sourceCostZ t original = some dest)
+    (initial : original ≠ .battlefield ∧ original ≠ .stack ∧ original ≠ .outside) :
+    dest ≠ .battlefield ∧ dest ≠ .stack ∧ dest ≠ .outside :=
+  g.costZWith_allowed t original dest _ h initial
+
 end CR.Gm
 namespace CR.ReplGame
 open CR CR.Gm CR.ReplOne

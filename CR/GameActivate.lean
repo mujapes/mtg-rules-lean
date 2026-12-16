@@ -383,7 +383,7 @@ theorem exhMark_fcast (g : Game) (pl src k : Nat) (b : Bool) : (exhMark g pl src
 /-- 701.9a (R30, GAPS 334): discarding the source card as a cost: it goes from its owner's hand to
 the graveyard as a new object (400.7). The query excludes stack objects (like EffI.first) -/
 def discSelf (g : Game) (pl src : Nat) : Game :=
-  match g.costZ src .graveyard with   -- R10 (item 2): the discard cost as the one step decided (cost record ext 93)
+  match g.sourceCostZ src .graveyard with   -- R10 (item 2): the discard cost as the one step decided (cost record ext 93)
   | none => g
   | some z => recordDiscard g (moveFirst (fun o => o.zone != .stack && (o.p.id == src && isZ .hand pl o)) z g) pl src
 
@@ -439,7 +439,7 @@ def revealForecast (g : Game) (source : Nat) : Game :=
 
 def selfCost (a : Ab) (g : Game) (pl src : Nat) : Game :=
   if a.forecast && a.zk == 2 then revealForecast g src else
-  match g.costZ src (selfZ a) with   -- R10 (item 2): discard / exile cost as the one step decided (ext 93)
+  match g.sourceCostZ src (selfZ a) with   -- R10 (item 2): discard / exile cost as the one step decided (ext 93)
   | none => g
   | some z => recordDiscard g (moveFirst (selfQ a pl src) z g) pl src
 
@@ -455,7 +455,7 @@ theorem selfCost_ind (P : Game → Prop) (a : Ab) (g : Game) (pl src : Nat) (h0 
 
 theorem selfCost_disc (a : Ab) (g : Game) (pl src : Nat) (h : a.zk = 0) : selfCost a g pl src = discSelf g pl src := by
   simp [selfCost, selfZ, discSelf, h]
-  cases g.costZ src .graveyard with
+  cases g.sourceCostZ src .graveyard with
   | none => rfl
   | some z => dsimp only; congr 2; funext o; simp [selfQ, selfP, h]
 

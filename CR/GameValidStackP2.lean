@@ -677,7 +677,7 @@ theorem discSelf_parts (g : Game) (pl src : Nat) (hv5 : Valid₅ g) (ht : Tokens
   unfold discSelf; split
   · exact ⟨hv5, ht⟩
   rename_i z hz0
-  have hzz := Game.costZ_ge _ _ _ _ hz0 (Or.inl rfl)
+  have hzz := Game.sourceCostZ_allowed _ _ _ _ hz0 (by decide)
   simp only [Valid₅, TokensOnBf, recordDiscard, recordDiscardAt]
   unfold moveFirst; split
   · exact ⟨hv5, ht⟩
@@ -686,7 +686,7 @@ theorem discSelf_parts (g : Game) (pl src : Nat) (hv5 : Valid₅ g) (ht : Tokens
     · intro o ho
       rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz, x, hx, hq, htk⟩
       · exact hv5 o ho
-      · rw [hz]; rcases hzz with e | e <;> rw [e] <;> simp
+      · rw [hz]; exact ⟨fun impossible => (hzz.2.1 impossible).elim, hzz.2.2⟩
     · intro o ho hto
       rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz, x, hx, hq, htk⟩
       · exact ht o ho hto
@@ -739,7 +739,7 @@ theorem selfCost_parts (a : Ab) (g : Game) (pl src : Nat) (hv5 : Valid₅ g) (ht
   split
   · exact ⟨hv5, ht⟩
   rename_i z hz0
-  have hzz := Game.costZ_ge _ _ _ _ hz0 (by unfold selfZ; split <;> simp)
+  have hzz := Game.sourceCostZ_allowed _ _ _ _ hz0 (by unfold selfZ; split <;> simp)
   simp only [Valid₅, TokensOnBf, recordDiscard, recordDiscardAt]
   unfold moveFirst; split
   · exact ⟨hv5, ht⟩
@@ -748,7 +748,7 @@ theorem selfCost_parts (a : Ab) (g : Game) (pl src : Nat) (hv5 : Valid₅ g) (ht
     · intro o ho
       rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz, x, hx, hq, htk⟩
       · exact hv5 o ho
-      · rw [hz]; rcases hzz with e | e <;> rw [e] <;> simp
+      · rw [hz]; exact ⟨fun impossible => (hzz.2.1 impossible).elim, hzz.2.2⟩
     · intro o ho hto
       rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz, x, hx, hq, htk⟩
       · exact ht o ho hto

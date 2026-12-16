@@ -778,14 +778,14 @@ theorem selfCost_back (a : Ab) (g : Game) (pl src : Nat) : Keeps (selfCost a g p
   split at ho
   · exact ⟨o, ho, rfl, hz⟩
   rename_i z hz0
-  have hzz := Game.costZ_ge _ _ _ _ hz0 (by unfold selfZ; split <;> simp)
+  have hzz := Game.sourceCostZ_allowed _ _ _ _ hz0 (by unfold selfZ; split <;> simp)
   change o ∈ (moveFirst (selfQ a pl src) z g).objs at ho
   unfold moveFirst at ho; split at ho
   · exact ⟨o, ho, rfl, hz⟩
   · rename_i r hr
     rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz', _⟩
     · exact ⟨o, ho, rfl, hz⟩
-    · rw [hz'] at hz; rcases hzz with e | e <;> rw [e] at hz <;> cases hz
+    · exact (hzz.2.1 (hz'.symm.trans hz)).elim
 
 theorem activate_v6 (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (h : Valid₆ c.ps.s) :
     Valid₆ (activate abil m c pl src k cs).ps.s :=

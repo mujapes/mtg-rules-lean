@@ -96,7 +96,7 @@ theorem firstTo_find (q p : GO → Bool) (z : Zone) (f : Nat) (hq : ∀ x, q x =
 
 /-- THEOREM (701.9a, 400.7, 603.6): discarding the source is one zone event hand -> graveyard, new id -/
 theorem disc_event (g : Game) (pl src : Nat) (o : GO) (hh : findHand g pl src = some o)
-    (hc : g.costZ src .graveyard = some .graveyard) :   -- R10: the one step leaves the discard as written
+    (hc : g.sourceCostZ src .graveyard = some .graveyard) :   -- R10: the one step leaves the discard as written
     (discSelf g pl src).evs = g.evs ++ [.zone src g.fresh .hand .graveyard] ∧ (discSelf g pl src).fresh = g.fresh + 1 := by
   have hp : ∀ x, (fun o : GO => o.zone != .stack && (o.p.id == src && isZ .hand pl o)) x =
       (fun o : GO => o.p.id == src && o.zone == .hand && holderOf o == pl) x := by
@@ -113,7 +113,7 @@ theorem disc_event (g : Game) (pl src : Nat) (o : GO) (hh : findHand g pl src = 
 
 /-- A discard-self cost opens Mayhem for the resulting graveyard identity. -/
 theorem disc_mayhem_receipt (g : Game) (pl src : Nat) (o : GO)
-    (hh : findHand g pl src = some o) (hc : g.costZ src .graveyard = some .graveyard) :
+    (hh : findHand g pl src = some o) (hc : g.sourceCostZ src .graveyard = some .graveyard) :
     wasDiscardedThisTurn (discSelf g pl src) pl g.fresh = true := by
   have he := (disc_event g pl src o hh hc).1
   unfold discSelf at he ⊢
@@ -151,7 +151,7 @@ theorem cycle_run (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (m
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = some o)
     (ha : (abil o)[k]? = some (cycAb mc)) (ht : mayCast false m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true)
     (hm : payS c pl (handActivationCost c.ps.s pl src k (cycAb mc)) = some p')
-    (hc : c.ps.s.g.costZ src .graveyard = some .graveyard) :
+    (hc : c.ps.s.g.sourceCostZ src .graveyard = some .graveyard) :
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
     (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .hand .graveyard] := by
   rw [hand_run abil m c pl src k cs o (cycAb mc) p' hp hb hh ha rfl rfl ht hm]

@@ -449,7 +449,7 @@ theorem sacrifice_shape (g : Game) (t : Nat) (rz : Zone → Zone := id) :
 (EffI.first to the graveyard, 701.9a) on the source card in its owner's hand -/
 def discQ (pl src : Nat) (o : GO) : Bool := o.p.id == src && isZ .hand pl o
 
-theorem discSelf_run (g : Game) (pl src : Nat) (hc : g.costZ src .graveyard = some .graveyard) : discSelf g pl src = recordDiscard g ((EffI.first (discQ pl src) .graveyard).run g) pl src := by
+theorem discSelf_run (g : Game) (pl src : Nat) (hc : g.sourceCostZ src .graveyard = some .graveyard) : discSelf g pl src = recordDiscard g ((EffI.first (discQ pl src) .graveyard).run g) pl src := by
   simp only [EffI.run]; rw [if_neg (by simp), entZ_other _ _ _ (by decide)]
   rw [StickerClock.renewSelected_hidden_source]
   · unfold discSelf; rw [hc]; dsimp only; congr 2; funext o; unfold discQ isZ nbfx fixd nbf; generalize (o.p.id == src) = a; generalize (holderOf o == pl) = b; generalize o.p.nontrad = c; generalize o.p.nonperm = d; cases o.zone <;> cases o.token <;> cases a <;> cases b <;> cases c <;> cases d <;> rfl
