@@ -130,6 +130,21 @@ instance (z : Zone) : Decidable (castFallbackZone z) := by
   unfold castFallbackZone
   infer_instance
 
+/-- Resolve a battlefield redirect of the fallback through normal entry handling. -/
+def castFallbackEnter (g : Game) (o : GO) (mods : ReplOne.EntM) : Game :=
+  ReplStack.fin g mods (toBf (ReplStack.hookG g o.p.id mods) o)
+
+theorem castFallbackEnter_fields (g : Game) (o : GO) (mods : ReplOne.EntM) :
+    (castFallbackEnter g o mods).outside = g.outside ∧
+      (castFallbackEnter g o mods).ctleffs = g.ctleffs ∧
+      ((castFallbackEnter g o mods).team, (castFallbackEnter g o mods).tshare,
+        (castFallbackEnter g o mods).emp) = (g.team, g.tshare, g.emp) ∧
+      (castFallbackEnter g o mods).pls = g.pls := by
+  obtain ⟨ext, h⟩ := ReplStack.fin_eq g mods (toBf (ReplStack.hookG g o.p.id mods) o)
+  unfold castFallbackEnter
+  rw [h]
+  exact ⟨rfl, rfl, rfl, rfl⟩
+
 /-- A paid casting window proposes its fallback move to the replacement
 engine. Free-cast fallbacks retain their existing move operation. -/
 def castFallback (g : Game) (player : Nat) (o : GO) (z : Zone) : Game :=
@@ -137,8 +152,11 @@ def castFallback (g : Game) (player : Nat) (o : GO) (z : Zone) : Game :=
     let event := ReplOne.REv.move o.p.id o.zone z {}
     let updated := { g with ext := (ReplGame.wbG (ReplGame.traceG g event) g).ext }
     match ReplGame.replG g event with
-    | some (.move id _ dest _) =>
-      if id = o.p.id ∧ castFallbackZone dest then moveTo updated o dest else updated
+    | some (.move id _ dest mods) =>
+      if id ≠ o.p.id then updated
+      else if dest = .battlefield then
+        if canMoveCard dest o then castFallbackEnter updated o mods else updated
+      else if castFallbackZone dest then moveTo updated o dest else updated
     | _ => updated
   else moveTo g o z
 
@@ -157,8 +175,9 @@ theorem castFallback_cases (g : Game) (player : Nat) (o : GO) (z : Zone)
     (legal : castFallbackZone z) :
     ∃ ext : Nat → List (List Int), (∀ tag, tag ≠ ReplGame.rTag → ext tag = g.ext tag) ∧
       (castFallback g player o z = { g with ext := ext } ∨
-        ∃ dest, castFallbackZone dest ∧
-          castFallback g player o z = moveTo { g with ext := ext } o dest) := by
+        (∃ dest, castFallbackZone dest ∧
+          castFallback g player o z = moveTo { g with ext := ext } o dest) ∨
+        (∃ mods, castFallback g player o z = castFallbackEnter { g with ext := ext } o mods)) := by
   unfold castFallback
   split
   · refine ⟨(ReplGame.wbG (ReplGame.traceG g (.move o.p.id o.zone z {})) g).ext, ?_, ?_⟩
@@ -170,11 +189,16 @@ theorem castFallback_cases (g : Game) (player : Nat) (o : GO) (z : Zone)
     · dsimp only
       split
       · split
-        · rename_i valid
-          exact .inr ⟨_, valid.2, rfl⟩
         · exact .inl rfl
+        · split
+          · split
+            · exact .inr (.inr ⟨_, rfl⟩)
+            · exact .inl rfl
+          · split
+            · exact .inr (.inl ⟨_, ‹castFallbackZone _›, rfl⟩)
+            · exact .inl rfl
       · exact .inl rfl
-  · exact ⟨g.ext, fun _ _ => rfl, .inr ⟨z, legal, rfl⟩⟩
+  · exact ⟨g.ext, fun _ _ => rfl, .inr (.inl ⟨z, legal, rfl⟩)⟩
 
 theorem dropOne_fields (g : Game) (f : Nat × Nat × Option Zone) :
     (dropOne g f).outside = g.outside ∧ (dropOne g f).ctleffs = g.ctleffs ∧
@@ -190,7 +214,10 @@ theorem dropOne_fields (g : Game) (f : Nat × Nat × Option Zone) :
       split
       · exact ⟨rfl, rfl, rfl, rfl⟩
       · obtain ⟨_, _, result⟩ := castFallback_cases g f.1 _ z legal
-        rcases result with equal | ⟨_, _, equal⟩ <;> rw [equal] <;> exact ⟨rfl, rfl, rfl, rfl⟩
+        rcases result with equal | ⟨_, _, equal⟩ | ⟨mods, equal⟩
+        · rw [equal]; exact ⟨rfl, rfl, rfl, rfl⟩
+        · rw [equal]; exact ⟨rfl, rfl, rfl, rfl⟩
+        · rw [equal]; exact castFallbackEnter_fields _ _ mods
 
 /-- the free-cast window closes: every permission not used ends (fallbacks applied) -/
 def dropG (g : Game) : Game :=
@@ -225,7 +252,7 @@ theorem dropOne_inv (s : WG) (f : Nat × Nat × Option Zone) (h12 : Valid12 s.g)
           · rfl
           · exact absurd (ht o hmem e) (fun e' => e'.elim hzb hzp)
         obtain ⟨ext, _, outcome⟩ := castFallback_cases s.g f.1 o z ⟨hz.1, hz.2.1, hz.2.2⟩
-        rcases outcome with equal | ⟨dest, allowed, equal⟩
+        rcases outcome with equal | ⟨dest, allowed, equal⟩ | ⟨mods, equal⟩
         · rw [equal]
           exact ⟨h12, hw, ht, h6⟩
         · rw [equal]
@@ -258,6 +285,21 @@ theorem dropOne_inv (s : WG) (f : Nat × Nat × Option Zone) (h12 : Valid12 s.g)
             rcases hx with ⟨hx, _⟩ | rfl
             · exact h6 x hx hxz
             · exact absurd hxz allowed.1
+        · rw [equal]
+          let base := { s.g with ext := ext }
+          let hooked := ReplStack.hookG base o.p.id mods
+          let before := { s with g := hooked }
+          obtain ⟨updated, finish⟩ := ReplStack.fin_eq base mods (toBf hooked o)
+          change Valid12 (ReplStack.fin base mods (toBf hooked o)) ∧
+            WinOK { s with g := ReplStack.fin base mods (toBf hooked o) } ∧
+            TokensOnBf (ReplStack.fin base mods (toBf hooked o)) ∧
+            Valid₆ { s with g := ReplStack.fin base mods (toBf hooked o) }
+          rw [finish]
+          exact ⟨freshMove hooked.objs hooked.fresh o.p.id _
+              ((entCopy_id _ _ _).trans (entO_id _ _ _ _)) h12.1 h12.2,
+            ⟨toBf_valid4 before o o hzs hmem rfl h12.2 hw.1,
+              toBf_valid5 hooked o hw.2.1, hw.2.2⟩,
+            toBf_tokens hooked o ht, toBf_v6 before o h6⟩
 
 theorem dropFold_inv : ∀ (fs : List (Nat × Nat × Option Zone)) (s : WG), Valid12 s.g → WinOK s → TokensOnBf s.g → Valid₆ s →
     Valid12 (fs.foldl dropOne s.g) ∧ WinOK { s with g := fs.foldl dropOne s.g } ∧ TokensOnBf (fs.foldl dropOne s.g) ∧

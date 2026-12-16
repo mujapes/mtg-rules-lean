@@ -447,11 +447,18 @@ theorem dropOne_seats {n : Nat} (g : Game) (f : Nat × Nat × Option Zone) (h : 
       split
       · exact h
       · rename_i o ho
-        obtain ⟨_, _, outcome⟩ := castFallback_cases g _ _ _ legal
-        rcases outcome with equal | ⟨dest, _, equal⟩
+        obtain ⟨ext, _, outcome⟩ := castFallback_cases g _ _ _ legal
+        rcases outcome with equal | ⟨dest, _, equal⟩ | ⟨mods, equal⟩
         · rwa [equal]
         · rw [equal]
           exact moveTo_seats _ o dest (find_mem _ _ _ ho).1 h
+        · rw [equal]
+          let base := { g with ext := ext }
+          let hooked := ReplStack.hookG base o.p.id mods
+          change Seats n (ReplStack.fin base mods (toBf hooked o))
+          obtain ⟨_, finish⟩ := ReplStack.fin_eq base mods (toBf hooked o)
+          rw [finish]
+          exact toBf_seats hooked o o (find_mem _ _ _ ho).1 ⟨rfl, Or.inl rfl⟩ h
 
 theorem dropFold_seats {n : Nat} : ∀ (fs : List (Nat × Nat × Option Zone)) (g : Game), Seats n g → Seats n (fs.foldl dropOne g)
   | [], _, h => h

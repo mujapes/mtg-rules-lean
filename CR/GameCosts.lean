@@ -38,6 +38,7 @@ def symOK (o : GO) : Bool := !o.p.isCreature || !o.p.has SB.Flag.sick || o.p.has
 
 /-- Use the same replacement choice for checking and paying a discard cost. -/
 def discardActionEvent (g : Game) (id : Nat) : ReplGame.CostEvent :=
+  let g := { g with tshare := false }
   if (ReplGame.discardMadness g id).isSome then ReplGame.discardCostEvent g id
   else ReplGame.costEvent g (.move id .hand .graveyard {})
 
@@ -46,7 +47,7 @@ without a reveal invalidates a cost that asks for the card's qualities. -/
 def qualifiedDiscardOK (g : Game) (player id : Nat) (quality : GO → Bool) : Bool :=
   (g.objs.find? (fun o => o.p.id == id && isZ .hand player o)).any fun o =>
     -- Sharing life has no bearing on replacement choices for moving a card.
-    quality o && match discardActionEvent { g with tshare := false } id with
+    quality o && match discardActionEvent g id with
       | .prohibited => false
       | .replaced => true
       | .happens (.move card .hand destination _) =>
@@ -174,7 +175,7 @@ hidden zone fails before anything can pay the rest of the cost. -/
 theorem qualified_discard_hidden (g : Game) (player id : Nat) (quality : GO → Bool)
     (destination : Zone) (entry : ReplOne.EntM)
     (hidden : publicZ destination = false)
-    (redirected : discardActionEvent { g with tshare := false } id =
+    (redirected : discardActionEvent g id =
       .happens (.move id .hand destination entry)) (rest : List CAct) :
     payAll g player (.discardMatching id quality :: rest) = none := by
   simp only [payAll, canPay, qualifiedDiscardOK, redirected, hidden, Bool.and_false, Bool.false_and]

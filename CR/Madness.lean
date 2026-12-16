@@ -156,7 +156,8 @@ private def madnessExample : Game :=
   let unconfigured := { madnessExample with
     pls := madnessExample.pls ++ madnessExample.pls,
     kwT := [{ flag := 260, zone := .exile, pat := fun _ _ _ _ => none }],
-    objs := madnessExample.objs.map fun o => { o with p := { o.p with kwp := o.p.kwp ++ [(260, 1)] } } }
+    objs := madnessExample.objs.map fun o =>
+      { o with p := { o.p with kwp := o.p.kwp ++ [(260, 1)], ctype := 1 <<< SB.CT.creature } } }
   let price (key : Nat) : Cost := ⟨{ r := key + 1 }, 0, 0, {}⟩
   let configured := (configureMadness rules unconfigured 260 price (fun key => key)).bind fun (r, g) =>
     configureMadness r g 260 price (fun key => key)
@@ -180,6 +181,14 @@ private def madnessExample : Game :=
       if tag = ReplGame.rTag then [replacement] else g.ext tag }
     let declineRedirected := run { offer with cc := { offer.cc with c := setGame redirected offer.cc.c } }
       (.m .pass)
+    let battlefieldRows :=
+      [[-1, 0, 6, 2, 5, 3, 2, 2, 0, -1, 1],
+       [-1, 0, 6, 2, 5, 2, 7, 0, 0, -1, 1]]
+    let battlefieldExt tag := if tag = ReplGame.rTag then battlefieldRows else g.ext tag
+    let battlefield := { g with ext := battlefieldExt }
+    let declineToBattlefield := run
+      { offer with cc := { offer.cc with c := setGame battlefield offer.cc.c } } (.m .pass)
+    let entered := declineToBattlefield.cc.c.ps.s.g
     let after := declineRedirected.cc.c.ps.s.g
     let events := after.evs.drop g.evs.length
     let followup := CR.ReplGame.replT
@@ -193,6 +202,9 @@ private def madnessExample : Game :=
       (decline.cc.c.ps.s.g.ext resolutionCastCostTag).isEmpty &&
       (objById after 3).any (fun o => o.zone == .command) &&
       (after.ext ReplGame.rTag).isEmpty &&
+      (objById entered 3).any (fun o => o.zone == .battlefield && o.p.tapped) &&
+      (entered.ext ReplGame.rTag).isEmpty &&
+      (entered.ext resolutionCastCostTag).isEmpty &&
       (objById (followup.run after) 4).any (fun o => o.zone == .exile)
 
 #guard
