@@ -14,7 +14,8 @@ def rightU : SB.Desig := roomRightUnlocked
 def hasD (g : Game) (t : Nat) (d : SB.Desig) : Bool := (objAt g t).any (·.p.des.contains d)
 
 def unlockedDoorEvent (target side : Nat) : Event := .ext 7095 [target, side]
-def fullyUnlockedEvent (target : Nat) : Event := .ext 7096 [target]
+def fullyUnlockedEvent (target : Nat) (actor : Option Nat := none) : Event :=
+  .ext 7096 ((target : Int) :: actor.toList.map Int.ofNat)
 
 def unlockDoorPat (side : Nat) : GPat := fun source event =>
   match event with
@@ -27,7 +28,7 @@ theorem unlock_door_pattern (side : Nat) (source : GO) :
 
 def fullyUnlockPat (eligible : GO → Nat → Bool) : GPat := fun source event =>
   match event with
-  | .ext 7096 [target] =>
+  | .ext 7096 [target] | .ext 7096 [target, _] =>
     if 0 ≤ target then eligible source target.toNat else false
   | _ => false
 
@@ -35,16 +36,24 @@ theorem fully_unlock_pattern (eligible : GO → Nat → Bool) (source : GO) (tar
     fullyUnlockPat eligible source (fullyUnlockedEvent target) = eligible source target := by
   simp [fullyUnlockPat, fullyUnlockedEvent]
 
+def fullyUnlockedBy (player : Nat) : Event → Bool
+  | .ext 7096 [_, actor] => actor == (player : Int)
+  | _ => false
+
+theorem fully_unlocked_by_actual_player (target actor player : Nat) :
+    fullyUnlockedBy player (fullyUnlockedEvent target (some actor)) = true ↔ actor = player := by
+  simp [fullyUnlockedBy, fullyUnlockedEvent] <;> omega
+
 /-- 709.5i: emit the fully unlocked event exactly once per transition,
 whether one door or both doors were unlocked by this instruction. -/
-def roomUnlockEvents (t : Nat) (left right : Bool) (g : Game) : List Event :=
+def roomUnlockEvents (t : Nat) (left right : Bool) (g : Game) (actor : Option Nat := none) : List Event :=
   if (objAt g t).isNone then [] else
     let wasLeft := hasD g t leftU
     let wasRight := hasD g t rightU
     (if left && !wasLeft then [unlockedDoorEvent t 0] else []) ++
       (if right && !wasRight then [unlockedDoorEvent t 1] else []) ++
       (if !(wasLeft && wasRight) && (wasLeft || left) && (wasRight || right) then
-        [fullyUnlockedEvent t] else [])
+        [fullyUnlockedEvent t actor] else [])
 
 private def unlockDoorChanges (t : Nat) (left right : Bool) (_ : Game) (o : GO) : GO :=
   if onBf o && o.p.id == t then
@@ -61,23 +70,23 @@ private theorem unlockDoorChanges_kept (t : Nat) (left right : Bool) (g : Game) 
   · cases left <;> cases right <;> simp
   · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-def unlockDoors (t : Nat) (left right : Bool) : EffI :=
+def unlockDoors (t : Nat) (left right : Bool) (actor : Option Nat := none) : EffI :=
   .gen (unlockDoorChanges t left right)
-    (fun g => { g with evs := g.evs ++ roomUnlockEvents t left right g })
+    (fun g => { g with evs := g.evs ++ roomUnlockEvents t left right g actor })
     (unlockDoorChanges_kept t left right)
     (fun g => ⟨rfl, Nat.le_refl g.fresh, rfl, rfl, rfl⟩)
 
-def unlockEv (t : Nat) (d : SB.Desig) (g : Game) : Game :=
+def unlockEv (t : Nat) (d : SB.Desig) (actor : Option Nat) (g : Game) : Game :=
   if hasD g t d then
     { g with evs := g.evs ++ [unlockedDoorEvent t (if d = leftU then 0 else 1)] ++
-        (if (d == leftU || d == rightU) && hasD g t leftU && hasD g t rightU then [fullyUnlockedEvent t] else []) }
+        (if (d == leftU || d == rightU) && hasD g t leftU && hasD g t rightU then [fullyUnlockedEvent t actor] else []) }
   else g
 
 /-- 709.5f: unlock a chosen door of the specified Room. -/
-def unlockE (t : Nat) (d : SB.Desig) : EffI :=
+def unlockE (t : Nat) (d : SB.Desig) (actor : Option Nat := none) : EffI :=
   .look (fun g => if (objAt g t).isSome && !hasD g t d then 1 else 0)
     (fun ready => if ready = 1 then
-      .seq (.desig t d true) (.book (unlockEv t d) (fun g => by unfold unlockEv; split <;> exact ⟨rfl, Nat.le_refl g.fresh, rfl, rfl, rfl⟩))
+      .seq (.desig t d true) (.book (unlockEv t d actor) (fun g => by unfold unlockEv; split <;> exact ⟨rfl, Nat.le_refl g.fresh, rfl, rfl, rfl⟩))
     else .prims t [])
 
 /-- 709.5g: lock half d of t -/
@@ -101,7 +110,7 @@ theorem unlock_gives (t : Nat) (d : SB.Desig) (g : Game) (hp : (objAt g t).isSom
 
 theorem unlock_one_event (t : Nat) (d : SB.Desig) (g : Game) (hp : (objAt g t).isSome)
     (locked : hasD g t d = false) :
-    ((unlockE t d).run g).evs = (unlockEv t d ((EffI.desig t d true).run g)).evs := by
+    ((unlockE t d).run g).evs = (unlockEv t d none ((EffI.desig t d true).run g)).evs := by
   simp [unlockE, EffI.run, hp, locked]
 
 /-- Locking a door removes its unlocked designation. -/
@@ -156,7 +165,7 @@ def roomUnlock (isRoom : Nat → Bool) (cost : Nat → Cost) (target side : Nat)
   hh := by
     intro _ _ o
     by_cases hi : o.p.id = target <;> simp [hi]
-  ev := fun _ g => roomUnlockEvents target (side == 0) (side != 0) g
+  ev := fun player g => roomUnlockEvents target (side == 0) (side != 0) g (some player)
 
 theorem roomUnlock_timing_and_fee (isRoom : Nat → Bool) (cost : Nat → Cost)
     (target side player : Nat) (pos : TurnPos) (c : CS) (door : SB.Perm)
@@ -173,7 +182,7 @@ theorem roomUnlock_run (isRoom : Nat → Bool) (cost : Nat → Cost) (target sid
     (∃ updated ∈ ((roomUnlock isRoom cost target side).run player g).objs,
       updated.p.id = target ∧ updated.p.des.contains (if side = 0 then leftU else rightU) = true) ∧
     ((roomUnlock isRoom cost target side).run player g).evs =
-      g.evs ++ roomUnlockEvents target (side == 0) (side != 0) g := by
+      g.evs ++ roomUnlockEvents target (side == 0) (side != 0) g (some player) := by
   refine ⟨?_, rfl⟩
   simp only [SAct.run, List.mem_map]
   refine ⟨_, ⟨o, ho, rfl⟩, ?_⟩

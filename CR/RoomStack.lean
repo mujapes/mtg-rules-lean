@@ -125,4 +125,10 @@ example :
   rw [abNow_base _ _ _ rfl (by intro row member; simp [rowsT] at member)]
   decide
 
+example :
+    let room := { roomExample with zone := .battlefield }
+    let openRight := { room with p := { room.p with des := [roomRightUnlocked] } }
+    let g : Game := { objs := [openRight], pls := [], trgT := fun _ => [fun _ _ => true] }
+    splitTriggerPairs g openRight (UNow.cvOf g.tbase g openRight) = [(2, 0)] := by decide
+
 end CR.RoomStack

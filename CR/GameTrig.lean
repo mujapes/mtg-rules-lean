@@ -139,6 +139,11 @@ def triggerEventInRange (g : Game) (source : GO) (event : Event) : Bool :=
       let alternate := if looksBack event then new else old
       if (objById g first).isSome then triggerObjectInRange g source first
       else triggerObjectInRange g source first || triggerObjectInRange g source alternate
+    | .ext 7095 [target, _] | .ext 7096 [target] =>
+      decide (0 ≤ target) && triggerObjectInRange g source target.toNat
+    | .ext 7096 [target, actor] =>
+      decide (0 ≤ target ∧ 0 ≤ actor) && triggerObjectInRange g source target.toNat &&
+        combatSeatInRange g (trigCtl source) actor.toNat
     | _ => true
 
 theorem planar_trigger_events_unrestricted (g : Game) (source : GO) (event : Event)
@@ -264,7 +269,8 @@ ability k NOW iff the ONE layer pass's value of o still carries its printed inst
 by "loses all abilities" or by a 305.7 type change) and instance k was not removed by a "loses this ability" row -/
 def trigHas (g : Game) (o : GO) (k : Nat) : Bool :=
   match (UNow.uNow g.tbase g o o.p.id).abP with
-  | some nm => !((UNow.uNow g.tbase g o o.p.id).abX.contains (nm, k))
+  | some nm => (splitAbilityNames g o).isNone &&
+      !((UNow.uNow g.tbase g o o.p.id).abX.contains (nm, k))
   | none => false
 
 /-- where abilities function (113.6): on the battlefield, or the command-zone objects of cmdAbil; whether each
@@ -273,12 +279,12 @@ def hasAbil (_g : Game) (o : GO) : Bool := onBf o || cmdAbil o
 
 /-- BRIDGE: not face down, no rank-13 row, no 305.7 loss: o has every printed triggered ability -/
 theorem trigHas_plain (g : Game) (o : GO) (k : Nat) (hd : downNow g o.p.id = false)
-    (ha : (UNow.abilityLines g).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    (ordinary : splitAbilityNames g o = none) (ha : (UNow.abilityLines g).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
     trigHas g o k = true := by
   have hv := abF3_pass g o ha hl
   simp only [abF3, UNow.cvOf, hd, Prod.mk.injEq] at hv
   obtain ⟨h1, -, h3⟩ := hv
-  unfold trigHas; rw [h1, h3]; simp
+  unfold trigHas; rw [h1, h3]; simp [ordinary]
 
 /-- 113.3 on the pass: after a newest "loses all abilities" row (or face down) no triggered ability is there -/
 theorem trigHas_none (g : Game) (o : GO) (k : Nat) (h : (UNow.uNow g.tbase g o o.p.id).abP = none) :
@@ -294,10 +300,20 @@ theorem grantKey_not_ward (id nm k : Nat) : isWard (id, grantKey nm k) = false :
   have residue : (4 * (2 ^ 32 + (nm + k) * (nm + k + 1) / 2 + k) + 4) % 4 = 0 := by omega
   simp [residue]
 
-/-- 113 / 613.1f: the GRANTED triggered-ability instances (nm, k) o has in the one pass (abG: granted by rank-13
-rows, kept through later "loses" rows) whose pattern (Game.trgT nm)[k] matches the event -/
+/-- 709.4c / 709.5: collect the printed trigger instances of each
+visible split profile, retaining each profile's original ability index. -/
+def splitTriggerPairs (g : Game) (o : GO) (v : UNow.CV) : List (Nat × Nat) :=
+  if v.abP.isSome then
+    (((splitAbilityNames g o).getD []).flatMap fun name =>
+      (List.range (g.trgT name).length).map (fun index => (name, index))).filter
+        (fun pair => !v.abX.contains pair)
+  else []
+
+/-- Named instances use the card-name table and the named stack key.
+They include layer-six grants and the visible halves of split objects. -/
 def grantFires (g : Game) (o : GO) (e : Event) : List (Waiting (Nat × Nat)) :=
-  (UNow.uNow g.tbase g o o.p.id).abG.filterMap fun x =>
+  let value := UNow.uNow g.tbase g o o.p.id
+  (value.abG ++ splitTriggerPairs g o value).filterMap fun x =>
     match (g.trgT x.1)[x.2]? with
     | some p => if p o e then some ⟨o.p.ctrl, (o.p.id, grantKey x.1 x.2)⟩ else none
     | none => none
@@ -425,8 +441,25 @@ theorem granted_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (o
   unfold fires sourceFires
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, ho, ?_⟩)
   rw [if_pos (Bool.and_eq_true_iff.mpr ⟨hb, within⟩)]
-  refine List.mem_append_right _ (List.mem_filterMap.mpr ⟨(nm, k), hg, ?_⟩)
+  refine List.mem_append_right _ (List.mem_filterMap.mpr ⟨(nm, k), List.mem_append_left _ hg, ?_⟩)
   simp [hp, hm]
+
+theorem split_printed_trigger_fires (abil : GO → List GPat) (pre post : Game)
+    (e : Event) (o : GO) (name index : Nat) (pattern : GPat)
+    (seen : o ∈ (lookIn pre post e).objs)
+    (enabled : hasAbil (lookIn pre post e) o = true)
+    (within : triggerEventInRange (lookIn pre post e) o e = true)
+    (retained : let g := lookIn pre post e
+      (name, index) ∈ splitTriggerPairs g o (UNow.uNow g.tbase g o o.p.id))
+    (registered : ((lookIn pre post e).trgT name)[index]? = some pattern)
+    (matched : pattern o e = true) :
+    (⟨o.p.ctrl, (o.p.id, grantKey name index)⟩ : Waiting (Nat × Nat)) ∈
+      fires abil pre post e := by
+  unfold fires sourceFires
+  refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, seen, ?_⟩)
+  rw [if_pos (Bool.and_eq_true_iff.mpr ⟨enabled, within⟩)]
+  refine List.mem_append_right _ (List.mem_filterMap.mpr ⟨(name, index), List.mem_append_right _ retained, ?_⟩)
+  simp [registered, matched]
 
 /-- an object whose `act` changes its zone shows up as a zone event of `run`. -/
 theorem run_event (V : G) : ∀ (f : Nat) (l : List GO) (o o' : GO), o ∈ l → act V o = some o' →
