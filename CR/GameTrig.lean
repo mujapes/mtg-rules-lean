@@ -212,11 +212,28 @@ theorem ktInstances_contains (g : Game) (o : GO) (t : KT) (v : Nat × Nat)
   · exact List.mem_append_left _ present
   · exact present
 
+def madnessExiledEventTag : Nat := 70235
+
+/-- Only the chosen madness instance triggers. Identical instances
+share the chosen cost encoding, so keep one match for that event. -/
+def ktEventInstances (g : Game) (e : Event) (o : GO) (t : KT) : List (Nat × Nat) :=
+  let instances := (ktInstances g o t).filter (fun v => v.1 == t.flag)
+  match e with
+  | .ext tag [_, flag, _] =>
+    if tag == madnessExiledEventTag && flag == Int.ofNat t.flag then instances.eraseDups
+    else instances
+  | _ => instances
+
+theorem mem_ktEventInstances (g : Game) (e : Event) (o : GO) (t : KT) (v : Nat × Nat) :
+    v ∈ ktEventInstances g e o t ↔ v ∈ ktInstances g o t ∧ v.1 == t.flag := by
+  unfold ktEventInstances
+  split <;> (try split) <;> simp [List.mem_filter]
+
 def ktChunk (g : Game) (e : Event) (o : GO) (j : Nat) (t : KT) : List (Waiting (Nat × Nat)) :=
   let events := (ktEvents g t e).filter (triggerEventInRange g o)
   let view := g.view
   let ctrl := trigCtl o
-  ((ktInstances g o t).filter (fun v => v.1 == t.flag)).flatMap fun v =>
+  (ktEventInstances g e o t).flatMap fun v =>
     events.filterMap fun ev => (t.pat view o v.2 ev).map fun x => ⟨ctrl, (o.p.id, kwKey j v.2 ctrl x)⟩
 
 /-- The object's face is publicly known on the board this trigger

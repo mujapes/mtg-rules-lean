@@ -57,7 +57,7 @@ theorem kt_instance_fires_for_event (g : Game) (e ev : Event) (o : GO)
     (⟨trigCtl o, (o.p.id, kwKey j p (trigCtl o) x)⟩ : Waiting (Nat × Nat)) ∈ ktFires g e := by
   refine (kt_chunk_sub g e o ho hd visible j t ht hz).subset ?_
   unfold chunk ktChunk
-  refine List.mem_flatMap.mpr ⟨(t.flag, p), List.mem_filter.mpr ⟨hp, by simp⟩, ?_⟩
+  refine List.mem_flatMap.mpr ⟨(t.flag, p), (mem_ktEventInstances g e o t (t.flag, p)).mpr ⟨hp, by simp⟩, ?_⟩
   exact List.mem_filterMap.mpr ⟨ev, List.mem_filter.mpr ⟨he, within⟩, by simp [hx]⟩
 
 /-- A keyword instance participates in collection even for a row that
@@ -78,8 +78,8 @@ theorem kt_fires_mem (g : Game) (e : Event) (o : GO) (ho : o ∈ g.objs) (hd : d
   kt_fires_for_event g e e o ho hd visible j t ht hz p hp x (ktEvents_self g t e) within hx
 
 /-- THEOREM (702.1, 603.2, 708.2a, 113.6k): EXACTLY these trigger: every trigger of the table
-collector comes from a live keyword or intrinsic instance of a row on a face-up object in the row's zone whose
-condition matched the event -/
+collector comes from an eligible live keyword or intrinsic instance on a face-up object in the
+row's zone whose condition matched the event -/
 theorem kt_fires_iff (g : Game) (e : Event) (w : Waiting (Nat × Nat)) :
     w ∈ ktFires g e ↔ ∃ o ∈ g.objs, downNow g o.p.id = false ∧ triggerFacePublic g o = true ∧ ∃ j t, g.kwT[j]? = some t ∧ o.zone = t.zone ∧
       ∃ p, (t.flag, p) ∈ ktInstances g o t ∧ ∃ ev ∈ ktEvents g t e, triggerEventInRange g o ev = true ∧ ∃ x,
@@ -106,7 +106,7 @@ theorem kt_fires_iff (g : Game) (e : Event) (w : Waiting (Nat × Nat)) :
           obtain ⟨v, hv, hw⟩ := List.mem_flatMap.mp hw
           obtain ⟨ev, he, hw⟩ := List.mem_filterMap.mp hw
           obtain ⟨he, within⟩ := List.mem_filter.mp he
-          obtain ⟨hv, hf⟩ := List.mem_filter.mp hv
+          obtain ⟨hv, hf⟩ := (mem_ktEventInstances g e o t v).mp hv
           have hf : v.1 = t.flag := by simpa using hf
           cases hx : t.pat g.view o v.2 ev with
           | none => simp [hx] at hw
@@ -133,14 +133,14 @@ theorem kt_down (g : Game) (e : Event) (w : Waiting (Nat × Nat)) (hw : w ∈ kt
   exact ⟨o, ho, hd, rfl⟩
 
 /-- THEOREM (702.1 "each instance triggers separately"): when the row's condition matches the event
-for every parameter, the object gives exactly one trigger per instance of the keyword it has -/
+for every parameter, the object gives exactly one trigger per eligible instance -/
 theorem kt_each (g : Game) (e : Event) (o : GO) (j : Nat) (t : KT)
     (hs : ktEvents g t e = [e]) (within : triggerEventInRange g o e = true) (hall : ∀ p, (t.pat g.view o p e).isSome = true) :
-    (chunk g e o j t).length = ((ktInstances g o t).filter (fun v => v.1 == t.flag)).length := by
+    (chunk g e o j t).length = (ktEventInstances g e o t).length := by
   unfold chunk ktChunk
   rw [hs]
   simp only [List.filter_cons, within, List.filter_nil, if_true]
-  generalize (ktInstances g o t).filter (fun v => v.1 == t.flag) = l
+  generalize ktEventInstances g e o t = l
   induction l with
   | nil => rfl
   | cons v l ih =>

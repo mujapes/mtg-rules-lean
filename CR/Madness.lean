@@ -28,21 +28,23 @@ theorem first_draw_ok : miracleOK 0 true = true := rfl
 open CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
 
 def madnessExiledEvent (card flag costKey : Nat) : Event :=
-  .ext 70235 [Int.ofNat card, Int.ofNat flag, Int.ofNat costKey]
+  .ext madnessExiledEventTag [Int.ofNat card, Int.ofNat flag, Int.ofNat costKey]
 
 /-- Attach this pattern to the exiled card's configured madness slot. -/
 def madnessExiledPat (flag costKey : Nat) : GPat := fun card event =>
   match event with
-  | .ext 70235 [id, keyword, selected] =>
-    card.zone == .exile && id == Int.ofNat card.p.id &&
+  | .ext tag [id, keyword, selected] =>
+    tag == madnessExiledEventTag && card.zone == .exile && id == Int.ofNat card.p.id &&
       keyword == Int.ofNat flag && selected == Int.ofNat costKey
   | _ => false
 
 private def recordMadnessExile (start original flag costKey : Nat) : EffI :=
   .book (fun g =>
-    match g.evs[start]? with
-    | some (.zone old fresh .hand .exile) =>
-      if old == original && (objById g fresh).any (fun o => o.zone == .exile)
+    match (g.evs.drop start).find? (fun event => match event with
+          | .zone old _ .hand .exile => old == original
+          | _ => false) with
+    | some (.zone _ fresh .hand .exile) =>
+      if (objById g fresh).any (fun o => o.zone == .exile)
       then { g with evs := g.evs ++ [madnessExiledEvent fresh flag costKey] } else g
     | _ => g)
     (fun g => by
@@ -89,17 +91,47 @@ def offerMadnessCast (player card : Nat) (cost : Cost) (variableSymbols : Nat :=
     then 1 else 0) fun present =>
       if present = 1 then offerResolutionCast player card cost (some .graveyard) variableSymbols else .prims 0 []
 
+def madnessFlagsTag : Nat := 208
+
+/-- A discard uses the affected player's choice only when several live
+registered madness instances are available. The first is the default. -/
+def madnessDiscardChoiceKey (card : Nat) : Nat := 2 ^ 61 + card
+
+def madnessDiscardOptions (g : Game) (player card : Nat) : List (Nat × Nat) :=
+  match findHand g player card with
+  | none => []
+  | some o => ((kwP6 g o).filter fun (flag, key) =>
+      key < 1024 && (g.ext madnessFlagsTag).contains [Int.ofNat flag]).eraseDups
+
+def discardWithRegisteredMadness (player card : Nat) : EffI :=
+  ReplGame.lookL (fun g =>
+    let options := madnessDiscardOptions g player card
+    let choice := (options[g.picks (player, madnessDiscardChoiceKey card)]?).or options.head?
+    choice.toList.flatMap fun (flag, cost) => [flag, cost]) fun
+    | [flag, cost] => discardWithMadness player card flag (some cost)
+    | _ => discardEffect player card
+
+theorem discardWithRegisteredMadness_no_option (g : Game) (player card : Nat)
+    (ordinary : madnessDiscardOptions g player card = []) :
+    (discardWithRegisteredMadness player card).run g = (discardEffect player card).run g := by
+  simp [discardWithRegisteredMadness, ReplGame.lookL_run, ordinary]
+
 /-- Install the exile trigger and dispatch its selected keyword parameter to
 the card data's alternative-cost table. -/
 def configureMadness (rules : Rules) (g : Game) (flag : Nat) (cost : Nat → Cost)
     (variableSymbols : Nat → Nat := fun _ => 0) : Option (Rules × Game) :=
-  let index := g.kwT.length
+  let registered := (g.ext madnessFlagsTag).contains [Int.ofNat flag]
+  let installed := if registered then g.kwT.findIdx? (fun row => row.flag == flag && row.zone == .exile) else none
+  let index := installed.getD g.kwT.length
   let effect := fun key =>
     if isKT key && !isGT key && ktJ key == index then
       offerMadnessCast (ktC key) key.1 (cost (ktP key)) (variableSymbols (ktP key))
     else rules.eff key
   if index < 64 ∧ rules.table.n ≤ 64 then
-    some ({ rules with eff := effect }, { g with kwT := g.kwT ++ [madnessRow flag] })
+    let rows := if installed.isSome then g.kwT else g.kwT ++ [madnessRow flag]
+    let ext := fun tag => if tag = madnessFlagsTag && !registered then
+      g.ext tag ++ [[Int.ofNat flag]] else g.ext tag
+    some ({ rules with eff := effect }, { g with kwT := rows, ext })
   else none
 
 /-- The decline branch of the madness trigger moves only its own exiled card. -/
@@ -153,10 +185,13 @@ private def madnessExample : Game :=
     { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
       cost := fun _ => { colored := { u := 4 }, generic := 0 }, sorc := fun _ => true,
       ab := fun _ => [], mab := fun _ => [], main := false }
-  let unconfigured := { madnessExample with pls := madnessExample.pls ++ madnessExample.pls, kwT := [] }
+  let unconfigured := { madnessExample with
+    pls := madnessExample.pls ++ madnessExample.pls, kwT := [],
+    objs := madnessExample.objs.map fun o => { o with p := { o.p with kwp := o.p.kwp ++ [(260, 1)] } } }
   let price (key : Nat) : Cost := ⟨{ r := key + 1 }, 0, 0, {}⟩
-  (configureMadness rules unconfigured 260 price (fun key => key)).any fun (rules, before) =>
-    let exiled := (CR.ReplGame.replT (discardWithMadness 0 1 260 (some 1))).run before
+  (configureMadness rules unconfigured 260 price (fun key => key)).any fun (rules, prepared) =>
+    let before := { prepared with picks := fun key => if key = (0, madnessDiscardChoiceKey 1) then 1 else 0 }
+    let exiled := (CR.ReplGame.replT (discardWithRegisteredMadness 0 1)).run before
     let waiting := fires rules.abil before exiled (madnessExiledEvent 2 260 1)
     let priority : PS :=
       { s := { g := exiled, stack := waiting.map (·.ab) }, active := 1, holder := 0, passes := 1 }
@@ -178,7 +213,8 @@ private def madnessExample : Game :=
     let events := after.evs.drop g.evs.length
     let followup := CR.ReplGame.replT
       (CR.ZoneFind.withMadnessPublicSuccessor 2 events (fun id => .move id .exile))
-    waiting.map (fun w => ktP w.ab) == [1] && waitF offer &&
+    madnessDiscardOptions before 0 1 == [(260, 0), (260, 1)] &&
+      waiting.map (fun w => ktP w.ab) == [1] && waitF offer &&
       (objById cast.cc.c.ps.s.g 3).any (fun o => o.zone == .stack) &&
       (cast.cc.c.pools.getD 0 {}).total == 0 && !waitF cast &&
       (objById unpaid.cc.c.ps.s.g 2).any (fun o => o.zone == .exile) && waitF unpaid &&

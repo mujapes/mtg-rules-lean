@@ -1,5 +1,6 @@
 import CR.CovR93
 import CR.ReplGame
+import CR.Madness
 
 /-! # 701.48: learn as an effect on the game loop -/
 namespace CR.Learn
@@ -13,7 +14,7 @@ def discardedSince (g : Game) (start id : Nat) : Bool :=
     | _ => false
 
 def learnDiscard (player id : Nat) : EffI :=
-  discardEffect player id
+  CR.Mad.discardWithRegisteredMadness player id
 
 /-- Reveal the selected Lesson to all players before trying to bring it in.
 The card data supplies the Lesson subtype predicate. -/
@@ -67,5 +68,23 @@ theorem takeLesson_spec (isLesson : GO → Bool) (player id : Nat) (g : Game) :
         bringOut (CovR93.revealG [id] g) player candidate .hand else g := by
   simp only [takeLesson, EffI.run]
   split <;> simp_all [EffI.run, CovR93.revealE, runPrims]
+
+#guard
+  let handCard : SB.Perm :=
+    { id := 1, ctrl := 0, name := 1, tough := 0, damage := 0, dt := false,
+      legend := false, kwp := [(260, 0)] }
+  let libraryCard := { handCard with id := 2, kwp := [] }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let board : Game :=
+    { objs := [{ zone := .hand, p := handCard }, { zone := .library, p := libraryCard }],
+      pls := [player, player], fresh := 3 }
+  let zero : Cost := ⟨{}, 0, 0, {}⟩
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := fun _ => zero, sorc := fun _ => true, ab := fun _ => [], mab := fun _ => [], main := true }
+  (Mad.configureMadness rules board 260 (fun _ => zero)).any fun (_, ready) =>
+    let after := (ReplGame.replT (learn (fun _ => false) 0 (some 1) none)).run ready
+    after.evs.contains (Mad.madnessExiledEvent 3 260 0) &&
+      (objById after 4).any (fun o => o.zone == .hand)
 
 end CR.Learn

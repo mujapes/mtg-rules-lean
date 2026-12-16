@@ -1,4 +1,5 @@
 import CR.ReplGame
+import CR.Madness
 /-!
 # GAP 94 (701.7b): token replacements: on CREATE see printed token values (before continuous
 effects); on ENTER see values with continuous effects. Two hooks, two snapshots.
@@ -67,7 +68,7 @@ the ordinary replacement path and still requires the same hand identity. -/
 def discardChosen (player key count : Nat) (choice : DiscardChoice := .owner) : EffI :=
   ReplGame.lookL (fun g => selectedDiscards g player key count choice) fun ids =>
     ids.foldr (fun id next =>
-      .seq (discardEffect player id) next) (.prims 0 [])
+      .seq (CR.Mad.discardWithRegisteredMadness player id) next) (.prims 0 [])
 
 theorem discard_default (g : Game) (player key count : Nat) :
     selectedDiscards g player key count .owner = selectedDiscards g player key count (.byPlayer player) :=
@@ -77,5 +78,23 @@ theorem random_discard_in_hand (g : Game) (player key count id : Nat)
     (chosen : id ∈ selectedDiscards g player key count .random) : id ∈ handChoices g player := by
   unfold selectedDiscards at chosen
   exact List.mem_eraseDups.mp (List.mem_mergeSort.mp (List.mem_of_mem_take chosen))
+
+#guard
+  let madnessCard : CR.SB.Perm :=
+    { id := 1, ctrl := 0, name := 1, tough := 0, damage := 0, dt := false,
+      legend := false, kwp := [(260, 0)] }
+  let ordinaryCard := { madnessCard with id := 2, kwp := [] }
+  let player : CR.SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let board : CR.Gm.Game :=
+    { objs := [{ zone := .hand, p := madnessCard }, { zone := .hand, p := ordinaryCard }],
+      pls := [player, player], fresh := 3 }
+  let zero : Cost := ⟨{}, 0, 0, {}⟩
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := fun _ => zero, sorc := fun _ => true, ab := fun _ => [], mab := fun _ => [], main := true }
+  (CR.Mad.configureMadness rules board 260 (fun _ => zero)).any fun (_, ready) =>
+    let after := (CR.ReplGame.replT (discardChosen 0 0 2)).run ready
+    after.evs.contains (CR.Mad.madnessExiledEvent 3 260 0) &&
+      (CR.Gm.objById after 4).any (fun o => o.zone == .graveyard)
 
 end CR.TokenDoubleDiscard
