@@ -1,4 +1,5 @@
 import CR.ExtStore
+import CR.CovW1b_K14
 /-!
 # R33 core pass (b): sacrifice as a cast cost part, on the loop (601.2h, 701.21a);
 # emerge (702.119a), casualty (702.153a), bargain (702.166a) as leaves on it
@@ -79,7 +80,7 @@ def casualtyOK (n : Nat) (g : Game) (pl : Nat) (ids : List Nat) : Bool :=
 def bargainOK (g : Game) (pl : Nat) (ids : List Nat) : Bool :=
   match ids with
   | [] => true
-  | [i] => (findBf g i).any (fun o => o.p.ctrl == pl && (o.p.hasType SB.CT.artifact || o.p.hasType SB.CT.enchantment || o.token))
+  | [i] => (findBf g i).any (fun o => o.p.ctrl == pl && (o.p.hasType SB.CT.artifact || o.p.hasType SB.CT.enchantment || CovW1b_K14.mergedPermanentIsToken g o))
   | _ => false
 
 /-- THEOREM (702.119a): emerge sacrifices exactly one creature -/

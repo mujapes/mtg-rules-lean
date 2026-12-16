@@ -62,14 +62,14 @@ one artifact, enchantment or token the caster controlled -/
 theorem bargain_sac (R : Rules) (pl : Nat) (c c' : CS)
     (h : bargainOK c.ps.s.g pl (R.xsac c.ps.s.g c.ps.s.g.fresh) = true) :
     (xsList R pl c c').length ≤ 1 ∧ ∀ i ∈ xsList R pl c c', ∃ o, findBf c.ps.s.g i = some o ∧ o.p.ctrl = pl ∧
-      (o.p.hasType SB.CT.artifact || o.p.hasType SB.CT.enchantment || o.token) = true := by
+      (o.p.hasType SB.CT.artifact || o.p.hasType SB.CT.enchantment || CovW1b_K14.mergedPermanentIsToken c.ps.s.g o) = true := by
   unfold xsList
   cases hx : R.xsac c.ps.s.g c.ps.s.g.fresh with
   | nil => simp
   | cons i is =>
     rw [hx] at h
     have := one_kept c.ps.s.g (i :: is) (fun i => (findBf c'.ps.s.g i).any (·.p.ctrl == pl))
-      (fun o => o.p.ctrl == pl && (o.p.hasType SB.CT.artifact || o.p.hasType SB.CT.enchantment || o.token))
+      (fun o => o.p.ctrl == pl && (o.p.hasType SB.CT.artifact || o.p.hasType SB.CT.enchantment || CovW1b_K14.mergedPermanentIsToken c.ps.s.g o))
       (by unfold bargainOK at h; split at h <;> simp_all)
     refine ⟨this.1, fun j hj => ?_⟩
     obtain ⟨o, ho, hp⟩ := this.2 j hj

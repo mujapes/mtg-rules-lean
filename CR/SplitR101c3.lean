@@ -24,7 +24,7 @@ theorem landwalk_redundant (g : Game) (o : GO) (dp : Nat) (e : Nat × Nat) (l : 
 /-- 702.166a: bargain: no sacrifice, or exactly one artifact, enchantment or token you control -/
 theorem bargain_sacrifice (g : Game) (pl : Nat) (ids : List Nat) (h : CastSacCost.bargainOK g pl ids = true) :
     ids = [] ∨ ∃ i o, ids = [i] ∧ findBf g i = some o ∧ o.p.ctrl = pl ∧
-      (o.p.hasType SB.CT.artifact = true ∨ o.p.hasType SB.CT.enchantment = true ∨ o.token = true) := by
+      (o.p.hasType SB.CT.artifact = true ∨ o.p.hasType SB.CT.enchantment = true ∨ CovW1b_K14.mergedPermanentIsToken g o = true) := by
   match ids, h with
   | [], _ => exact Or.inl rfl
   | [i], h =>
