@@ -41,11 +41,30 @@ theorem discWb_hk (g : Game) (pl i : Nat) : HK g (discWb g pl i) := by
   · unfold ReplGame.wbG; split <;> simp [ReplGame.rTag, KwSneak.sneakTgtTag]
   · exact List.prefix_refl _
 
+theorem specialActionPayLife_hk (player amount : Nat) (c : CS) :
+    HK c.ps.s.g (specialActionPayLife player amount c).ps.s.g := by
+  unfold specialActionPayLife
+  dsimp only [setGame]
+  split
+  · exact HK.refl _
+  · let trace := ReplGame.traceG c.ps.s.g
+      (.prim player (.life player (-(amount : Int))))
+    have stored : HK c.ps.s.g (ReplGame.wbG trace c.ps.s.g) := by
+      unfold ReplGame.wbG
+      split
+      · exact HK.refl _
+      · exact ⟨rfl, rfl, by simp [ReplGame.rTag, KwSneak.sneakTgtTag]⟩
+    have life (g : Game) (d : Int) : HK g (prim player g (.life player d)) := by
+      simp only [prim]
+      split <;> exact ⟨rfl, rfl, List.prefix_refl _⟩
+    exact stored.trans (life _ _)
+
 theorem specialAction_hk (a : SAct) (pos : TurnPos) (c : CS) (pl : Nat)
-    (h : c.ps.s.g.ext KwSneak.sneakTgtTag <+: a.e pl c.ps.s.g KwSneak.sneakTgtTag) :
+    (h : ∀ g, g.ext KwSneak.sneakTgtTag <+: a.e pl g KwSneak.sneakTgtTag) :
     HK c.ps.s.g (specialActionApply a pos c pl).ps.s.g := by
   have base : HK c.ps.s.g (specialActionBase a pos c pl).ps.s.g :=
-    saRun_hk (specialActionAt a pos) pl c.ps.s.g h
+    (specialActionPayLife_hk pl _ (specialActionPaid a pos c pl)).trans
+      (saRun_hk (specialActionAt a pos) pl _ (h _))
   change HK c.ps.s.g (specialActionMove a pos c pl).ps.s.g
   unfold specialActionMove
   dsimp only
@@ -179,7 +198,7 @@ theorem fcstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (ef
       · exact HK.refl _
     · split
       · unfold fcRound
-        exact ((specialAction_hk _ _ _ _ (hS _ _ _)).trans (trigC_hk _ _ _ _ _)).trans (hcR _ _)
+        exact ((specialAction_hk _ _ _ _ (hS _ _)).trans (trigC_hk _ _ _ _ _)).trans (hcR _ _)
       · exact HK.refl _
 
 theorem fcrun_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (effLoop s R y)) (X : RCtx) (hX : DrawHK X)
