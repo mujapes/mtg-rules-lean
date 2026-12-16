@@ -49,12 +49,40 @@ theorem conserve {E} (u : Bool) (d : Nat) (xs : List (XSh E)) : (run u d xs).1 +
 
 open CR CR.Gm CR.GameValid CR.ReplOne
 
+/-- For an unpreventable event with no competing replacement, applicable
+prevention rows still participate in ordering. Their rewrites leave the event
+unchanged, and the ordinary damage operation never writes their shields back. -/
+def unpreventableExtras (g : Game) (event : REv) : List (Nat × Nat) :=
+  if ReplGame.noPrev g event && (cands (ReplGame.effectDamageRows g) event).isEmpty then
+    let rows : List (Rep REv) := (g.ext ReplGame.rTag).zipIdx.filterMap fun (data, index) =>
+      (ReplGame.parse data).bind fun row =>
+        if ReplGame.prevK row event && ReplGame.alive g row && ReplGame.pmatchG g row event &&
+            ReplGame.preventionInRange g row event then
+          some {
+            tag := 3 * index
+            tier := ReplGame.tierOf row
+            applies := fun _ => true
+            rewrite := some }
+        else none
+    (ReplGame.traceF (ReplGame.pickG g) rows.length rows event).map (fun row => (row.1, 0))
+  else []
+
+theorem unpreventableExtras_zero (g : Game) (event : REv) (tag amount : Nat)
+    (extra : (tag, amount) ∈ unpreventableExtras g event) : amount = 0 := by
+  unfold unpreventableExtras at extra
+  split at extra
+  · obtain ⟨_, _, same⟩ := List.mem_map.mp extra
+    exact (congrArg Prod.snd same).symm
+  · simp at extra
+
 /-- Read the applied prevention rows in the order of the replacement
 trace, before write-back can remove a spent row. -/
 def preventionAmounts (g : Game) (event : REv) : List (Nat × Nat) :=
   let candidates := ReplGame.effectDamageRows g
-  (ReplGame.traceF (ReplGame.pickG g) candidates.length candidates event).filterMap fun (tag, before, after) =>
-    if ReplGame.prevRowAt g event tag then some (tag, before - after) else none
+  let applied := (ReplGame.traceF (ReplGame.pickG g) candidates.length candidates event).filterMap
+    fun (tag, before, after) =>
+      if ReplGame.prevRowAt g event tag then some (tag, before - after) else none
+  applied ++ unpreventableExtras g event
 
 def preventionAftermath (extra : Nat → Nat → EffI) : List Nat → EffI
   | row :: amount :: rest => .seq (extra row amount) (preventionAftermath extra rest)
@@ -97,5 +125,17 @@ private def preventionExtraExample : Game :=
   let result := (ReplGame.replT e).run preventionExtraExample
   (result.pls[0]?).any (·.life == 21) &&
     result.evs.reverse.take 2 == [.lifeChg 0 2, .lifeChg 0 (-1)]
+
+#guard
+  let shield := [-1, 0, 1, 0, -1, -1, 1, 2, 0, -1, 0]
+  let cannotPrevent := [-1, 0, 1, 0, -1, -1, 10, 0, 0, -1, 0]
+  let original := { preventionExtraExample with ext := fun tag =>
+    if tag = ReplGame.rTag then [shield, cannotPrevent] else [] }
+  let e := damageWithPreventionEffects 7 (.dmgPl 0 3 false) fun row prevented =>
+    if row == 0 then .prims 7 [.life 0 (1 + (prevented : Int))] else .prims 7 []
+  let result := (ReplGame.replT e).run original
+  (result.pls[0]?).any (·.life == 18) &&
+    result.evs.reverse.take 2 == [.lifeChg 0 1, .lifeChg 0 (-3)] &&
+    result.ext ReplGame.rTag == [shield, cannotPrevent]
 
 end CR.PrevExtra
