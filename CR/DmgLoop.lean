@@ -482,4 +482,14 @@ theorem rd_plain_obj (sp : SB.Perm) (src : Nat) (g : Game) (t n : Nat)
   · simp only [SB.Perm.has] at hd
     cases hs : shieldedAt g t <;> simp [damageObject, damageObjectBook, hw, hd, hl, hs, hitR_plain, onObj]
 
+example :
+    let battle : SB.Perm :=
+      { id := 1, ctrl := 0, tough := 0, damage := 0, dt := false, legend := false, name := 1,
+        creatureOrBattle := true, ctype := 2 ^ SB.CT.battle, battleNS := true, defense := 4 }
+    let source := { battle with id := 0, kw := 2 ^ SB.Flag.wither }
+    let g : Game := { objs := [{ zone := .battlefield, p := battle }], pls := [], fresh := 2 }
+    let result := primD source 0 g (.dmg 1 3)
+    (objById result 1).map (fun o => (o.p.defense, o.p.damage, o.p.minus)) =
+      some (1, 0, 0) := by decide
+
 end CR.Gm
