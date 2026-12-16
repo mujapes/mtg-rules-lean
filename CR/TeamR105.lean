@@ -308,6 +308,61 @@ theorem near_opp (left : Bool) (M : MP) (n : Nat) (g : Game) (a q : Nat) (h : ne
     exact ⟨h1, h2, by simpa using ht⟩
 
 
+/-- 811.1–3: seats are occupied in repeating team order. A setup
+supplies the roster size and the players already seated in that order. -/
+def alternatingTeam (teams seat : Nat) : Nat := seat % teams
+
+def setupAlternatingTeams (g : Game) (teams members : Nat) : Option (Game × MP) :=
+  if 2 ≤ teams ∧ 0 < members ∧ g.pls.length = teams * members then
+    let assignment := alternatingTeam teams
+    let options : MP := { rng := fun _ => some 2, team := assignment, adjOnly := true }
+    some ({ g with team := some assignment, tshare := false, emp := none }, options)
+  else none
+
+theorem alternating_setup_valid (g configured : Game) (teams members : Nat) (options : MP)
+    (setup : setupAlternatingTeams g teams members = some (configured, options)) :
+    2 ≤ teams ∧ 0 < members ∧ configured.pls.length = teams * members := by
+  unfold setupAlternatingTeams at setup
+  split at setup
+  · rename_i valid
+    cases setup
+    exact valid
+  · contradiction
+
+theorem alternating_setup_team (g configured : Game) (teams members seat : Nat) (options : MP)
+    (setup : setupAlternatingTeams g teams members = some (configured, options)) :
+    teamOf configured seat = alternatingTeam teams seat ∧
+      options.team seat = teamOf configured seat ∧ options.adjOnly = true := by
+  unfold setupAlternatingTeams at setup
+  split at setup
+  · cases setup
+    exact ⟨rfl, rfl, rfl⟩
+  · contradiction
+
+theorem alternating_the_same_team_at_stride (teams seat : Nat) :
+    alternatingTeam teams (seat + teams) = alternatingTeam teams seat := by
+  simp [alternatingTeam, Nat.add_mod]
+
+theorem alternating_neighbors_oppose (teams seat : Nat) (enough : 2 ≤ teams) :
+    alternatingTeam teams (seat + 1) ≠ alternatingTeam teams seat := by
+  have rem := Nat.mod_lt seat (by omega : 0 < teams)
+  unfold alternatingTeam
+  rw [Nat.add_mod, Nat.mod_eq_of_lt (by omega : 1 < teams)]
+  by_cases wraps : seat % teams + 1 < teams
+  · rw [Nat.mod_eq_of_lt wraps]
+    omega
+  · have atBoundary : seat % teams + 1 = teams := by omega
+    rw [atBoundary, Nat.mod_self]
+    omega
+
+theorem alternating_last_and_first_oppose (teams members : Nat)
+    (enough : 2 ≤ teams) (nonempty : 0 < members) :
+    alternatingTeam teams (teams * members - 1) ≠ alternatingTeam teams 0 := by
+  have positive := Nat.mul_pos (by omega : 0 < teams) nonempty
+  have h := alternating_neighbors_oppose teams (teams * members - 1) enough
+  rw [Nat.sub_add_cancel (by omega : 1 ≤ teams * members)] at h
+  simpa [alternatingTeam] using h.symm
+
 /-- THEOREM (811.4): with the Alternating Teams seat rule, a planeswalker whose controller is not seated
 next to the attacker, or a battle whose protector is not, can't be attacked: the game does not move -/
 theorem alt_adj_obj (M : MP) (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) {as : List (Nat × ATgt)} {c : Nat}

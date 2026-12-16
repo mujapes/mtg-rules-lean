@@ -225,6 +225,42 @@ theorem illegal_redistribution_unchanged (source : Nat) (assignments : List (Nat
   rw [apply_life_deltas_run]
   simp [illegal, runPrims]
 
+private def paymentPool (g : Game) (player : Nat) : Nat :=
+  if shared g then teamOf g player else player
+
+def simultaneousLifeDue (g : Game) (payments : List (Nat × Nat)) (player : Nat) : Nat :=
+  ((payments.filter (fun (seat, _) => paymentPool g seat == paymentPool g player)).map
+    Prod.snd).sum
+
+/-- 810.9b: check every positive payment against the entire pool's
+obligation and the payer's restrictions before performing any loss. -/
+def simultaneousLifeLegal (g : Game) (source : Nat) (payments : List (Nat × Nat)) : Bool :=
+  payments.all fun (player, amount) =>
+    amount == 0 || (liveP g player &&
+      decide ((simultaneousLifeDue g payments player : Int) ≤ lifeV g player) &&
+      !ReplGame.costProhibited g (.prim source (.life player (-(amount : Int)))))
+
+theorem simultaneous_life_bounded (g : Game) (source : Nat) (payments : List (Nat × Nat))
+    (legal : simultaneousLifeLegal g source payments = true)
+    (member : (player, amount) ∈ payments) (positive : amount ≠ 0) :
+    (simultaneousLifeDue g payments player : Int) ≤ lifeV g player := by
+  have check := (List.all_eq_true.mp legal) _ member
+  simp [positive, Bool.and_eq_true] at check
+  exact check.1.2
+
+def paySimultaneousLife (source : Nat) (payments : List (Nat × Nat)) : EffI :=
+  applyLifeDeltas source fun g =>
+    if simultaneousLifeLegal g source payments then
+      payments.map (fun (player, amount) => (player, -(amount : Int)))
+    else []
+
+theorem ineligible_simultaneous_life_unchanged (source : Nat) (payments : List (Nat × Nat))
+    (g : Game) (illegal : simultaneousLifeLegal g source payments = false) :
+    (paySimultaneousLife source payments).run g = g := by
+  unfold paySimultaneousLife
+  rw [apply_life_deltas_run]
+  simp [illegal, runPrims]
+
 private def sharedLifeExample : Game :=
   let player (life : Int) : SB.Pl := { life := life, poison := 0, drewEmpty := false, lost := false }
   { objs := []
@@ -241,5 +277,11 @@ example : redistributionLegal sharedLifeExample [(0, 20), (1, 20)] = false := by
 example :
     let g := (redistributeLife 0 [(0, 30), (3, 20)]).run sharedLifeExample
     (lifeV g 0, lifeV g 3) = (30, 20) := by decide
+
+example : simultaneousLifeLegal sharedLifeExample 0 [(0, 12), (1, 9)] = false := by decide
+
+example :
+    ((paySimultaneousLife 0 [(0, 12), (1, 8)]).run sharedLifeExample).evs =
+      [.lifeChg 0 (-12), .lifeChg 1 (-8)] := by decide
 
 end CR.LifeG

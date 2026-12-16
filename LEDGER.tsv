@@ -3028,7 +3028,7 @@ rule	class	status	theorem	needs	note
 810.8d	behaviour	proved	TeamR104.team_poison_loses	B2	
 810.9	behaviour	proved	TeamR104.dmg_shared	B2	
 810.9a	behaviour	proved	TeamR106.pay_life_team	B2	
-810.9b	behaviour	partial	TeamR106.pay_life_team	Simultaneous team payments	An individual positive payment needs sufficient shared life.
+810.9b	behaviour	proved-guarded	LifeG.simultaneous_life_bounded; LifeG.ineligible_simultaneous_life_unchanged	Simultaneous team payments	Check each shared pool against the sum of its simultaneous payments before applying any loss. Zero payments are always allowed.
 810.9c	behaviour	proved	LifeG.setToE_team_total		The ordinary life primitive applies the delta to the targeted player’s team.
 810.9d	behaviour	proved-guarded	LifeG.chosen_life_team_member; LifeG.set_each_life_run	Effects setting each player’s life total	Choose one live member of each team and snapshot the deltas before performing the life changes.
 810.9e	behaviour	proved	ExchangeFight.teammates_cannot_exchange_life	B2	The numerical exchange effect rejects teammates sharing a life total before creating any changes.
@@ -3041,12 +3041,12 @@ rule	class	status	theorem	needs	note
 810.10c	behaviour	open		B2	
 810.10d	behaviour	partial	CovW3_W1b.poisonRecipient_first	General poisoned predicates	The proliferate effect reads the team poison count when deciding whether a chosen teammate can receive another poison counter.
 810.11	behaviour	proved	TeamR104.cap_more	B2	CovW4_K36.pregame_giant_life also proves 15 starting life per configured teammate through pregame.
-811.1	behaviour	open		B2	
+811.1	behaviour	proved-guarded	TeamR105.alternating_setup_valid	B2	Setup requires at least two equally sized nonempty teams.
 811.2	heading	open		B2	W0 Part B: heading in sentence form, no machine behaviour
 811.2a	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 811.2b	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 811.2c	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
-811.3	behaviour	open		B2	
+811.3	behaviour	proved-guarded	TeamR105.alternating_setup_team; TeamR105.alternating_the_same_team_at_stride; TeamR105.alternating_neighbors_oppose; TeamR105.alternating_last_and_first_oppose	B2	Setup repeats teams in seating order and verifies the wraparound pair.
 811.4	behaviour	proved	TeamR105.alt_adj_obj	B2	
 811.5	behaviour	proved	TeamR105.tvt_individual	B2	
 900.1	heading	open		S900-General	W0 Part B: heading in sentence form, no machine behaviour
