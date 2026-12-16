@@ -239,7 +239,9 @@ theorem ctlW_ok (s : WG) (h : WOK s) : WOK (ctlW s) := by
   · intro o ho; obtain ⟨x, hx, rfl⟩ := mem_setCtl ho
     rw [(ctlO_keep _ _).2.1, (ctlO_keep _ _).1]; exact h6 x hx
 
-def pcs (s : FC) : CS := { s.cc.c with ps := { s.cc.c.ps with s := ctlW (purgeAll s.cc.c.ps.s) } }
+def pcs (s : FC) : CS :=
+  let purged := ctlW (purgeAll s.cc.c.ps.s)
+  { s.cc.c with ps.s := { purged with g := repairBattleRecords purged.g s.cc.prot } }
 
 private def beforeDeparturePrune (R : Rules) (s : FC) : CC :=
   retireWalkerControlTargets s.cc { s.cc with c := settleC R (pcs s) }
@@ -424,8 +426,12 @@ theorem purgeFC_all (R : Rules) (s : FC) (h : FCOK s) (hp : FCPrio R.table.n s) 
     FCOK (purgeFC R s) ∧ FCPrio R.table.n (purgeFC R s) ∧ Settled (purgeFC R s) := by
   obtain ⟨⟨h12, hw, ht⟩, h6, _⟩ := h
   have hw' := ctlW_ok _ (purgeAll_ok s.cc.c.ps.s ⟨h12, hw, ht, h6⟩)
-  have hok := settleC_ok R { s.cc.c with ps := { s.cc.c.ps with s := ctlW (purgeAll s.cc.c.ps.s) } }
-    ⟨hw'.1, hw'.2.1, hw'.2.2.1⟩ hw'.2.2.2
+  let before : CS := { s.cc.c with ps.s := ctlW (purgeAll s.cc.c.ps.s) }
+  have edited : Inv (pcs s) ∧ Valid₆ (pcs s).ps.s := by
+    exact ⟨setGame_inv (repairBattleRecords before.ps.s.g s.cc.prot) before
+        ⟨hw'.1, hw'.2.1, hw'.2.2.1⟩ rfl rfl rfl,
+      v6_of_back _ _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) hw'.2.2.2⟩
+  have hok := settleC_ok R (pcs s) edited.1 edited.2
   refine ⟨⟨hok.1, hok.2, prune_ok _⟩, ⟨settleC_prio R _ hp.1, hp.2⟩, ?_⟩
   intro hd
   change (settleC R (pcs s)).ps.stepDone = false at hd

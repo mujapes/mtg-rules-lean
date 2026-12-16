@@ -217,6 +217,46 @@ def repairProtector (g : Game) (prot : Nat → Option Nat) (battle : Nat) : Opti
     else if (prot battle).isNone && p.siege then none
     else protNow g prot battle
 
+private def repairedBattleRow (g : Game) (designated : Nat → Option Nat) (battle : Nat) :
+    Option (List Int) :=
+  (repairProtector g designated battle).map (fun player => [Int.ofNat battle, Int.ofNat player])
+
+/-- Refresh the game view of the repaired protectors before the
+state-based action window checks attachments. -/
+def repairBattleRecords (g : Game) (designated : Nat → Option Nat) : Game :=
+  let battles := (g.objs.filter fun o => onBf o && o.p.hasType SB.CT.battle).map (·.p.id)
+  let records := battles.filterMap (repairedBattleRow g designated)
+  { g with ext := fun tag => if tag = battleProtectorTag then records ++
+      (g.ext tag).filter (fun row => !(row.head?.any fun id => battles.contains id.toNat))
+    else g.ext tag }
+
+private theorem find_repaired_battle_record (g : Game) (designated : Nat → Option Nat)
+    (battle player : Nat) (repaired : repairProtector g designated battle = some player) :
+    ∀ battles : List Nat, battle ∈ battles →
+      (battles.filterMap (repairedBattleRow g designated)).findSome? (battleProtectorFromRow battle) = some player
+  | [], present => False.elim (List.not_mem_nil present)
+  | id :: battles, present => by
+    by_cases own : id = battle
+    · subst id
+      simp [repairedBattleRow, repaired, battleProtectorFromRow]
+    · have remaining : battle ∈ battles :=
+        (List.mem_cons.mp present).resolve_left (Ne.symm own)
+      have different : Int.ofNat id ≠ Int.ofNat battle := fun equal => own (Int.ofNat.inj equal)
+      cases current : repairProtector g designated id <;>
+        simp only [List.filterMap_cons, repairedBattleRow, current, Option.map_none, Option.map_some,
+          List.findSome?_cons, battleProtectorFromRow, if_neg different] <;>
+        exact find_repaired_battle_record g designated battle player repaired battles remaining
+
+theorem repaired_battle_record (g : Game) (designated : Nat → Option Nat)
+    (o : GO) (player : Nat) (present : o ∈ g.objs) (field : onBf o = true)
+    (battle : o.p.hasType SB.CT.battle = true)
+    (repaired : repairProtector g designated o.p.id = some player) :
+    recordedBattleProtector (repairBattleRecords g designated) o.p.id = some player := by
+  have listed : o.p.id ∈ (g.objs.filter fun x => onBf x && x.p.hasType SB.CT.battle).map (·.p.id) :=
+    List.mem_map.mpr ⟨o, List.mem_filter.mpr ⟨present, by simp [field, battle]⟩, rfl⟩
+  simp only [recordedBattleProtector, repairBattleRecords, ite_true, List.findSome?_append]
+  rw [find_repaired_battle_record g designated o.p.id player repaired _ listed] <;> rfl
+
 theorem repair_while_attacked (g : Game) (prot : Nat → Option Nat) (battle : Nat)
     (h : (attackedBattleIds g g.atkB).contains battle = true) :
     repairProtector g prot battle = prot battle := by

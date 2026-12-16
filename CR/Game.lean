@@ -2725,14 +2725,16 @@ def setBattleProtector (g : Game) (battle player : Nat) : Game :=
       [(battle : Int), (player : Int)] :: (g.ext tag).filter (·.head? != some (battle : Int))
     else g.ext tag }
 
+def battleProtectorFromRow (battle : Nat) : List Int → Option Nat
+  | [id, player] => if id = Int.ofNat battle then some player.toNat else none
+  | _ => none
+
 def recordedBattleProtector (g : Game) (battle : Nat) : Option Nat :=
-  (g.ext battleProtectorTag).findSome? fun row => match row with
-    | [id, player] => if id = (battle : Int) then some player.toNat else none
-    | _ => none
+  (g.ext battleProtectorTag).findSome? (battleProtectorFromRow battle)
 
 @[simp] theorem recordedBattleProtector_set (g : Game) (battle player : Nat) :
     recordedBattleProtector (setBattleProtector g battle player) battle = some player := by
-  simp [recordedBattleProtector, setBattleProtector]
+  simp [recordedBattleProtector, setBattleProtector, battleProtectorFromRow]
 
 private def protectorPermanent (g : Game) (battle : Nat) : Option SB.Perm :=
   (g.objs.find? fun o => o.p.id == battle && onBf o).map (·.p)

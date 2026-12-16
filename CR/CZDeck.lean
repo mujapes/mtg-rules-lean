@@ -1905,7 +1905,8 @@ private theorem planarPurge_ok (s : WG) (h : GameLeaveAll.WOK s) :
   · exact GameLeaveAll.purgeAll_ok s h
 
 private def planarPurgedCS (s : FC) : CS :=
-  { s.cc.c with ps.s := GameLeaveAll.ctlW (planarPurge s.cc.c.ps.s) }
+  let purged := GameLeaveAll.ctlW (planarPurge s.cc.c.ps.s)
+  { s.cc.c with ps.s := { purged with g := repairBattleRecords purged.g s.cc.prot } }
 
 def purgePlanarFC (R : Rules) (s : FC) : FC :=
   let cc := prune { s.cc with c := settleC R (planarPurgedCS s) }
@@ -1915,7 +1916,12 @@ private theorem purgePlanarFC_ok (R : Rules) (s : FC) (h : FCOK s) (hp : FCPrio 
     FCOK (purgePlanarFC R s) ∧ FCPrio R.table.n (purgePlanarFC R s) ∧ Settled (purgePlanarFC R s) := by
   obtain ⟨⟨h12, hw, ht⟩, h6, _⟩ := h
   have frame := GameLeaveAll.ctlW_ok _ (planarPurge_ok s.cc.c.ps.s ⟨h12, hw, ht, h6⟩)
-  have ok := settleC_ok R (planarPurgedCS s) ⟨frame.1, frame.2.1, frame.2.2.1⟩ frame.2.2.2
+  let before : CS := { s.cc.c with ps.s := GameLeaveAll.ctlW (planarPurge s.cc.c.ps.s) }
+  have edited : Inv (planarPurgedCS s) ∧ Valid₆ (planarPurgedCS s).ps.s := by
+    exact ⟨setGame_inv (repairBattleRecords before.ps.s.g s.cc.prot) before
+        ⟨frame.1, frame.2.1, frame.2.2.1⟩ rfl rfl rfl,
+      v6_of_back _ _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) frame.2.2.2⟩
+  have ok := settleC_ok R (planarPurgedCS s) edited.1 edited.2
   refine ⟨⟨ok.1, ok.2, prune_ok _⟩, ⟨settleC_prio R _ hp.1, hp.2⟩, ?_⟩
   intro hd
   change (settleC R (planarPurgedCS s)).ps.stepDone = false at hd

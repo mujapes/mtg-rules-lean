@@ -31,6 +31,14 @@ private theorem scopedDraw_combatRangeRing (who : Game → List Nat) (n : Nat) (
   simp only [combatRangeRing, rows, seating]
 
 
+/-- 801.2c: a stored seating snapshot is independent of subsequent
+changes to individual player records or the number of live players. -/
+theorem frozen_range_seating (g : Game) (players : List SB.Pl) (n : Nat)
+    (seating : List Nat) (rows : List (List Int))
+    (snapshot : g.ext combatRangeTag = (-1 :: seating.map Int.ofNat) :: rows) :
+    combatRangeRing n { g with pls := players } = seating := by
+  simp [combatRangeRing, snapshot, Function.comp_def, -combatRangeTag]
+
 /-- guard: run `e` only if `c` holds in the game as the part resolves -/
 def rg (c : Game → Bool) (e : EffI) : EffI :=
   .look (fun g => if c g then 1 else 0) (fun b => if b = 1 then e else .prims 0 [])
@@ -396,6 +404,18 @@ theorem prevention_outside_range (g : Game) (tag : Nat) (row : ReplGame.RRow) (e
   (objById near 10).any (fun o => o.p.attached == some 13) &&
     (objById far 10).any (fun o => o.p.attached.isNone) &&
     (Gm.step invalid).sevs.contains (.zone 10 14 .battlefield .graveyard)
+
+example : (
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let battle := { triggerObserver 13 2 with
+    p.ctype := 2 ^ SB.CT.battle, p.siege := true, p.defense := 5 }
+  let game := withCombatRanges
+    { objs := [battle], pls := [player, player, player, { player with lost := true }, player]
+      fresh := 14, picks := fun _ => 1 } (fun _ => some 1)
+  let repaired := repairBattleRecords (setBattleProtector game 13 3) (fun id =>
+    if id == 13 then some 3 else none)
+  recordedBattleProtector repaired 13 == some 1
+) = true := by decide
 
 /-- 801.14: the players who lose when pl "wins": opponents within pl's range -/
 def winWho (M : MP) (n pl : Nat) (g : Game) : List Nat :=
