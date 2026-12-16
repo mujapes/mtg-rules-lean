@@ -87,7 +87,8 @@ theorem dropG_hk (g : Game) : HK g (dropG g) := by
 
 theorem dropFC_hk (R ctr cpy dest tgt legal X) (hR : ∀ y, HKD (R.eff y)) (hX : DrawHK X) (s : FC) :
     WK s.cc.c.ps.s (dropFC R ctr cpy dest tgt legal X s).cc.c.ps.s :=
-  (dropG_hk s.cc.c.ps.s.g).trans (cmove_hk R hR X hX ctr cpy dest tgt legal _ _)
+  (dropG_hk s.cc.c.ps.s.g).trans
+    ((trigC_hk _ _ _ _ _).trans (cmove_hk R hR X hX ctr cpy dest tgt legal _ _))
 
 theorem lstep_hk (R : Rules) (X : RCtx) (h : HKAll R X) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     WK s.cc.c.ps.s (lstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by

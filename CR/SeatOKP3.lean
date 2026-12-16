@@ -478,7 +478,8 @@ theorem lstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RC
   · exact h
   · split
     · exact annFC_seats R hR X hX ctr cpy dest tgt legal _ (purgeFC_seats R _ (dnFC_seats X _
-        (cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (dropC_seats s.cc.c h))))
+        (cmove_seats R hR X hX ctr cpy dest tgt legal _ _
+          (seats_objs (trigC_objs R.abil R.tmore R.tonce s.cc.c.ps.s.g _) (dropC_seats s.cc.c h)))))
     · exact annFC_seats R hR X hX ctr cpy dest tgt legal _ (purgeFC_seats R _ (dnFC_seats X _ (gstep_seats R hR X hX ctr cpy dest tgt legal a s i h)))
 
 /-- MAIN THEOREM: in whole games with players leaving (800.4a), from any start where every

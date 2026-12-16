@@ -417,7 +417,7 @@ def waitF (s : FC) : Bool := !s.cc.c.ps.s.g.fcast.isEmpty
 (701.57a: the discovered card into the hand), then SBAs and triggers (117.5) -/
 def dropFC (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) : FC :=
-  { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X { s.cc with c := dropC s.cc.c } }
+  { s with cc := fcRound R ctr cpy dest tgt legal X s.pos.active s.cc { s.cc with c := dropC s.cc.c } }
 
 /-- 603.3d + 115.10 before anyone gets priority: announce-and-collect until nothing new is logged
 (the input's own rounds, a step-start window, the 800.4a window), with the choices made so far -/
@@ -508,9 +508,10 @@ theorem dropFC_all (R ctr cpy dest tgt legal X) (s : FC) (h : FCOK s) (hp : FCPr
     FCOK (dropFC R ctr cpy dest tgt legal X s) ∧ FCPrio R.table.n (dropFC R ctr cpy dest tgt legal X s) ∧
       Settled (dropFC R ctr cpy dest tgt legal X s) := by
   have l := dropC_ok s.cc.c h.1 h.2.1
-  have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active)) { s.cc with c := dropC s.cc.c } l.1 l.2
+  let closed := { s.cc with c := dropC s.cc.c }
+  have r := fcRound_ok R ctr cpy dest tgt legal X s.pos.active s.cc closed l.1 l.2
   exact ⟨⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩,
-    ⟨cmove_prio R ctr cpy dest tgt legal X _ { s.cc with c := dropC s.cc.c } (dropC_prio _ _ hp.1), hp.2⟩,
+    ⟨fcRound_prio R ctr cpy dest tgt legal X s.pos.active s.cc closed (dropC_prio _ _ hp.1), hp.2⟩,
     fun _ => game_window_ready R.abil R.table.n s.pos.active _⟩
 
 /-- R35: the "any time" day/night step keeps every loop invariant (R37: objects change in place, combat pruned);

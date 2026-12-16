@@ -470,12 +470,40 @@ theorem blockCountEvents_are_count_changes (before after : CC) (event : Event)
     exact (List.mem_append.mp member).elim (changed true Prod.fst) (changed false Prod.snd)
   · simp at member
 
+/-- Report a paid discard only after the activated ability reached the stack. -/
+def paidMadnessDiscard (before after : CC) : CMove → Option Nat
+  | .t (.base (.act _ source slot _)) =>
+      if after.c.ps.s.stack == (source, 2 * slot + 1) :: before.c.ps.s.stack &&
+          (ReplGame.discardMadness before.c.ps.s.g source).isSome
+      then some source else none
+  | _ => none
+
+def activationMadnessEvents (move : CMove) (before after : CC) : List Event :=
+  match paidMadnessDiscard before after move with
+  | none => []
+  | some card =>
+    let result := after.c.ps.s.g
+    ((ReplGame.recordReplacedDiscardMadness before.c.ps.s.g result card).evs.drop result.evs.length).filter
+      fun event => match event with
+        | .ext tag _ => tag == madnessExiledEventTag
+        | _ => false
+
+theorem activationMadnessEvents_ext (move : CMove) (before after : CC) (event : Event)
+    (member : event ∈ activationMadnessEvents move before after) :
+    ∃ data, event = .ext madnessExiledEventTag data := by
+  unfold activationMadnessEvents at member
+  split at member
+  · simp at member
+  · have tag := (List.mem_filter.mp member).2
+    cases event <;> simp_all
+
 /-- The target events precede completion of the cast. -/
 def moveEvents (tgt : (Nat × Nat) → List Tgt) (move : CMove) (before after : CC) : List Event :=
   let casts := castCompletionEvents move before after
   tgtEvs tgt move before after ++
     (casts ++ (expenditureEvents casts before.c after.c ++ castDilemmaEvents casts after.c.ps.s.g)) ++
-    moveExcessEvents move before after ++ blockCountEvents before after
+    moveExcessEvents move before after ++ blockCountEvents before after ++
+    activationMadnessEvents move before after
 
 /-- append events to the game (nothing else changes) -/
 def withEvs (cc : CC) (es : List Event) : CC :=
@@ -490,7 +518,7 @@ theorem blockCount_in_trigger_batch (tgt : (Nat × Nat) → List Tgt)
     event ∈ (withEvs after (moveEvents tgt move before after)).c.ps.s.g.evs.drop before.c.ps.s.g.evs.length := by
   dsimp only [withEvs, setGame, moveEvents]
   rw [List.drop_append_of_le_length prior]
-  exact List.mem_append_right _ (List.mem_append_right _ changed)
+  exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ changed))
 
 /-- The cast event belongs to the event batch read by the first trigger
 window, with the marked spell's characteristics already in the post-cast state. -/
@@ -669,7 +697,9 @@ def costRows (g : Game) : List (List Int) :=
   -- the card's id like the sacrifice rows (ids are unique: GameActivate.discSelf / selfCost read costZ)
   (g.objs.filter (fun o => o.zone == .hand || o.zone == .graveyard)).flatMap (fun o =>
     let zt : Zone := if o.zone == .hand then .graveyard else .exile
-    match ReplGame.replG g (.move o.p.id o.zone zt {}) with
+    let result := if o.zone == .hand && (ReplGame.discardMadness g o.p.id).isSome then
+      ReplGame.replacedDiscard g o.p.id else ReplGame.replG g (.move o.p.id o.zone zt {})
+    match result with
      | none => [[2, (o.p.id : Int)]]
      | some (.move _ _ z _) => if z = zt ∨ z = .battlefield ∨ z = .stack ∨ z = .outside then [] else [[1, (o.p.id : Int), (ReplGame.zc z : Int)]]
      | some _ => [])
@@ -679,10 +709,18 @@ def costIn (cc : CC) : CC :=
   { cc with c := { cc.c with ps := { cc.c.ps with s := { cc.c.ps.s with g :=
     { cc.c.ps.s.g with ext := fun k => if k = 93 then costRows cc.c.ps.s.g else cc.c.ps.s.g.ext k } } } } }
 
-/-- after the move: the cost record is the game's again (it exists for the payment only) -/
-def costOut (g0 : Game) (cc : CC) : CC :=
-  { cc with c := { cc.c with ps := { cc.c.ps with s := { cc.c.ps.s with g :=
-    { cc.c.ps.s.g with ext := fun k => if k = 93 then g0.ext 93 else cc.c.ps.s.g.ext k } } } } }
+/-- Restore the temporary payment store and commit the rows used by a paid madness discard. -/
+def costOut (move : CMove) (before after : CC) : CC :=
+  let g := after.c.ps.s.g
+  let paid := paidMadnessDiscard before after move
+  let ext := fun tag =>
+    if tag = 93 then before.c.ps.s.g.ext 93
+    else if tag = ReplGame.rTag then
+      match paid with
+      | none => g.ext tag
+      | some card => (ReplGame.wbG (ReplGame.discardTrace before.c.ps.s.g card) g).ext tag
+    else g.ext tag
+  { after with c := { after.c with ps := { after.c.ps with s := { after.c.ps.s with g := { g with ext } } } } }
 
 /-- R9 (item F): a move of the loop with its costs' events offered to the one replacement step -/
 def pays : CMove → Bool
@@ -691,7 +729,7 @@ def pays : CMove → Bool
 
 def capply (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (m : CMove) (cc : CC) : CC :=
-  if pays m then costOut cc.c.ps.s.g (m.apply R ctr cpy dest tgt legal X (costIn cc)) else m.apply R ctr cpy dest tgt legal X cc
+  if pays m then costOut m cc (m.apply R ctr cpy dest tgt legal X (costIn cc)) else m.apply R ctr cpy dest tgt legal X cc
 
 /-- the moves that pay no cost are applied as they are -/
 @[simp] theorem capply_pass (R ctr cpy dest tgt legal X) (cc : CC) :

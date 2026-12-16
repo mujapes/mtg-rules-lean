@@ -150,7 +150,10 @@ private def madnessExample : Game :=
 
 #guard
   let rules : Rules :=
-    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+    { table := ⟨2, by decide⟩, abil := fun _ => [fun anchor event =>
+        match event with
+        | .zone _ entered .exile .battlefield => anchor.p.id == entered && anchor.zone == .battlefield
+        | _ => false], eff := fun _ => .prims 0 [],
       cost := fun _ => { colored := { u := 4 }, generic := 0 }, sorc := fun _ => true,
       ab := fun _ => [], mab := fun _ => [], main := false }
   let unconfigured := { madnessExample with
@@ -203,6 +206,7 @@ private def madnessExample : Game :=
       (objById after 3).any (fun o => o.zone == .command) &&
       (after.ext ReplGame.rTag).isEmpty &&
       (objById entered 3).any (fun o => o.zone == .battlefield && o.p.tapped) &&
+      (declineToBattlefield.cc.c.ps.s.stack.head?).any (fun key => key.1 == 3 && !isSpell key) &&
       (entered.ext ReplGame.rTag).isEmpty &&
       (entered.ext resolutionCastCostTag).isEmpty &&
       (objById (followup.run after) 4).any (fun o => o.zone == .exile)
@@ -262,5 +266,36 @@ private def madnessExample : Game :=
       after.evs.contains (madnessExiledEvent 2 260 0)
     successful && (pay prepared [.discard, .life 21]).isNone &&
       (pay prohibited [.discard]).isNone
+
+#guard
+  let zero : Cost := ⟨{}, 0, 0, {}⟩
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := fun _ => zero, sorc := fun _ => true,
+      ab := fun _ => [{ mana := zero, discC := true }], mab := fun _ => [], main := true }
+  let base := { madnessExample with pls := madnessExample.pls ++ madnessExample.pls, kwT := [] }
+  (configureMadness rules base 260 (fun _ => zero)).any fun (r, prepared) =>
+    let run (g : Game) :=
+      let start : FC := { pos := ⟨0, 1, .upkeep⟩, cc := { c :=
+        { ps := { s := { g := g }, active := 0, holder := 0, passes := 0 }, pools := [{}, {}] } } }
+      (lstep r (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+        (fun _ => []) (fun _ _ => true) {} false start (.m (.act 0 1 0))).cc.c.ps.s
+    let replace (row : List Int) :=
+      { prepared with ext := fun tag => if tag = ReplGame.rTag then [row] else prepared.ext tag }
+    let competing := replace [-1, 0, 6, 1, 1, 3, 2, 5, 0, -1, 1]
+    let redirected := run competing
+    let exiled := run { competing with picks := fun key =>
+      if key = (0, ReplGame.rKey + competing.evs.length) then 1 else 0 }
+    let cancelled := run (replace [-1, 0, 6, 1, 1, 3, 0, 0, 0, -1, 1])
+    let prohibited := run (replace [-1, 0, 6, 1, 1, 5, 11, 0, 0, -1, 1])
+    (objById redirected.g 2).any (fun o => o.zone == .exile) &&
+      !redirected.g.evs.contains (madnessExiledEvent 2 260 0) &&
+      redirected.stack == [(1, 1)] && (redirected.g.ext ReplGame.rTag).isEmpty &&
+      (objById exiled.g 2).any (fun o => o.zone == .exile) &&
+      exiled.g.evs.contains (madnessExiledEvent 2 260 0) &&
+      (exiled.stack.head?).any (fun key => key.1 == 2 && isKT key) &&
+      cancelled.stack == [(1, 1)] && (cancelled.g.ext ReplGame.rTag).isEmpty &&
+      (findHand cancelled.g 0 1).isSome &&
+      prohibited.stack.isEmpty && (findHand prohibited.g 0 1).isSome
 
 end CR.Mad

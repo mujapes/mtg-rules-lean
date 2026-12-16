@@ -1091,7 +1091,12 @@ def moveCostProhibited (R : Rules) (g : Game) : Move → Bool
     | some o => (abNow R.ab g o.p)[k]?.any (fun a => activationCostProhibited g src a cs)
     | none => (findHG g pl src).any fun o =>
       (abNow R.ab g o.p)[k]?.any fun a =>
-        a.zk != 2 && a.zk != 3 && a.zk != 4 && ReplGame.costProhibited g (.move src o.zone (selfZ a) {})
+        a.zk != 2 && a.zk != 3 && a.zk != 4 &&
+          if o.zone == .hand && (ReplGame.discardMadness g src).isSome then
+            match ReplGame.discardCostEvent g src with
+            | .prohibited => true
+            | _ => false
+          else ReplGame.costProhibited g (.move src o.zone (selfZ a) {})
   | .mana _ src k _ =>
     (findBf g src).any fun o =>
       (abNow R.mab g o.p)[k]?.any (fun a => a.tapC && ReplGame.costProhibited g (.tap src true))

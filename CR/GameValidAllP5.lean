@@ -122,7 +122,7 @@ theorem fcAct_rel (Rel : WG → WG → Prop) (trans : ∀ {a b c : WG}, Rel b c 
     (ht : ∀ (pre : Game) (cc : CC), Rel cc.c.ps.s (trigC R.abil R.tmore R.tonce pre cc).c.ps.s)
     (hw : ∀ (cc : CC) es, Rel cc.c.ps.s (withEvs cc es).c.ps.s)
     (ha : ∀ cc : CC, Rel cc.c.ps.s (annW tgt legal (tchPrune R.trinst cc)).c.ps.s)
-    (h93 : ∀ (w : WG) (e : Nat → List (List Int)), (∀ k, k ≠ 93 → e k = w.g.ext k) → Rel w { w with g := { w.g with ext := e } }) :
+    (h93 : ∀ (w : WG) (e : Nat → List (List Int)), (∀ k, k ≠ 93 → k ≠ ReplGame.rTag → e k = w.g.ext k) → Rel w { w with g := { w.g with ext := e } }) :
     Rel cc.c.ps.s (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s := by
   have hr : ∀ pre cc : CC, Rel cc.c.ps.s (fcRound R ctr cpy dest tgt legal X ap pre cc).c.ps.s :=
     fun pre cc => trans (hm _ _) (ht pre.c.ps.s.g cc)
@@ -131,7 +131,7 @@ theorem fcAct_rel (Rel : WG → WG → Prop) (trans : ∀ {a b c : WG}, Rel b c 
   have hc : ∀ c : CC, Rel c.c.ps.s (capply R ctr cpy dest tgt legal X m c).c.ps.s := fun c => by
     unfold capply; split
     · exact
-        trans (h93 _ _ (fun k hk => by simp [hk])) (trans (hm m (costIn c)) (h93 _ _ (fun k hk => by simp [hk])))
+        trans (h93 _ _ (fun k hk row => by simp [hk, row])) (trans (hm m (costIn c)) (h93 _ _ (fun k hk row => by simp [hk, row])))
     · exact hm m c
   have h1 : ∀ c : CC, Rel c.c.ps.s (annW tgt legal (tchPrune R.trinst (withEvs (capply R ctr cpy dest tgt legal X m c)
       (moveEvents tgt m c (capply R ctr cpy dest tgt legal X m c))))).c.ps.s :=

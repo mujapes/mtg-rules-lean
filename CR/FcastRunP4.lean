@@ -44,7 +44,7 @@ theorem lstep_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (hL : ∀ s y, NG P (e
   · split
     · apply (annFC_fr R ctr cpy dest tgt legal X hL hX _).after ((purgeFC_fr R _).after (dnFC_fr X _ _))
       refine FR.after (cmove_fr R hR X hX ctr cpy dest tgt legal _ _) ?_
-      intro x hx; rw [show (dropC _).ps.s.g.fcast = [] from rfl] at hx; cases hx
+      intro x hx; change x ∈ ([] : List Pm) at hx; cases hx
     · exact (annFC_fr R ctr cpy dest tgt legal X hL hX _).after ((purgeFC_fr R _).after (dnFC_fr X _ (gstep_fr R hR hL X hX ctr cpy dest tgt legal a s i)))
 
 /-- MAIN THEOREM (608.2g, whole games): for any inputs, cards, choices and players leaving, every
@@ -66,7 +66,8 @@ theorem close_empties (R : Rules) (hR : ∀ y, NG P (R.eff y)) (hL : ∀ s y, NG
   intro x hx
   rw [FreeCast.lstep_decline R ctr cpy dest tgt legal X a s i hg hn hw hi] at hx
   have h1 : FR P (dropC s.cc.c).ps.s (dropFC R ctr cpy dest tgt legal X s).cc.c.ps.s :=
-    cmove_fr R hR X hX ctr cpy dest tgt legal (.t (.check R.table.n s.pos.active)) { s.cc with c := dropC s.cc.c }
+    (cmove_fr R hR X hX ctr cpy dest tgt legal (.t (.check R.table.n s.pos.active)) _).after
+      (trigC_fr _ _ _ _ _)
   have h := (annFC_fr R ctr cpy dest tgt legal X hL hX _).after ((purgeFC_fr R (dnFC X (dropFC R ctr cpy dest tgt legal X s))).after (dnFC_fr X _ h1))
   rcases h x hx with h | h
   · simp [dropC, dropG] at h
