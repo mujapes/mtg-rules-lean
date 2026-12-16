@@ -109,4 +109,16 @@ theorem step_unatt_logged (g : Game) (ha : applies g = true) (e : Event) (he : e
   simp only [step, ha, if_true, List.mem_append]
   exact .inr he
 
+#guard
+  let p : SB.Perm :=
+    { id := 1, ctrl := 0, name := 7, tough := 2, damage := 0, dt := false, legend := false }
+  let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let before : Game :=
+    { objs := [{ zone := .battlefield, p := p }]
+      pls := [live, live, live], fresh := 2 }
+  let changes := EffI.seq (.control 1 1) (.seq (.control 1 2) (.control 1 2))
+  let after := (ReplGame.replT changes).run before
+  after.evs == [.ctlLost 1 0, .ctlLost 1 1] &&
+    (objById after 1).any (fun o => o.p.ctrl == 2)
+
 end CR.ControlEvents

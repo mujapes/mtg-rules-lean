@@ -227,6 +227,12 @@ private def cumulativeRulesExample : Rules :=
   (configureEchoLife cumulativeRulesExample board 261 (fun _ _ => 3)).any fun (rules, recent) =>
     let atUpkeep (game : Game) := begT rules.abil ⟨1, 0, .upkeep⟩ { g := game }
     let old := atUpkeep { recent with evs := [entry, upkeep] }
+    let earlierController :=
+      { recent with
+        evs := [entry, upkeep]
+        objs := recent.objs.map (fun o => { o with p := { o.p with ctrl := 1 } }) }
+    let gained := (ReplGame.replT (.control 1 0)).run earlierController
+    let regained := atUpkeep gained
     let waiting := atUpkeep recent
     let resolve := (TMove.base .pass).applyT rules (fun _ => none) (fun _ => none)
       (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
@@ -236,7 +242,7 @@ private def cumulativeRulesExample : Rules :=
         { s := { waiting with g, pend := [], stack := waiting.pend.map (·.ab) },
           active := 0, holder := 1, passes := 1 }
       (resolve { ps := priority, pools := [{}, {}] }).ps.s.g
-    old.pend.isEmpty && waiting.pend.length == 1 &&
+    old.pend.isEmpty && regained.pend.length == 1 && waiting.pend.length == 1 &&
       lifeV (run 1) 0 == 16 && (findBf (run 1) 1).isSome &&
       (findBf (run 0) 1).isNone
 

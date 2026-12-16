@@ -110,7 +110,9 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .look r k, h => fun i => replT_NG P (k i) (h i)
   | .lookToken r k, h => fun i => replT_NG P (k i) (h i)
   | .tap _ _, h => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => h)) h
-  | .control _ _, h => h
+  | .control _ _, h => fun n => match n with
+      | 0 => h
+      | _ + 1 => ⟨h, fun _ _ present => .inl present⟩
   | .animate _, h => h
   | .typeC _ _ _ _ _ _ _ _, h => h
   | .fromOut _ _ _, _ => by

@@ -120,7 +120,9 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .look r k, h => fun i => replT_HKD (k i) (h i)
   | .lookToken r k, h => fun i => replT_HKD (k i) (h i)
   | .tap _ _, h => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => h)) h
-  | .control _ _, h => h
+  | .control _ _, h => fun n => match n with
+      | 0 => h
+      | _ + 1 => ⟨h, HK.refl⟩
   | .animate _, h => h
   | .typeC _ _ _ _ _ _ _ _, h => h
   | .fromOut _ _ _, _ => by

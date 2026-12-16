@@ -89,7 +89,9 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .look r k, h => fun i => replT_seat n (k i) (h i)
   | .lookToken r k, h => fun g => replT_seat n (k (r g)) (h g)
   | .tap _ _, h => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => h)) h
-  | .control _ _, h => h
+  | .control _ _, h => fun n => match n with
+      | 0 => h
+      | _ + 1 => ⟨h, trivial⟩
   | .animate _, h => h
   | .typeC _ _ _ _ _ _ _ _, h => h
   | .fromOut _ _ _, h => by

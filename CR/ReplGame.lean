@@ -732,6 +732,27 @@ theorem withPhaseReturns_noChange (g : Game) (effect : EffI) (same : effect.run 
   · simp only [withPhaseReturns, EffI.run, h, ite_true, same, takePhaseReturns,
       List.drop_length, List.isEmpty_nil]
 
+def directControlLoss (g : Game) (target oldController : Nat) : List Event :=
+  if (findBf g target).any (fun o => o.p.ctrl != oldController)
+  then [.ctlLost target oldController] else []
+
+/-- Record a successful control change at the instruction that made it.
+This preserves separate changes to the same permanent within one effect. -/
+def controlWithLossEvent (target player : Nat) : EffI :=
+  .look (fun g => ((findBf g target).map (fun o => o.p.ctrl + 1)).getD 0) fun
+    | 0 => .control target player
+    | old + 1 =>
+      .seq (.control target player)
+        (.book (fun g => { g with evs := g.evs ++ directControlLoss g target old })
+          (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
+
+theorem controlWithLossEvent_evs (g : Game) (target player : Nat) (before : GO)
+    (present : findBf g target = some before) :
+    let changed := (EffI.control target player).run g
+    ((controlWithLossEvent target player).run g).evs =
+      changed.evs ++ directControlLoss changed target before.p.ctrl := by
+  simp only [controlWithLossEvent, EffI.run, present, Option.map_some, Option.getD_some]
+
 /-- Wrap each event-producing instruction in the replacement step. -/
 def replT : EffI → EffI
   | .prims src ps => ps.foldr (fun q acc => .seq (replacePrimitive src q) acc) (.prims src [])   -- R8 core item 5: each primitive as written runs on the keyword-aware path
@@ -756,6 +777,7 @@ def replT : EffI → EffI
   | .attach a t => evT (fun _ => some (.attach a t false)) (dkG (fun i z => .move i z) (fun _ => .attach a t)) (.attach a t)   -- R8 701.3
   | .attachP a q => evT (fun _ => some (.attach a q true)) (dkG (fun i z => .move i z) (fun _ => .attachP a q)) (.attachP a q)
   | .lose who => loseT who   -- R8 104.3 / 614.17: a player loses unless a row replaces it by nothing ("can't lose"); those rows write back
+  | .control target player => controlWithLossEvent target player
   | .primsK src ps => ps.foldr (fun q acc => .seq (replacePrimitive src q) acc) (.prims src [])
   | .seq a b => .seq (replT a) (replT b)
   | .under e pl => .under (replT e) pl

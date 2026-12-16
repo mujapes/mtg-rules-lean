@@ -1103,7 +1103,7 @@ rule	class	status	theorem	needs	note
 603.10a	behaviour	proved	GameTrig.sba_death_triggers; LookBack.gy_leave_reads_pre; GameTrig.graveyard_entrant_fires		A move from graveyard to battlefield keeps the earlier observations and gives the fresh permanent its own entry check. A cast from the graveyard also sees its fresh spell (GameTrig.graveyard_cast_cascade).
 603.10b	behaviour	proved	LookBackAll.fires_listed		
 603.10c	behaviour	proved	LookBackAll.unattach_reads_pre		
-603.10d	behaviour	proved	LookBackAll.ctl_reads_pre		
+603.10d	behaviour	proved	LookBackAll.ctl_reads_pre; ReplGame.controlWithLossEvent_evs	S603-TriggeredAbilities	Explicit control-changing instructions now log each actual loss separately with the old controller. Control-loss triggers use the look-back path.
 603.10e	behaviour	proved	CounterLoop.counter_fires_pre		
 603.10f	behaviour	proved	EffLoseLeave.lose_event_iff		
 603.10g	behaviour	partial	CovW4_K34.planeswalk_lookback_in_new_events; KwR110b.pw_away_reads_pre	looksBack is an event classifier; need planeswalk-away look-back in trigger collection theorem	An ordinary planeswalk away from a face-up plane now emits the native trigger event, and its scanner uses the pre-event board. A plane departing with its owner still needs its original board carried through the purge.
@@ -1846,7 +1846,7 @@ rule	class	status	theorem	needs	note
 702.29e	behaviour	proved	CovW2_K23.typecycling_is_cycling	BK/702.29-Cycling	W0b -> W2: missing hook: hand-activated abilities (cycling/transmute/reinforce/typecycling) need Ab.zone (activation from hand) in GameActivate; abilities exist only on battlefield objects | W2: proved
 702.29f	behaviour	proved	CovW2_K23.typecycling_is_cycling	BK/702.29-Cycling	W0b -> W2: missing hook: hand-activated abilities (cycling/transmute/reinforce/typecycling) need Ab.zone (activation from hand) in GameActivate; abilities exist only on battlefield objects | W2: proved
 702.30	heading	open			
-702.30a	behaviour	partial	Cum.echoLifeRow_recent_control; Cum.echoLifeRow_needs_recent_control; Cum.echoAcquiredSinceUpkeep_entry	BK/702.30-Echo	A configured life echo ability reads the native upkeep history and recent battlefield entry or control-loss events. The actual upkeep path fires, accepts the life payment, or sacrifices on refusal. Mana echo costs and unrecorded control changes remain open.
+702.30a	behaviour	partial	Cum.echoLifeRow_recent_control; Cum.echoLifeRow_needs_recent_control; Cum.echoAcquiredSinceUpkeep_entry	BK/702.30-Echo	A configured life echo ability reads the native upkeep history and recent battlefield entry or control-loss events. The actual upkeep path fires, accepts the life payment, or sacrifices on refusal. Explicit control changes are logged at resolution and can make echo due at the following upkeep. Mana echo costs and automatic selection of printed cost data remain open.
 702.30b	none	open			
 702.31	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
 702.31a	none	open		BK/702.31-Horsemanship	R109: definitional (kind of ability / cross-reference), no machine behaviour
