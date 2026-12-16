@@ -531,10 +531,6 @@ theorem enterPDN_other (X : RCtx) (p : TurnPos) (g : Game) (other : p.step ≠ .
     enterPDN X p g = dnEnter X p (enterP p g) := by
   simp [enterPDN, dnEnter, enterP, other]
 
-/-- W3 (715.2, 702.1): the keyword flag of a chapter symbol (instance parameter = its chapter
-number N) in the parameterised keyword list; a Saga "with one or more chapter abilities" has one -/
-def kwChapter : Nat := 200
-
 /-- W3 (505.4, 703.4f, 715.3c): o is a Saga permanent ap controls with one or more chapter abilities
 (live layer 6, kwP6) -/
 def sagaOn (g : Game) (ap : Nat) (o : GO) : Bool :=

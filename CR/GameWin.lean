@@ -398,6 +398,26 @@ def siegeHasLocalPendingTrigger (s : WG) (source : Nat) : Bool :=
   s.stack.any (fun key => fromSource key && hasUncopiedStackOccurrence s key) ||
     s.pend.any (fun waiting => fromSource waiting.ab && waitingAccepted s s.g waiting)
 
+/-- Keyword flag of a chapter symbol, parameterized by the chapter number. -/
+def kwChapter : Nat := 200
+
+def chapterTrigger (g : Game) (key : Nat × Nat) : Bool :=
+  !isGT key && isKT key && (g.kwT[ktJ key]?).any (·.flag == kwChapter)
+
+def sagaHasLocalPendingTrigger (s : WG) (source : Nat) : Bool :=
+  let fromSource := fun key : Nat × Nat => key.1 == source && chapterTrigger s.g key
+  s.stack.any (fun key => fromSource key && hasUncopiedStackOccurrence s key) ||
+    s.pend.any (fun waiting => fromSource waiting.ab && waitingAccepted s s.g waiting)
+
+def sbaTriggerSource (o : GO) : Bool :=
+  o.p.siege || o.p.sagaFinal.isSome
+
+/-- Battle and Saga protection share the SBA flag. A Saga needs a
+chapter trigger, while a Siege can have any qualifying source trigger. -/
+def sbaHasLocalPendingTrigger (s : WG) (o : GO) : Bool :=
+  (o.p.siege && siegeHasLocalPendingTrigger s o.p.id) ||
+    (o.p.sagaFinal.isSome && sagaHasLocalPendingTrigger s o.p.id)
+
 /-- Other active Grand Melee stacks share the battlefield. The
 reader receives their qualifying sources as window-local context. -/
 def concurrentSiegeTriggersTag : Nat := 207
@@ -411,11 +431,12 @@ def siegeHasPendingTrigger (s : WG) (source : Nat) : Bool :=
     (s.g.ext concurrentSiegeTriggersTag).contains [(source : Int)]
 
 def syncSiegePendingObject (s : WG) (o : GO) : GO :=
-  if onBf o && o.p.siege then
-    { o with p := { o.p with chapterPending := siegeHasPendingTrigger s o.p.id } }
+  if onBf o && sbaTriggerSource o then
+    { o with p := { o.p with chapterPending := sbaHasLocalPendingTrigger s o ||
+        (s.g.ext concurrentSiegeTriggersTag).contains [(o.p.id : Int)] } }
   else o
 
-/-- Refresh the SBA reader's Siege flags from the waiters and stack of
+/-- Refresh Saga and Siege protection from the waiters and stack of
 this window. Refreshing again after an entry leaves clears its protection. -/
 def syncSiegePending (s : WG) : WG :=
   { s with g := { s.g with objs := s.g.objs.map (syncSiegePendingObject s) } }
@@ -457,6 +478,35 @@ theorem siegePriorityWindow_ready (abil : GO → List GPat) (n active : Nat) (s 
     Gm.applies (siegePriorityWindow abil n active s).g = false ∧
       (siegePriorityWindow abil n active s).pend = [] :=
   game_window_ready abil n active (syncSiegePending s)
+
+/-- For a battlefield Saga carrying its final-chapter number, the SBA
+flag follows its chapter triggers and the other active stacks. -/
+theorem sagaPending_sync (s : WG) (o : GO) (battlefield : onBf o = true)
+    (saga : o.p.sagaFinal.isSome = true) (ordinary : o.p.siege = false) :
+    (syncSiegePendingObject s o).p.chapterPending =
+      (sagaHasLocalPendingTrigger s o.p.id ||
+        (s.g.ext concurrentSiegeTriggersTag).contains [(o.p.id : Int)]) := by
+  simp [syncSiegePendingObject, sbaTriggerSource, sbaHasLocalPendingTrigger,
+    battlefield, saga, ordinary]
+
+#guard
+  let chapter : KT := { flag := kwChapter, pat := fun _ _ _ _ => none }
+  let printed : SB.Perm :=
+    { id := 2, name := 1, ctrl := 0, tough := 0, damage := 0, dt := false, legend := false,
+      sagaFinal := some 3, lore := 3 }
+  let g : Game := { objs := [{ zone := .battlefield, p := printed }], pls := [], fresh := 3, kwT := [chapter] }
+  let key : Nat × Nat := (2, kwKey 0 3 0 2)
+  let copyOnly : WG :=
+    { g, stack := [key], etg := [(0, key, [])], efresh := 1, eAbilityCopies := [0] }
+  let check (s : WG) := siegePriorityWindow (fun _ => []) 2 0 s
+  let waits := check { g, pend := [⟨0, key⟩] }
+  let survives := check { g, stack := [key] }
+  let leaves := check { survives with stack := [] }
+  (findBf waits.g 2).isSome && waits.stack == [key] &&
+    (findBf survives.g 2).isSome && (findBf leaves.g 2).isNone &&
+    (findBf (check { g, stack := [(2, 2)] }).g 2).isNone &&
+    (findBf (check copyOnly).g 2).isNone &&
+    (objById leaves.g 3).any (·.zone == .graveyard)
 
 /-- triggers collected by an SBA round are kept until the window puts them on the stack. -/
 theorem wstep_keeps (abil : GO → List GPat) (s : WG) (x : Waiting (Nat × Nat)) (h : x ∈ s.pend) :

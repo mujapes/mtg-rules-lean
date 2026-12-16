@@ -400,8 +400,8 @@ private def loadWindow (state : ConcurrentGame) (window : StackWindow) : StackWi
   let otherCombats := otherWindows.flatMap fun other =>
     retainBattleAttacks state.game other.state.cc.c.ps.s.g.atkB
   let otherSources := state.game.objs.filterMap fun o =>
-    if onBf o && o.p.siege && otherWindows.any (fun other =>
-      siegeHasLocalPendingTrigger { other.state.cc.c.ps.s with g := gameInWindow state.game other } o.p.id) then
+    if onBf o && sbaTriggerSource o && otherWindows.any (fun other =>
+      sbaHasLocalPendingTrigger { other.state.cc.c.ps.s with g := gameInWindow state.game other } o) then
       some o.p.id else none
   { window with
     state.cc.c.ps.s.g := setConcurrentSiegeTriggers
