@@ -377,6 +377,146 @@ theorem physicalFaceTurn_single_layout (can face) (g : Game) (id : Nat) (convert
   apply physicalFaceTurn_single_ineligible can face g id converted single
   simp [physicalTurnAllowed, found, nextMergedFace, ordinary]
 
+/-- The back face of a physical card can be put onto the battlefield
+when it is a permanent face. Resolving spells use the stack-entry path. -/
+def backFaceForEntry (g : Game) (card : Nat) : Option SB.Perm := do
+  let o ← objById g card
+  if (o.lay == Lay.tdfc || o.lay == Lay.mdfc) && o.nrm.isSome && !o.token && !o.copy &&
+      o.zone != .stack && o.zone != .battlefield && o.zone != .phased && o.zone != .outside then
+    o.alt.head?.filter (fun face => !face.nonperm)
+  else none
+
+private def presentBackForEntry (card : Nat) (face : SB.Perm) (_ : Game) (o : GO) : GO :=
+  if o.p.id == card then { o with p := wear face o.p } else o
+
+private theorem presentBackForEntry_kept (card : Nat) (face : SB.Perm) (g : Game) :
+    Kept (presentBackForEntry card face g) := by
+  intro o
+  unfold presentBackForEntry
+  split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+private def entryDestination (start card entrant : Nat) (g : Game) : Option Zone :=
+  (g.evs.drop start).findSome? fun
+    | .zone old new _ destination =>
+      if old == card && new == entrant then some destination else none
+    | _ => none
+
+private def restoreAfterBackEntry (start card entrant : Nat) (original : SB.Perm) (g : Game) (o : GO) : GO :=
+  if o.p.id == card then { o with p := wear original o.p }
+  else if o.p.id == entrant && (entryDestination start card entrant g).any (· != .battlefield) then
+    { o with p := nrmP o o.p }
+  else o
+
+private theorem restoreAfterBackEntry_kept (start card entrant : Nat) (original : SB.Perm) (g : Game) :
+    Kept (restoreAfterBackEntry start card entrant original g) := by
+  intro o
+  unfold restoreAfterBackEntry
+  split
+  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · split
+    · unfold nrmP
+      split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+    · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+private def recordBackEntry (start card entrant : Nat) (g : Game) : Game :=
+  if entryDestination start card entrant g == some .battlefield && (findBf g entrant).isSome &&
+      !downNow g entrant && !backUp g entrant then
+    { g with tback := (entrant, 0) :: g.tback }
+  else g
+
+private theorem recordBackEntry_only (start card entrant : Nat) :
+    BookOnly (recordBackEntry start card entrant) := by
+  intro g
+  unfold recordBackEntry
+  split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+
+/-- 712.11a/b: put a nonstack card onto the battlefield with its
+back face up. An invalid face stays put. The ordinary movement step
+still checks replacement effects before the back face is recorded. -/
+def putCardBackUp (card : Nat) : EffI :=
+  .lookToken (fun g => backFaceForEntry g card) fun profile =>
+    match profile with
+    | none => .prims 0 []
+    | some face =>
+      .lookToken (fun g => (objById g card).map (·.p)) fun saved =>
+        match saved with
+        | none => .prims 0 []
+        | some original =>
+          .look (·.evs.length) fun start =>
+            .bind (.seq
+              (.gen (presentBackForEntry card face) id (presentBackForEntry_kept card face)
+                (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
+              (.move card .battlefield)) fun entrant =>
+                .gen (restoreAfterBackEntry start card entrant original) (recordBackEntry start card entrant)
+                  (restoreAfterBackEntry_kept start card entrant original)
+                  (recordBackEntry_only start card entrant)
+
+/-- A card with no eligible back face stays where it is. -/
+theorem putCardBackUp_ineligible (g : Game) (card : Nat)
+    (unavailable : backFaceForEntry g card = none) : (putCardBackUp card).run g = g := by
+  simp [putCardBackUp, unavailable, EffI.run, runPrims]
+
+/-- If the selected back is an instant or sorcery, a nonstack card stays put. -/
+theorem putCardBackUp_nonpermanent (g : Game) (card : Nat) (o : GO) (face : SB.Perm)
+    (found : objById g card = some o) (proposed : o.alt.head? = some face)
+    (nonpermanent : face.nonperm = true) : (putCardBackUp card).run g = g := by
+  apply putCardBackUp_ineligible
+  simp only [backFaceForEntry, found, bind, Option.bind]
+  split <;> simp [proposed, nonpermanent]
+
+/-- When an attempted back-up entry reaches the battlefield face up,
+the new identity is recorded as back-face up. -/
+theorem putCardBackUp_records (g : Game) (card : Nat) (o : GO) (face : SB.Perm)
+    (profile : backFaceForEntry g card = some face) (found : objById g card = some o)
+    (success : let shown := { g with objs := g.objs.map (presentBackForEntry card face g) }
+      let moved := (EffI.move card .battlefield).run shown
+      entryDestination g.evs.length card g.fresh moved = some .battlefield ∧
+        (findBf moved g.fresh).isSome = true ∧ downNow moved g.fresh = false) :
+    backUp ((putCardBackUp card).run g) g.fresh = true := by
+  let shown := { g with objs := g.objs.map (presentBackForEntry card face g) }
+  let moved := (EffI.move card .battlefield).run shown
+  have reduced : (putCardBackUp card).run g =
+      genRun (restoreAfterBackEntry g.evs.length card g.fresh o.p)
+        (recordBackEntry g.evs.length card g.fresh) moved := by
+    simp [putCardBackUp, EffI.run, profile, found, genRun, shown, moved]
+  rw [reduced]
+  change backUp (recordBackEntry g.evs.length card g.fresh moved) g.fresh = true
+  change entryDestination g.evs.length card g.fresh moved = some .battlefield ∧
+    (findBf moved g.fresh).isSome = true ∧ downNow moved g.fresh = false at success
+  cases faceUp : backUp moved g.fresh
+  · simp only [recordBackEntry, success.1, success.2.1, success.2.2, faceUp,
+      beq_self_eq_true, Bool.not_false, Bool.and_self, ite_true]
+    simp [backUp]
+  · simp [recordBackEntry, faceUp]
+
+#guard
+  let front : SB.Perm :=
+    { id := 1, name := 60, ctrl := 0, tough := 0, damage := 0, dt := false, legend := false,
+      ctype := 1 <<< SB.CT.sorcery }
+  let back := { front with name := 61, ctype := 1 <<< SB.CT.creature, creatureOrBattle := true, tough := 2 }
+  let card : GO := { zone := .graveyard, p := front, nrm := some front, alt := [back], lay := Lay.mdfc }
+  let initial (object : GO) : Game := { objs := [object], pls := [], fresh := 2 }
+  let input := initial card
+  let stopped := { input with ext := fun tag =>
+    if tag == ReplGame.rTag then
+      [[-1, 0, 6, 1, ReplGame.zc .graveyard, ReplGame.zc .battlefield, 11, 0, 0, -1, 0]]
+    else [] }
+  let redirected := { input with ext := fun tag =>
+    if tag == ReplGame.rTag then
+      [[-1, 0, 6, 1, ReplGame.zc .graveyard, ReplGame.zc .battlefield, 2, ReplGame.zc .exile, 0, -1, 0]]
+    else [] }
+  let effect := ReplGame.replT (putCardBackUp 1)
+  let entered := effect.run input
+  let refused := effect.run stopped
+  let exiled := effect.run redirected
+  let ordinary := effect.run (initial { card with lay := 0 })
+  let sorceryBack := effect.run (initial { card with alt := [front], nrm := some back, p := back })
+  (findBf entered 2).any (fun o => o.p.name == 61 && o.p.tough == 2) && backUp entered 2 &&
+    entered.evs == [.zone 1 2 .graveyard .battlefield] &&
+    (objById refused 1).any (fun o => o.zone == .graveyard && o.p.name == 60) && refused.fresh == 2 &&
+    (objById exiled 2).any (fun o => o.zone == .exile && o.p.name == 60) && !backUp exiled 2 &&
+    ordinary.fresh == 2 && sorceryBack.fresh == 2
+
 private def physicalTurnExample (layout : Nat) : Game :=
   let original : SB.Perm :=
     { id := 1, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false, name := 1 }
