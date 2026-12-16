@@ -79,11 +79,17 @@ private theorem closeExchangePT_book (a b : NumericalValue) (x y : Int) (eot : B
   intro g
   cases a <;> cases b <;> simp [closeExchangePT, ptPart]
 
+/-- 810.9e: teammates sharing one life total cannot exchange that
+total with each other. -/
+def exchangeRecipientsLegal (g : Game) : NumericalValue → NumericalValue → Bool
+  | .life first, .life second => !shared g || teamOf g first != teamOf g second
+  | _, _ => true
+
 private def exchangeInputs (pt : ReadPT) (source : Nat) (a b : NumericalValue) (g : Game) : List Nat :=
   match readValue pt g a, readValue pt g b with
   | some x, some y =>
     let lifeChanges := lifePart a (y - x) ++ lifePart b (x - y)
-    if a != b && lifeChanges.all (fun p => !ReplGame.costProhibited g (.prim source p)) then
+    if a != b && exchangeRecipientsLegal g a b && lifeChanges.all (fun p => !ReplGame.costProhibited g (.prim source p)) then
       [ReplGame.i2s x, x.natAbs, ReplGame.i2s y, y.natAbs]
     else []
   | _, _ => []
@@ -106,5 +112,13 @@ theorem exchangeValues_unavailable (pt : ReadPT) (source : Nat) (a b : Numerical
   unfold exchangeValues
   rw [ReplGame.lookL_run]
   simp [exchangeInputs, missing, EffI.run, runPrims]
+
+theorem teammates_cannot_exchange_life (pt : ReadPT) (source first second : Nat) (eot : Bool)
+    (g : Game) (together : shared g = true) (teammates : teamOf g first = teamOf g second) :
+    (exchangeValues pt source (.life first) (.life second) eot).run g = g := by
+  unfold exchangeValues
+  rw [ReplGame.lookL_run]
+  cases hf : readValue pt g (.life first) <;> cases hs : readValue pt g (.life second) <;>
+    simp [exchangeInputs, exchangeRecipientsLegal, hf, hs, together, teammates, EffI.run, runPrims]
 
 end CR.ExchangeFight

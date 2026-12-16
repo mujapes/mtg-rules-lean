@@ -137,4 +137,109 @@ theorem life_twice (src : Nat) (g : Game) (pl : Nat) (a b : Int) (h : pl < g.pls
     by_cases ha : a = 0 <;> simp_all [prim, liveP, setLife, List.getElem?_modify]
   rw [life_adjusts src _ pl b hl hv', life_adjusts src g pl a h hv]
 
+private def encodeLifeDeltas (deltas : List (Nat × Int)) : List Nat :=
+  deltas.flatMap fun (seat, delta) => [seat, ReplGame.i2s delta, delta.natAbs]
+
+private def decodeLifeDeltas : List Nat → List Prim
+  | seat :: sign :: amount :: rest => .life seat (ReplGame.si2 sign amount) :: decodeLifeDeltas rest
+  | _ => []
+
+private theorem decode_life_deltas (deltas : List (Nat × Int)) :
+    decodeLifeDeltas (encodeLifeDeltas deltas) = deltas.map (fun (seat, delta) => .life seat delta) := by
+  induction deltas with
+  | nil => rfl
+  | cons item rest ih =>
+    cases item
+    simp only [encodeLifeDeltas, List.flatMap_cons, List.cons_append, List.nil_append]
+    rw [decodeLifeDeltas, ReplGame.si2_i2s]
+    congr 1
+
+private def applyLifeDeltas (source : Nat) (deltas : Game → List (Nat × Int)) : EffI :=
+  ReplGame.lookL (fun g => encodeLifeDeltas (deltas g))
+    fun data => .prims source (decodeLifeDeltas data)
+
+private theorem apply_life_deltas_run (source : Nat) (deltas : Game → List (Nat × Int)) (g : Game) :
+    (applyLifeDeltas source deltas).run g =
+      runPrims source g ((deltas g).map (fun (seat, delta) => .life seat delta)) := by
+  unfold applyLifeDeltas
+  rw [ReplGame.lookL_run, decode_life_deltas]
+  rfl
+
+private def liveLifeSeats (g : Game) : List Nat :=
+  (List.range g.pls.length).filter (liveP g)
+
+def chooseLifeTeamMember (g : Game) (key team : Nat) : Option Nat :=
+  let candidates := (liveLifeSeats g).filter (fun seat => teamOf g seat == team)
+  candidates.head?.bind (fun representative => Choice.choosePlayerRef g representative key candidates)
+
+theorem chosen_life_team_member (g : Game) (key team player : Nat)
+    (chosen : chooseLifeTeamMember g key team = some player) :
+    liveP g player = true ∧ teamOf g player = team := by
+  obtain ⟨representative, _, selected⟩ := Option.bind_eq_some_iff.mp chosen
+  have member := Choice.choosePlayerRef_member g representative key player _ selected
+  have teamMember := List.mem_filter.mp member
+  exact ⟨(List.mem_filter.mp teamMember.1).2, beq_iff_eq.mp teamMember.2⟩
+
+/-- 810.9d: when setting every player's life, each shared team
+chooses one member to receive that team's life change. -/
+def setEachLifeRecipients (g : Game) (key : Nat) : List Nat :=
+  let live := liveLifeSeats g
+  if shared g then ((live.map (teamOf g)).eraseDups).filterMap (chooseLifeTeamMember g key)
+  else live
+
+def setEachLifeTotal (source key : Nat) (total : Game → Int) : EffI :=
+  applyLifeDeltas source fun g =>
+    (setEachLifeRecipients g key).map fun player => (player, total g - lifeV g player)
+
+theorem set_each_life_run (source key : Nat) (total : Game → Int) (g : Game) :
+    (setEachLifeTotal source key total).run g =
+      runPrims source g ((setEachLifeRecipients g key).map fun player => .life player (total g - lifeV g player)) := by
+  unfold setEachLifeTotal
+  rw [apply_life_deltas_run]
+  simp [List.map_map, Function.comp_def]
+
+/-- 810.9f: a redistribution uses each team's life total at most once
+and assigns only the values that were selected before the effect. -/
+def redistributionLegal (g : Game) (assignments : List (Nat × Int)) : Bool :=
+  let players := assignments.map Prod.fst
+  let groups := if shared g then players.map (teamOf g) else players
+  players.all (liveP g) && decide groups.Nodup &&
+    (players.map (lifeV g)).isPerm (assignments.map Prod.snd)
+
+theorem redistribution_team_unique (g : Game) (assignments : List (Nat × Int))
+    (together : shared g = true) (legal : redistributionLegal g assignments = true) :
+    (assignments.map (fun (player, _) => teamOf g player)).Nodup := by
+  simp only [redistributionLegal, together, ite_true, Bool.and_eq_true, decide_eq_true_eq] at legal
+  simpa [List.map_map, Function.comp_def] using legal.1.2
+
+def redistributeLife (source : Nat) (assignments : List (Nat × Int)) : EffI :=
+  applyLifeDeltas source fun g =>
+    if redistributionLegal g assignments then
+      assignments.map (fun (player, total) => (player, total - lifeV g player))
+    else []
+
+theorem illegal_redistribution_unchanged (source : Nat) (assignments : List (Nat × Int)) (g : Game)
+    (illegal : redistributionLegal g assignments = false) :
+    (redistributeLife source assignments).run g = g := by
+  unfold redistributeLife
+  rw [apply_life_deltas_run]
+  simp [illegal, runPrims]
+
+private def sharedLifeExample : Game :=
+  let player (life : Int) : SB.Pl := { life := life, poison := 0, drewEmpty := false, lost := false }
+  { objs := []
+    pls := [player 20, player 0, player 30, player 0]
+    team := some (fun seat => seat / 2)
+    tshare := true
+    picks := fun choice => if choice == (2, 11) then 3 else 0 }
+
+example : ((setEachLifeTotal 0 11 (fun g => lifeV g 0)).run sharedLifeExample).evs =
+    [.lifeChg 3 (-10)] := by decide
+
+example : redistributionLegal sharedLifeExample [(0, 20), (1, 20)] = false := by decide
+
+example :
+    let g := (redistributeLife 0 [(0, 30), (3, 20)]).run sharedLifeExample
+    (lifeV g 0, lifeV g 3) = (30, 20) := by decide
+
 end CR.LifeG
