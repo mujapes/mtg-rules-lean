@@ -2217,7 +2217,7 @@ rule	class	status	theorem	needs	note
 702.132	heading	open			
 702.132a	behaviour	proved-guarded	GameValidAll.asOf; GameValidAll.asOK; GameValidAll.assistCastRules		A selected helper pays toward the generic cost of an Assist spell. Successful casting records any colors the helper paid.
 702.133	heading	open			cited only in module header CastKw
-702.133a	behaviour	partial	KwGraveCast.mana_cost_from_gy; Gm.castJumpStart_bad_discard	BK/702.133-Jump-start	The casting-cost model proves rollback when the additional discard fails. The live game loop still needs the additional discard payment.
+702.133a	behaviour	partial	KwGraveCast.mana_cost_from_gy; Gm.castJumpStart_paid; Gm.castJumpStart_bad_discard	BK/702.133-Jump-start	The casting-cost model proves that a legal discard commits with the cast and that a failed discard rolls it back. The live game loop still needs the additional discard payment.
 702.134	heading	open			cited only in module header Mentor
 702.134a	behaviour	proved	CovW3_K21h.mentor_eff	BK/702.134-Mentor	cited only in module header KwKinds | W3 open: mentor targets an attacking creature: as 702.39a | W3d hub (Game.cur: the resolving ability's own legal targets): attack row (mentor_iff); +1/+1 counter on its target still legal (mentor_eff), nothing if none (mentor_none)
 702.134b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)

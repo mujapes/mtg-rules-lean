@@ -342,6 +342,28 @@ theorem castJumpStart_bad_discard (hasJumpStart : Nat → Bool) (mana : Nat → 
   apply castFromA_payment_failed _ _ _ _ _ _ _ _ _ spell found
   simp [payAll, unpayable]
 
+/-- A paid jump-start commits the selected discard's state and events along
+with the spell and its mana payment. -/
+theorem castJumpStart_paid (hasJumpStart : Nat → Bool) (mana : Nat → Cost)
+    (sorc : Nat → Bool) (main : Bool) (c : CS) (pl source payment : Nat)
+    (spell : GO) (pool : Mana) (after : Game)
+    (seat : seatAllowed c.ps.s.g c.ps.holder pl = true)
+    (found : findIn c.ps.s.g .graveyard pl source = some spell)
+    (granted : hasJumpStart spell.p.name = true)
+    (timing : mayCast (sorc spell.p.name) main (seatAllowed c.ps.s.g c.ps.active pl)
+      c.ps.s.stack.isEmpty = true)
+    (paidMana : payS c pl (mana spell.p.name) = some pool)
+    (paidDiscard : payAll (toStackFrom c.ps.s.g spell) pl [.discard payment] = some after) :
+    castJumpStart hasJumpStart mana sorc main c pl source payment =
+      { ps := { c.ps with
+          s := { c.ps.s with
+            g := recordCastColors c.ps.s.g (castPaymentColors c.ps.s.g (c.pools.getD pl {}) pool) after
+            stack := (c.ps.s.g.fresh, 0) :: c.ps.s.stack }
+          passes := 0 }
+        pools := c.pools.set pl pool
+        snow := snowAfter c pl (mana spell.p.name).snowS } := by
+  simp [castJumpStart, castFromA, jumpStartReq, seat, found, granted, timing, paidMana, paidDiscard]
+
 /-- 702.138a escape: exile exactly `n` OTHER cards from your graveyard (distinct, not the card itself) -/
 def escapeReq (self n : Nat) (acts : List CAct) : Bool :=
   acts.length == n &&
