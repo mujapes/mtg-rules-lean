@@ -1,19 +1,72 @@
 import CR.GraveCastLoop
 import CR.PostMoveLoop
+import CR.GameValidAllP6
 /-!
 # 702.146a/b disturb on the loop (R36, GAPS 346 (b))
 
-* 702.146a "Disturb [cost]" means "You may cast this card transformed from your graveyard by paying [cost]
-  rather than its mana cost." Card data: Rules.gyc nm = some (some j, false) (cast from the graveyard,
-  alternative cost j; the graveyard permission machinery of R35, GraveCastLoop).
-* 702.146b "A resolving double-faced spell that was cast using its disturb ability enters the battlefield
-  with its back face up." Card data (R36): Rules.castExt = disturbExt dist, which marks the spell (id
-  g.fresh at the cast) in the EnterTF store (tag 6) exactly when the alternative cost paid is the disturb
-  cost; the loop's post-move step then turns the new permanent back face up (PostMoveLoop, 712.11a).
-The CR/Disturb module (R?, standalone) stated the same on a toy type; this one is the loop.
+702.146a and 712.8a/c: the card's front face supplies disturb. The
+chosen alternative cost selects the back face before the loop checks
+timing, targets and costs. Configure its price and non-exiling
+graveyard permission on that back-face name.
+
+702.146b: the same transformed-cast path marks the new spell for
+back-face entry. The earlier cast-extension proofs below also apply to
+card data that records the entry mark through that hook.
 -/
 namespace CR.KwDisturbLoop
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GraveCastLoop CR.EnterTF
+
+/-- On a disturb cast the ordinary cast pipeline sees the back face,
+and a refused cast restores the starting state. -/
+theorem cast_back_face (R ctr cpy dest tgt legal X asyncCast) (s : FC)
+    (card mode x : Nat) (targets : List Tgt) (alt : Option Nat) (adds divs : List Nat)
+    (o : GO) (front : SB.Perm) (ready : s.cc.c.ps.stepDone = false)
+    (found : objById s.cc.c.ps.s.g card = some o) (normal : o.nrm = some front)
+    (permission : disturbTransformed R s alt o = true) :
+    fcstepF R ctr cpy dest tgt legal X asyncCast s (.castC card mode x targets alt adds divs false) =
+      faceBack s (fcstep R ctr cpy dest tgt legal X asyncCast (faceIn s card 1 true)
+        (.castC card mode x targets alt adds divs false)) := by
+  simp [fcstepF, faceStep, ready, found, normal, permission]
+
+#guard
+  let front : SB.Perm :=
+    { id := 1, name := 10, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false,
+      ctype := 1 <<< SB.CT.creature, creatureOrBattle := true }
+  let back := { front with
+    name := 11, ctype := 1 <<< SB.CT.enchantment, creatureOrBattle := false, aura := true, enchK := 1 }
+  let card : GO := { zone := .graveyard, p := front, nrm := some front, alt := [back], lay := Lay.tdfc }
+  let host : GO := { zone := .battlefield, p := { front with id := 2, name := 12 } }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := fun _ => ⟨{}, 1, 0, {}⟩, sorc := fun _ => true, ab := fun _ => [], mab := fun _ => [],
+      main := true, disturb := fun n => if n == 10 then some 0 else none,
+      gyc := fun n => if n == 11 then some (some 0, false) else none,
+      alts := fun n => if n == 11 then [⟨{}, 2, 0, {}⟩] else [],
+      ntg := fun n _ => if n == 11 then 1 else 0 }
+  let step := gstep rules (fun _ => none) (fun _ => none)
+    (fun _ => .battlefield) (fun _ => []) (fun _ _ => true) {} false
+  let start (source : GO) (mana : Nat) : FC :=
+    let board : Game :=
+      { objs := [source, host], pls := [player, player], fresh := 3
+        tbase := fun n => if n == 11 then ⟨back.ctype, false, []⟩ else ⟨front.ctype, true, []⟩ }
+    { pos := ⟨1, 0, .main1⟩, cc := { c :=
+      { ps := { s := { g := board }, active := 0, holder := 0, passes := 0 }
+        pools := [{ c := mana }, {}] } } }
+  let proposal := FIn.castC 1 0 0 [.obj 2] (some 0)
+  let cast := step (start card 2) proposal
+  let g := cast.cc.c.ps.s.g
+  let resolved := (step (step cast (.m .pass)) (.m .pass)).cc.c.ps.s.g
+  let rejected (s : FC) := s.cc.c.ps.s.g.fresh == 3 && s.cc.c.ps.s.stack.isEmpty &&
+    (objById s.cc.c.ps.s.g 1).any (·.p.name == 10) && !marked s.cc.c.ps.s.g 3
+  (objById g 3).any (fun o => o.zone == .stack && o.p.name == 11 && o.p.aura) &&
+    (cast.cc.c.pools.head?).any (·.c == 0) && marked g 3 &&
+    (objById resolved 4).any (fun o => o.zone == .battlefield && o.p.name == 11 && o.p.attached == some 2) &&
+    resolved.tback.any (·.1 == 4) &&
+    rejected (step (start card 1) proposal) &&
+    rejected (step (start card 2) (.castC 1 0 0 [] (some 0))) &&
+    rejected (step (start { card with zone := .hand } 2) proposal) &&
+    rejected (step (start { card with owner := 1 } 2) proposal)
 
 /-- disturb card data: dist nm = the alternative-cost index of card nm's disturb cost, if it has one -/
 def disturbExt (dist : Nat → Option Nat) : Nat → Option Nat → Nat → List (Nat × List Int) :=

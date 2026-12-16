@@ -2270,7 +2270,7 @@ rule	class	status	theorem	needs	note
 702.145f	behaviour	proved	DayNightLoop.day_transforms		
 702.145g	behaviour	proved	DayNightLoop.becomes_night		
 702.146	heading	open			cited only in module header Disturb
-702.146a	behaviour	proved	KwDisturbLoop.only_from_graveyard		
+702.146a	behaviour	proved	KwDisturbLoop.cast_back_face		The front face identifies the disturb cost slot. The selected spell uses its back face for casting checks.
 702.146b	behaviour	proved	KwDisturbLoop.cast_marks		
 702.147	heading	open			cited only in module header Decayed
 702.147a	behaviour	partial	CovW3_K21.decayed_eff		SWEEP: partial stays: needs the keyword tied to blocking: decayed's "can't block" is BlockGame card data (cantB), not read from the live keyword; the trigger half is CovW3_K21.decayed_eff
@@ -2636,7 +2636,7 @@ rule	class	status	theorem	needs	note
 712.6e	behaviour	proved	CovR96a.onto_bf_keeps		
 712.7	behaviour	partial	TransformFace.physicalFaceTurn_single_layout	B1	The profile-checked transform and convert effect tests the physical layout independently of copy effects. Legacy callback-driven instructions still need migration to the physical check.
 712.8	behaviour	proved	FaceDownTransformPT.dt_back		
-712.8a	behaviour	partial	GameValidAll.faceStep_forced_transformed	B1d	A configured free transformed cast from exile presents the back face to the ordinary cast checks and marks the new spell for back-face entry. Other transformed and converted cast permissions remain open.
+712.8a	behaviour	partial	GameValidAll.faceStep_forced_transformed; KwDisturbLoop.cast_back_face	B1d	Free transformed casts from exile and disturb casts from the graveyard present the back face to the cast checks and mark the new spell for back-face entry. Other transformed and converted cast permissions remain open.
 712.8b	behaviour	proved	CovR96a.mdfc_choose_face		
 712.8c	behaviour	proved	CovR96a.chosen_evaluated	sibling theorem CovR96a.chosen_evaluated is this rule's content	sibling theorem CovR96a.chosen_evaluated is this rule's content | W1b credit: sibling note said this theorem is this rule's content
 712.8d	behaviour	proved	DayNightFace.dnTf_face		

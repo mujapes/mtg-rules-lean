@@ -183,16 +183,16 @@ theorem fcstepF_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
   have h0 : ∃ s0, Seen s s0 ∧ NewOK legal s0 (fcstep R ctr cpy dest tgt legal X a s i) :=
     ⟨s, ⟨rfl, Or.inl rfl⟩, fcstep_newOK R ctr cpy dest tgt legal X a s i⟩
   have hs : ∃ s0, Seen s s0 ∧ NewOK legal s0 s := ⟨s, ⟨rfl, Or.inl rfl⟩, newOK_same legal _ _ rfl⟩
-  have key : ∀ (land : Bool) (j : Nat) (faceDown : Bool), ∃ s0, Seen s s0 ∧
-      NewOK legal s0 (faceStep (fun s' => fcstep R ctr cpy dest tgt legal X a s' i) land s j faceDown) := by
-    intro land j faceDown
+  have key : ∀ (land : Bool) (j : Nat) (faceDown : Bool) (disturb : GO → Bool), ∃ s0, Seen s s0 ∧
+      NewOK legal s0 (faceStep (fun s' => fcstep R ctr cpy dest tgt legal X a s' i) land s j faceDown disturb) := by
+    intro land j faceDown disturb
     unfold faceStep; split
     · exact h0
     · rename_i o found
       split
       · exact h0
       · dsimp only; split
-        · let transformed := forceTransformed land s o
+        · let transformed := forceTransformed land s o || disturb o
           let index := if transformed then 1 else s.cc.c.ps.s.g.faceCh j
           let selected := faceIn s j index transformed
           change ∃ s0, Seen s s0 ∧ NewOK legal s0
@@ -207,11 +207,11 @@ theorem fcstepF_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
   | castC j md x tg alt adds dv fd =>
     unfold fcstepF; dsimp only; split
     · exact h0
-    · exact key false j fd
+    · exact key false j fd (disturbTransformed R s alt)
   | land j =>
     unfold fcstepF; dsimp only; split
     · exact h0
-    · exact key true j false
+    · exact key true j false (fun _ => false)
   | _ => exact h0
 
 theorem gstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :

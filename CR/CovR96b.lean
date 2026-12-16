@@ -50,9 +50,9 @@ theorem two_choices (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg :
     (hk : s.cc.c.ps.s.g.faceCh j = k) (h1 : k ≤ 1) :
     fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) =
       faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j k) (.castC j md x tg alt adds dv fd)) := by
-  have ordinary : forceTransformed false s o = false := by
+  have ordinary : (forceTransformed false s o || disturbTransformed R s alt o) = false := by
     rcases hl with layout | layout | layout <;>
-      simp [forceTransformed, transformCastCard, layout, Lay.adventure, Lay.omen, Lay.prototype, Lay.tdfc]
+      simp [forceTransformed, disturbTransformed, transformCastCard, layout, Lay.adventure, Lay.omen, Lay.prototype, Lay.tdfc]
   rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn ordinary, hk]
   have : faceOK false o k = true := by
     have hk' : k = 0 ∨ k = 1 := by omega
@@ -217,9 +217,9 @@ theorem prepare_never_alt (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat)
       (o.showAlt 0).p = wear n o.p) := by
   refine ⟨fun k hk => ?_, fun hk => ⟨?_, showAlt_zero o n hn⟩⟩
   · exact cast_refused R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn
-      (by simp [forceTransformed, transformCastCard, hl, Lay.prepare, Lay.tdfc])
+      (by simp [forceTransformed, disturbTransformed, transformCastCard, hl, Lay.prepare, Lay.tdfc])
       (by simp [faceOK, hk, hl, Lay.prepare, Lay.split, Lay.fuse, Lay.mdfc, Lay.adventure, Lay.omen, Lay.prototype])
-  · rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn (by simp [forceTransformed, transformCastCard, hl, Lay.prepare, Lay.tdfc]), hk]
+  · rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn (by simp [forceTransformed, disturbTransformed, transformCastCard, hl, Lay.prepare, Lay.tdfc]), hk]
     have : faceOK false o 0 = true := by simp [faceOK, hl, Lay.prepare, Lay.split, Lay.fuse]
     simp [this]
 

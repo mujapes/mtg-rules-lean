@@ -89,12 +89,24 @@ def forceTransformed (land : Bool) (s : FC) (o : GO) : Bool :=
   let g := s.cc.c.ps.s.g
   !land && transformCastCard o && freeTransformedFor g (castPl g s.cc.c.ps.holder o.p.id) o.p.id
 
+/-- Disturb is printed on the front face. Its alternative-cost slot and
+graveyard permission are configured on the spell's back face. -/
+def disturbTransformed (R : Rules) (s : FC) (alt : Option Nat) (o : GO) : Bool :=
+  let g := s.cc.c.ps.s.g
+  let pl := castPl g s.cc.c.ps.holder o.p.id
+  o.zone == .graveyard && o.lay == Lay.tdfc && o.owner == pl &&
+    (o.nrm.any fun front => alt.isSome && R.disturb front.name == alt) &&
+    (o.alt.head?.any fun back => R.gyc back.name == some (alt, false)) &&
+    (findCast g pl o.p.id).isNone &&
+    (graveCastChoice g pl o.p.id).all (· == [Int.ofNat pl, Int.ofNat o.p.id, -2])
+
 /-- one cast / land play of card j through the choice of its set of characteristics -/
-def faceStep (run : FC → FC) (land : Bool) (s : FC) (j : Nat) (faceDown : Bool := false) : FC :=
+def faceStep (run : FC → FC) (land : Bool) (s : FC) (j : Nat) (faceDown : Bool := false)
+    (disturb : GO → Bool := fun _ => false) : FC :=
   match objById s.cc.c.ps.s.g j with
   | none => run s
   | some o =>
-    let transformed := forceTransformed land s o
+    let transformed := forceTransformed land s o || disturb o
     let index := if transformed then 1 else s.cc.c.ps.s.g.faceCh j
     if o.nrm.isNone then run s
     else if (transformed && !faceDown) || (!transformed && faceOK land o (s.cc.c.ps.s.g.faceCh j)) then
@@ -115,9 +127,9 @@ def fcstepF (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → 
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
     (s : FC) (i : FIn) : FC :=
   match i with
-  | .castC j _ _ _ _ _ _ faceDown =>
+  | .castC j _ _ _ alt _ _ faceDown =>
     if s.cc.c.ps.stepDone then fcstep R ctr cpy dest tgt legal X a s i
-    else faceStep (fun s' => fcstep R ctr cpy dest tgt legal X a s' i) false s j faceDown
+    else faceStep (fun s' => fcstep R ctr cpy dest tgt legal X a s' i) false s j faceDown (disturbTransformed R s alt)
   | .land j =>
     if s.cc.c.ps.stepDone then fcstep R ctr cpy dest tgt legal X a s i
     else faceStep (fun s' => fcstep R ctr cpy dest tgt legal X a s' i) true s j
@@ -128,15 +140,15 @@ def fcstepF (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → 
 theorem faceStep_rel (Rel : FC → FC → Prop) (refl : ∀ s, Rel s s)
     (trans : ∀ {a b c : FC}, Rel a b → Rel b c → Rel a c)
     (run : FC → FC) (hr : ∀ s, Rel s (run s)) (hf : ∀ s j k transformed, Rel s (faceIn s j k transformed))
-    (land : Bool) (s : FC) (j : Nat) (faceDown : Bool) : Rel s (faceStep run land s j faceDown) := by
+    (land : Bool) (s : FC) (j : Nat) (faceDown : Bool) (disturb : GO → Bool) : Rel s (faceStep run land s j faceDown disturb) := by
   unfold faceStep; split
   · exact hr s
   · rename_i o found
     split
     · exact hr s
     · dsimp only; split
-      · let selected := faceIn s j (if forceTransformed land s o then 1 else s.cc.c.ps.s.g.faceCh j)
-          (forceTransformed land s o)
+      · let selected := faceIn s j (if forceTransformed land s o || disturb o then 1 else s.cc.c.ps.s.g.faceCh j)
+          (forceTransformed land s o || disturb o)
         change Rel s (faceBack s (run selected))
         by_cases returned : (run selected).cc.c.ps.s.g.fresh = s.cc.c.ps.s.g.fresh
         · simpa [faceBack, returned] using refl s
@@ -155,11 +167,11 @@ theorem fcstepF_rel (Rel : FC → FC → Prop) (refl : ∀ s, Rel s s)
   | castC j md x tg alt adds dv fd =>
     unfold fcstepF; dsimp only; split
     · exact hr s _
-    · exact faceStep_rel Rel refl trans _ (fun s' => hr s' _) hf false s j fd
+    · exact faceStep_rel Rel refl trans _ (fun s' => hr s' _) hf false s j fd (disturbTransformed R s alt)
   | land j =>
     unfold fcstepF; dsimp only; split
     · exact hr s _
-    · exact faceStep_rel Rel refl trans _ (fun s' => hr s' _) hf true s j false
+    · exact faceStep_rel Rel refl trans _ (fun s' => hr s' _) hf true s j false (fun _ => false)
   | _ => exact hr s _
 
 /-- the same for a one-state property -/
@@ -272,17 +284,17 @@ theorem fcstepF_or (P : FC → Prop) (R : Rules) (ctr cpy dest tgt legal) (X : R
     (ho : ∀ (s : FC) (i : FIn), i.isPut = true → ¬ s.cc.c.ps.stepDone = true →
       fcstep R ctr cpy dest tgt legal X a s i = s ∨ P (fcstep R ctr cpy dest tgt legal X a s i))
     (s : FC) (i : FIn) (h : P s) : P (fcstepF R ctr cpy dest tgt legal X a s i) := by
-  have key : ∀ (land : Bool) (j : Nat) (faceDown : Bool), i.isPut = true → ¬ s.cc.c.ps.stepDone = true →
-      P (faceStep (fun s' => fcstep R ctr cpy dest tgt legal X a s' i) land s j faceDown) := by
-    intro land j faceDown hi hd
+  have key : ∀ (land : Bool) (j : Nat) (faceDown : Bool) (disturb : GO → Bool), i.isPut = true → ¬ s.cc.c.ps.stepDone = true →
+      P (faceStep (fun s' => fcstep R ctr cpy dest tgt legal X a s' i) land s j faceDown disturb) := by
+    intro land j faceDown disturb hi hd
     unfold faceStep; split
     · exact hr s i h
     · rename_i o found
       split
       · exact hr s i h
       · dsimp only; split
-        · let selected := faceIn s j (if forceTransformed land s o then 1 else s.cc.c.ps.s.g.faceCh j)
-            (forceTransformed land s o)
+        · let selected := faceIn s j (if forceTransformed land s o || disturb o then 1 else s.cc.c.ps.s.g.faceCh j)
+            (forceTransformed land s o || disturb o)
           change P (faceBack s (fcstep R ctr cpy dest tgt legal X a selected i))
           by_cases returned : (fcstep R ctr cpy dest tgt legal X a selected i).cc.c.ps.s.g.fresh = s.cc.c.ps.s.g.fresh
           · rwa [faceBack, if_pos returned]
@@ -298,11 +310,11 @@ theorem fcstepF_or (P : FC → Prop) (R : Rules) (ctr cpy dest tgt legal) (X : R
   | castC j md x tg alt adds dv fd =>
     unfold fcstepF; dsimp only; split
     · exact hr s _ h
-    · rename_i hd; exact key false j fd rfl hd
+    · rename_i hd; exact key false j fd (disturbTransformed R s alt) rfl hd
   | land j =>
     unfold fcstepF; dsimp only; split
     · exact hr s _ h
-    · rename_i hd; exact key true j false rfl hd
+    · rename_i hd; exact key true j false (fun _ => false) rfl hd
   | _ => exact hr s _ h
 
 /-- every object after the choice is an object before it with the choice applied -/
