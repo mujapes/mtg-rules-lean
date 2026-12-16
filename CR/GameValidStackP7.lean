@@ -29,11 +29,31 @@ def chooser (g : Game) (a : Nat × Tgt × Nat) : Nat :=
     | some o => o.ctrl
     | none => ((permOf g a.1).map (·.ctrl)).getD 0
 
+def absorbBit : Nat := 32
+
+def absorbAmounts (g : Game) (o : GO) : List Nat :=
+  ((kwP6 g o).filter (·.1 == absorbBit)).map (·.2)
+
+/-- Each absorb instance supplies a separate ordinary prevention row.
+Rows are rebuilt for each source and each damage event, without spending
+a shield for later events. -/
+def absorbCombatRows (amounts : Game → GO → List Nat)
+    (g : Game) (source firstTag : Nat) : List (Rep Prim) :=
+  let instances := (g.objs.filter onBf).flatMap fun o => (amounts g o).map (o.p.id, ·)
+  instances.zipIdx.map fun ((target, amount), index) =>
+    ReplGame.unP 0 source (ReplGame.rowRep g (firstTag + index)
+      { src := (target : Int), self := false, pat := 0, a := (target : Int)
+        b := -1, c := -1, act := 1, x := (amount : Int), y := 0, fin := -1, once := false })
+
+def combatReplacements (X : RCtx) (g : Game) (source : SB.Perm) : List (Rep Prim) :=
+  let previous := X.reps g source
+  previous ++ absorbCombatRows absorbAmounts g source.id (ReplGame.offOf previous)
+
 /-- R14: all damage one shielded permanent would be dealt in the step is one prevented event (shMerge, 122.1c + 510.2).
 combat damage through replacement/prevention (614, 615); each event's replacements are
 chosen by its 616.1 chooser -/
 def damageStepR (X : RCtx) (g : Game) (dealers : List Nat) (asg : List (Nat × Tgt × Nat)) : Game :=
-  (shMerge g (asg.filter (dealsNow g dealers)) []).foldl (fun h a => ReplDmg.primGR (srcOf g a.1) (X.pick (chooser g a)) (X.reps g (srcOf g a.1)) a.1 h (toPrim a)) g
+  (shMerge g (mergeDamageAssignments (asg.filter (dealsNow g dealers))) []).foldl (fun h a => ReplDmg.primGR (srcOf g a.1) (X.pick (chooser g a)) (combatReplacements X g (srcOf g a.1)) a.1 h (toPrim a)) g
 
 /-- 609.7b/614.2 (R26, GAPS 327): the replacement and prevention effects applied to one combat damage
 event are the ones that apply to damage from THAT source (RCtx.reps reads the source as it deals the
@@ -75,8 +95,8 @@ theorem dmgFold_facts (X : RCtx) (g0 : Game) : ∀ (l : List (Nat × Tgt × Nat)
 
 theorem damageR_ok (X : RCtx) (ds asg) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (damageStepR X c.ps.s.g ds asg) c) ∧ Valid₆ (setGame (damageStepR X c.ps.s.g ds asg) c).ps.s := by
-  have f := foldl_dkeeps (fun h a => ReplDmg.primGR (srcOf c.ps.s.g a.1) (X.pick (chooser c.ps.s.g a)) (X.reps c.ps.s.g (srcOf c.ps.s.g a.1)) a.1 h (toPrim a))
-    (fun h a => ReplDmg.primGR_dkeeps _ _ _ _ h _) (shMerge c.ps.s.g (asg.filter (dealsNow c.ps.s.g ds)) []) c.ps.s.g
+  have f := foldl_dkeeps (fun h a => ReplDmg.primGR (srcOf c.ps.s.g a.1) (X.pick (chooser c.ps.s.g a)) (combatReplacements X c.ps.s.g (srcOf c.ps.s.g a.1)) a.1 h (toPrim a))
+    (fun h a => ReplDmg.primGR_dkeeps _ _ _ _ h _) (shMerge c.ps.s.g (mergeDamageAssignments (asg.filter (dealsNow c.ps.s.g ds))) []) c.ps.s.g
   exact ⟨setGame_inv_of_fresh_le _ c h f.ids f.fresh f.zt, v6_of_back c.ps.s _ (keeps_of_map _ _ f.ids.symm) (fun x hx _ => hx) h6⟩
 
 structure CC where

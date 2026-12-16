@@ -59,6 +59,9 @@ theorem combatLifelinkSeparateSources :
     simp [dealsNow, protDmgPl, protPl, protQ, lsAllPl, LayerMap.pass_nil, chars, order, List.mergeSort, combatLifelinkFixture, objById]
   unfold GameValidStack.damageStepR
   rw [accepted]
-  decide
+  simp (disch := decide) [mergeDamageAssignments, shMerge, combatReplacements, absorbCombatRows,
+    absorbAmounts, combatLifelinkFixture, kwP6_eq, lsAllP, lsTag, keywordBanTag, kwpBase,
+    downNow, kwPEffsOf, keywordBanMask, l1, l1Hit, lsAllK, l1G, rowsK,
+    chars, order, List.mergeSort, onBf] <;> decide
 
 end CR.WalkLifelink

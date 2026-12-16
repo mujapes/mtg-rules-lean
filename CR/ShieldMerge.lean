@@ -18,6 +18,22 @@ def shMerge (g : Game) : List (Nat × Tgt × Nat) → List Nat → List (Nat × 
       else a :: shMerge g l seen
     | .pl _ => a :: shMerge g l seen
 
+/-- Separate announcement entries for the same source and recipient
+form one simultaneous damage event. Keep the first entry's position. -/
+private def addDamageAssignment (part : Nat × Tgt × Nat) :
+    List (Nat × Tgt × Nat) → List (Nat × Tgt × Nat)
+  | [] => [part]
+  | first :: rest =>
+    if first.1 == part.1 && first.2.1 == part.2.1 then
+      (first.1, first.2.1, first.2.2 + part.2.2) :: rest
+    else first :: addDamageAssignment part rest
+
+def mergeDamageAssignments (assignments : List (Nat × Tgt × Nat)) : List (Nat × Tgt × Nat) :=
+  assignments.foldl (fun events part => addDamageAssignment part events) []
+
+example : mergeDamageAssignments [(1, .obj 4, 2), (2, .obj 4, 5), (1, .obj 4, 3)] =
+    [(1, .obj 4, 5), (2, .obj 4, 5)] := by decide
+
 /-- with no shielded target the merge changes nothing (every earlier combat theorem holds) -/
 theorem shMerge_none (g : Game) : ∀ (l : List (Nat × Tgt × Nat)) (seen : List Nat),
     (∀ a ∈ l, ∀ t, a.2.1 = .obj t → shieldedAt g t = false) → shMerge g l seen = l

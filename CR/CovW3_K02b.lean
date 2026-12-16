@@ -137,7 +137,7 @@ private theorem damageStepR_prefix (X : RCtx) (base : Game) (dealers : List Nat)
     base.evs <+: (damageStepR X base dealers assignments).evs := by
   let apply (g : Game) (a : Nat × Tgt × Nat) :=
     ReplDmg.primGR (srcOf base a.1) (X.pick (chooser base a))
-      (X.reps base (srcOf base a.1)) a.1 g (toPrim a)
+      (combatReplacements X base (srcOf base a.1)) a.1 g (toPrim a)
   have each (g : Game) (a : Nat × Tgt × Nat) : g.evs <+: (apply g a).evs :=
     damageReplacement_prefix _ _ _ _ _ _
   have batch : ∀ (assignments : List (Nat × Tgt × Nat)) (g : Game),

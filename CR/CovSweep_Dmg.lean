@@ -1,5 +1,6 @@
 import CR.DmgLoop
 import CR.EffDmg
+import CR.GameValidStackP7
 /-!
 # Sweep: the damage event comes last (120.4d)
 
@@ -137,5 +138,41 @@ theorem absorb_prevents (tag tier t N n : Nat) (sp : SB.Perm) (pick) (src : Nat)
   have h1 : (replace pick [absorbRep tag tier t N] (.dmg t n)).1 = some (.dmg t (n - N)) := by
     simp only [replace, List.length_singleton, replaceF, hc, getD_single]; rfl
   exact (event_last sp pick _ src t (n - N) g (.dmg t n) (by simp [nullP]; omega)).1 h1 (by omega) hd hs hl
+
+open CR.GameValidStack
+
+theorem absorb_instances_separate (amounts : Game → GO → List Nat) (g : Game)
+    (source firstTag : Nat) :
+    (absorbCombatRows amounts g source firstTag).length =
+      ((g.objs.filter onBf).map (fun o => (amounts g o).length)).sum := by
+  simp [absorbCombatRows, List.length_flatMap, List.map_map, Function.comp_def]
+
+private def absorbCombatExample : Game :=
+  let creature (id : Nat) (keywords : List (Nat × Nat)) : SB.Perm :=
+    { id := id, ctrl := 0, tough := 10, damage := 0, dt := false, legend := false,
+      name := id, creatureOrBattle := true, kwp := keywords }
+  { objs := [{ zone := .battlefield, p := creature 1 [] },
+      { zone := .battlefield, p := creature 2 [] },
+      { zone := .battlefield, p := creature 3 [(absorbBit, 1), (absorbBit, 2)] }]
+    pls := [], fresh := 4 }
+
+example :
+    let g := damageStepR {} absorbCombatExample [1, 2]
+      [(1, .obj 3, 2), (1, .obj 3, 3), (2, .obj 3, 5)]
+    (findBf g 3).map (·.p.damage) = some 4 := by
+  have accepted :
+      ([(1, Tgt.obj 3, 2), (1, Tgt.obj 3, 3), (2, Tgt.obj 3, 5)] :
+        List (Nat × Tgt × Nat)).filter (dealsNow absorbCombatExample [1, 2]) =
+      [(1, .obj 3, 2), (1, .obj 3, 3), (2, .obj 3, 5)] := by
+    simp (disch := decide) [dealsNow, protDmg, protFrom, objById, absorbCombatExample,
+      kwP6_eq, lsAllP, lsTag, keywordBanTag, kwpBase, downNow, kwPEffsOf, keywordBanMask,
+      l1, l1Hit, lsAllK, l1G, rowsK, chars, order, List.mergeSort, absorbBit,
+      SB.Flag.protection] <;> decide
+  unfold GameValidStack.damageStepR
+  rw [accepted]
+  simp (disch := decide) [mergeDamageAssignments, shMerge, combatReplacements, absorbCombatRows,
+    absorbAmounts, absorbCombatExample, kwP6_eq, lsAllP, lsTag, keywordBanTag, kwpBase,
+    downNow, kwPEffsOf, keywordBanMask, l1, l1Hit, lsAllK, l1G, rowsK,
+    chars, order, List.mergeSort, onBf, absorbBit] <;> decide
 
 end CR.CovSweep_Dmg

@@ -1976,8 +1976,8 @@ rule	class	status	theorem	needs	note
 702.63c	behaviour	proved	CovW3_K21.each_separately	BK/702.63-Vanishing	cited only in module header KwInstances | W3: vanishing row; one trigger per instance
 702.64	heading	open			
 702.64a	behaviour	proved	CovSweep_Dmg.absorb_prevents		SWEEP: proved on the machine (CovSweep_Dmg.absorb_prevents)
-702.64b	behaviour	open		BK/702.64-Absorb	cited only in module header KwRecords5 | W1 open: absorb per source per time: as 702.64a (W6)
-702.64c	behaviour	open		BK/702.64-Absorb	cited only in module header KwInstancesPaid | W1 open: multiple absorb instances: keyword instances are single bits (W6)
+702.64b	behaviour	partial	CovSweep_Dmg.absorb_instances_separate	BK/702.64-Absorb	Combat groups damage entries by source and recipient before applying a fresh absorb allowance for each source. Effect damage dispatch and prevention logging remain open.
+702.64c	behaviour	partial	CovSweep_Dmg.absorb_instances_separate	BK/702.64-Absorb	Combat builds a separate prevention row for every current absorb instance. A kernel-checked combat example combines two instances against each of two sources.
 702.65	heading	open			
 702.65a	behaviour	proved-guarded	Exch.auraSwap_declined	BK/702.65-AuraSwap	A normal mana-cost activation can offer an optional same-owner exchange with a hand Aura. The preview checks both moves and the transfer of a current legal object or player attachment.
 702.65b	behaviour	proved-guarded	Exch.auraSwap_blocked	BK/702.65-AuraSwap	A failed move or failed attachment in the replacement preview cancels the scripted exchange.
