@@ -70,14 +70,122 @@ def discardChosen (player key count : Nat) (choice : DiscardChoice := .owner) : 
     ids.foldr (fun id next =>
       .seq (CR.Mad.discardWithRegisteredMadness player id) next) (.prims 0 [])
 
+private theorem discardSequence_run (pl : Nat) (ids : List Nat) (g : CR.Gm.Game) :
+    (ReplGame.replT (ids.foldr (fun id next =>
+      EffI.seq (CR.Mad.discardWithRegisteredMadness pl id) next) (.prims 0 []))).run g =
+    ids.foldl (fun state id =>
+      (ReplGame.replT (CR.Mad.discardWithRegisteredMadness pl id)).run state) g := by
+  induction ids generalizing g with
+  | nil => rfl
+  | cons id rest ih =>
+    simp only [List.foldr_cons, List.foldl_cons, ReplGame.replT, EffI.run]
+    exact ih _
+
+/-- The replacement pass reads the chosen identities once and resolves the
+discards in that order against the state produced by each prior discard. -/
+theorem repl_discardChosen_run (g : CR.Gm.Game) (pl key count : Nat) (choice : DiscardChoice) :
+    (ReplGame.replT (discardChosen pl key count choice)).run g =
+      (selectedDiscards g pl key count choice).foldl (fun state id =>
+        (ReplGame.replT (CR.Mad.discardWithRegisteredMadness pl id)).run state) g := by
+  rw [discardChosen, ReplGame.replT_lookL, ReplGame.lookL_run]
+  exact discardSequence_run _ _ _
+
 theorem discard_default (g : Game) (player key count : Nat) :
     selectedDiscards g player key count .owner = selectedDiscards g player key count (.byPlayer player) :=
   rfl
 
+private theorem eraseDupsLoop_unique (ids seen : List Nat) (unique : seen.Nodup) :
+    (List.eraseDupsBy.loop (· == ·) ids seen).Nodup := by
+  induction ids generalizing seen with
+  | nil =>
+    rw [List.eraseDupsBy.loop]
+    exact List.pairwise_reverse.mpr (unique.imp (fun different => Ne.symm different))
+  | cons id ids ih =>
+    rw [List.eraseDupsBy.loop]
+    split
+    · exact ih seen unique
+    · rename_i missing
+      apply ih
+      refine List.nodup_cons.mpr ⟨?_, unique⟩
+      intro present
+      exact List.any_eq_false.mp missing id present (by simp)
+
+private theorem chooseHand_spec (pick : Nat → Nat) (key count : Nat) (hand : List Nat)
+    (unique : hand.Nodup) :
+    (chooseHand pick key count hand) ⊆ hand ∧
+      (chooseHand pick key count hand).Nodup ∧
+      (chooseHand pick key count hand).length = min count hand.length := by
+  induction count generalizing key hand with
+  | zero => simp [chooseHand]
+  | succ count ih =>
+    cases hand with
+    | nil => simp [chooseHand]
+    | cons first rest =>
+      let hand := first :: rest
+      let id := if hand.contains (pick key) then pick key else first
+      have present : id ∈ hand := by
+        dsimp only [id]
+        split
+        · rename_i chosen
+          simpa using chosen
+        · exact List.mem_cons_self ..
+      obtain ⟨subset, nodup, size⟩ := ih (key + 1) (hand.erase id) (unique.erase id)
+      change (id :: chooseHand pick (key + 1) count (hand.erase id)) ⊆ hand ∧ _
+      refine ⟨?_, List.nodup_cons.mpr ⟨fun duplicate => unique.not_mem_erase (subset duplicate), nodup⟩, ?_⟩
+      · intro a found
+        rcases List.mem_cons.mp found with rfl | later
+        · exact present
+        · exact List.erase_subset (subset later)
+      · change (id :: chooseHand pick (key + 1) count (hand.erase id)).length = _
+        rw [List.length_cons, size, List.length_erase_of_mem present]
+        simp only [hand, List.length_cons]
+        omega
+
+/-- Every choice policy produces distinct cards from the current hand.
+If fewer cards are available than requested, it selects the whole hand. -/
+theorem selectedDiscards_spec (g : Game) (player key count : Nat) (choice : DiscardChoice) :
+    selectedDiscards g player key count choice ⊆ handChoices g player ∧
+      (selectedDiscards g player key count choice).Nodup ∧
+      (selectedDiscards g player key count choice).length =
+        min count (handChoices g player).eraseDups.length := by
+  let hand := (handChoices g player).eraseDups
+  have unique : hand.Nodup := eraseDupsLoop_unique _ [] List.nodup_nil
+  have withChoice (pick : Nat → Nat) : chooseHand pick key count hand ⊆ handChoices g player ∧
+      (chooseHand pick key count hand).Nodup ∧
+      (chooseHand pick key count hand).length = min count hand.length := by
+    obtain ⟨subset, nodup, size⟩ := chooseHand_spec pick key count hand unique
+    exact ⟨fun _ h => List.mem_eraseDups.mp (subset h), nodup, size⟩
+  cases choice with
+  | owner => exact withChoice _
+  | byPlayer chooser => exact withChoice _
+  | random =>
+    let sorted := hand.mergeSort (fun a b => decide (g.rnd a ≤ g.rnd b))
+    have perm : sorted.Perm hand := List.mergeSort_perm _ _
+    have nodup : sorted.Nodup := perm.nodup_iff.mpr unique
+    refine ⟨fun _ h => List.mem_eraseDups.mp (perm.mem_iff.mp (List.mem_of_mem_take h)), ?_, ?_⟩
+    · exact List.Pairwise.take nodup
+    · change (sorted.take count).length = min count hand.length
+      rw [List.length_take, perm.length_eq]
+
+/-- A specified chooser's submitted card is taken first when it is in the
+affected player's hand and at least one discard was requested. -/
+theorem selectedDiscard_first_choice (g : Game) (pl chooser key count : Nat)
+    (available : g.picks (chooser, key) ∈ handChoices g pl) :
+    (selectedDiscards g pl key (count + 1) (.byPlayer chooser)).head? =
+      some (g.picks (chooser, key)) := by
+  have member : g.picks (chooser, key) ∈ (handChoices g pl).eraseDups :=
+    List.mem_eraseDups.mpr available
+  unfold selectedDiscards
+  cases hand : (handChoices g pl).eraseDups with
+  | nil => simp [hand] at member
+  | cons first rest =>
+    simp only [hand] at member
+    have contains : (first :: rest).contains (g.picks (chooser, key)) = true := by simpa using member
+    simp only [hand, chooseHand, contains, ite_true, List.head?_cons]
+
 theorem random_discard_in_hand (g : Game) (player key count id : Nat)
-    (chosen : id ∈ selectedDiscards g player key count .random) : id ∈ handChoices g player := by
-  unfold selectedDiscards at chosen
-  exact List.mem_eraseDups.mp (List.mem_mergeSort.mp (List.mem_of_mem_take chosen))
+    (chosen : id ∈ selectedDiscards g player key count .random) : id ∈ handChoices g player :=
+  (selectedDiscards_spec g player key count .random).1 chosen
 
 #guard
   let madnessCard : CR.SB.Perm :=

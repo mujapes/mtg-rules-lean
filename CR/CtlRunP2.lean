@@ -30,11 +30,11 @@ theorem cleanupG_keeps (g : Game) : ∀ e ∈ g.ctleffs, e.2.2.isEot = false →
 
 theorem discardWithReplacement_ctl (g : Game) (pl id : Nat) :
     (discardWithReplacement g pl id).ctleffs = g.ctleffs := by
-  change (discardMove g pl id).ctleffs = g.ctleffs
+  refine (discardWithReplacement_fields g pl id).2.1.trans ?_
   rcases discardMove_cases g pl id with same | moved | ⟨card, _, _, mods, entered⟩
-  · rw [same]; rfl
-  · rw [moved]; exact run_ctl_eq _ _ (fun h => h)
-  · rw [entered]; exact (castFallbackEnter_fields _ card mods).2.1
+  · exact (congrArg Game.ctleffs same).trans rfl
+  · exact (congrArg Game.ctleffs moved).trans (run_ctl_eq _ _ (fun h => h))
+  · exact (congrArg Game.ctleffs entered).trans (castFallbackEnter_fields _ card mods).2.1
 
 theorem discG_ctl (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : ∀ e ∈ g.ctleffs, e.2.2.isEot = false → e ∈ (discG R pl ids g).ctleffs := by
   have h1 : (discardTo R pl ids g).ctleffs = g.ctleffs :=

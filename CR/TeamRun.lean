@@ -204,8 +204,9 @@ theorem damageStepR_tk (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg)
 
 private theorem discardWithReplacement_tk (g : Game) (pl i : Nat) :
     (discardWithReplacement g pl i).tk = g.tk := by
-  unfold discardWithReplacement ReplGame.recordReplacedDiscardMadness recordDiscard recordDiscardAt
-  change (discardMove g pl i).tk = g.tk
+  have frame : (discardWithReplacement g pl i).tk = (discardMove g pl i).tk :=
+    (discardWithReplacement_fields g pl i).2.2.2
+  refine frame.trans ?_
   rcases discardMove_cases g pl i with same | moved | ⟨card, _, _, mods, entered⟩
   · rw [same]; rfl
   · rw [moved]; exact run_tk _ _

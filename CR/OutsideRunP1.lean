@@ -44,11 +44,11 @@ theorem damageStepR_out (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg
 
 theorem discardWithReplacement_out (g : Game) (pl id : Nat) :
     (discardWithReplacement g pl id).outside = g.outside := by
-  change (discardMove g pl id).outside = g.outside
+  refine (discardWithReplacement_fields g pl id).1.trans ?_
   rcases discardMove_cases g pl id with same | moved | ⟨card, _, _, mods, entered⟩
-  · rw [same]; rfl
-  · rw [moved]; exact run_outside_eq _ _ (fun h => h)
-  · rw [entered]; exact (castFallbackEnter_fields _ card mods).1
+  · exact (congrArg Game.outside same).trans rfl
+  · exact (congrArg Game.outside moved).trans (run_outside_eq _ _ (fun h => h))
+  · exact (congrArg Game.outside entered).trans (castFallbackEnter_fields _ card mods).1
 
 theorem discG_out (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : (discG R pl ids g).outside = g.outside := by
   have h1 : (discardTo R pl ids g).outside = g.outside :=

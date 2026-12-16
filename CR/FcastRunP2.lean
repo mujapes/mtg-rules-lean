@@ -20,12 +20,11 @@ theorem first_fc (q : GO → Bool) (z : Zone) (g : Game) : ((EffI.first q z).run
 
 theorem discardWithReplacement_fc (g : Game) (pl i : Nat) :
     (discardWithReplacement g pl i).fcast = g.fcast := by
-  unfold discardWithReplacement ReplGame.recordReplacedDiscardMadness recordDiscard recordDiscardAt
-  change (discardMove g pl i).fcast = g.fcast
+  refine (discardWithReplacement_fields g pl i).2.2.1.trans ?_
   rcases discardMove_cases g pl i with same | moved | ⟨card, _, _, mods, entered⟩
-  · rw [same]; rfl
-  · rw [moved]; exact first_fc _ _ _
-  · rw [entered]
+  · exact (congrArg Game.fcast same).trans rfl
+  · exact (congrArg Game.fcast moved).trans (first_fc _ _ _)
+  · refine (congrArg Game.fcast entered).trans ?_
     unfold castFallbackEnter
     obtain ⟨ext, e⟩ := ReplStack.fin_eq (discWb g pl i) mods _
     rw [e]; rfl

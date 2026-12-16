@@ -422,6 +422,16 @@ theorem discardWithReplacement_objects (g : Game) (pl id : Nat) :
   simp only [discardWithReplacement, ReplGame.recordReplacedDiscardMadness,
     ReplGame.revealDiscardResult, recordDiscard, recordDiscardAt]
 
+theorem discardWithReplacement_fields (g : Game) (pl id : Nat) :
+    (discardWithReplacement g pl id).outside = (discardMove g pl id).outside ∧
+      (discardWithReplacement g pl id).ctleffs = (discardMove g pl id).ctleffs ∧
+      (discardWithReplacement g pl id).fcast = (discardMove g pl id).fcast ∧
+      ((discardWithReplacement g pl id).team, (discardWithReplacement g pl id).tshare,
+        (discardWithReplacement g pl id).emp) =
+        ((discardMove g pl id).team, (discardMove g pl id).tshare, (discardMove g pl id).emp) := by
+  simp only [discardWithReplacement, ReplGame.recordReplacedDiscardMadness,
+    ReplGame.revealDiscardResult, recordDiscard, recordDiscardAt, and_self]
+
 /-- If the replacement removes the event, only its write-back is committed. -/
 theorem discardWithReplacement_cancelled (g : Game) (pl id : Nat)
     (cancelled : ReplGame.replacedDiscard g id = none) :

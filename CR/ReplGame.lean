@@ -1077,6 +1077,25 @@ def replT : EffI → EffI
   | .lookToken r k => .lookToken r (fun i => replT (k i))
   | e => e
 
+private theorem replT_lookN (read : Game → List Nat) (next : List Nat → EffI)
+    (count index : Nat) (acc : List Nat) :
+    replT (lookN read count index acc next) =
+      lookN read count index acc (fun values => replT (next values)) := by
+  induction count generalizing index acc with
+  | zero => rfl
+  | succ count ih =>
+    simp only [lookN, replT]
+    congr
+    funext value
+    exact ih _ _
+
+theorem replT_lookL (read : Game → List Nat) (next : List Nat → EffI) :
+    replT (lookL read next) = lookL read (fun values => replT (next values)) := by
+  simp only [lookL, replT]
+  congr
+  funext count
+  exact replT_lookN read next count 0 []
+
 /-- 121.7: a replacement or prevention effect that produces card draws
 finishes the remaining event first. Each draw then receives its own
 replacement pass on the state left by the preceding draw. -/
