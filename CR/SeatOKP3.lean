@@ -114,8 +114,16 @@ theorem landC_seats {n : Nat} (R : Rules) (c : CS) (pl i : Nat) (h : Seats n c.p
     · simp only [h1, Bool.false_eq_true, ite_false]; exact h
 
 theorem discardWithReplacement_seats {n : Nat} (g : Game) (pl id : Nat) (h : Seats n g) :
-    Seats n (discardWithReplacement g pl id) :=
-  EffI.run_seats (disc1 pl id (discZ g id)) (discWb g pl id) trivial h
+    Seats n (discardWithReplacement g pl id) := by
+  change Seats n (discardMove g pl id)
+  rcases discardMove_cases g pl id with same | moved | ⟨card, present, _, mods, entered⟩
+  · rwa [same]
+  · rw [moved]; exact EffI.run_seats _ _ trivial h
+  · rw [entered]
+    unfold castFallbackEnter
+    obtain ⟨_, finish⟩ := ReplStack.fin_eq (discWb g pl id) mods _
+    rw [finish]
+    exact toBf_seats _ card card present ⟨rfl, .inl rfl⟩ h
 
 theorem discardTo_seats {n : Nat} (R : Rules) (pl : Nat) : ∀ (ids : List Nat) (g : Game), Seats n g → Seats n (discardTo R pl ids g)
   | [], _, h => h

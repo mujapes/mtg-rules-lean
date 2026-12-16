@@ -313,4 +313,45 @@ private def madnessExample : Game :=
       (findHand cancelled.g 0 1).isSome &&
       prohibited.stack.isEmpty && (findHand prohibited.g 0 1).isSome
 
+#guard
+  let zero : Cost := ⟨{}, 0, 0, {}⟩
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [fun anchor event =>
+        match event with
+        | .zone _ entrant .hand .battlefield => anchor.p.id == entrant && anchor.zone == .battlefield
+        | _ => false],
+      eff := fun _ => .prims 0 [], cost := fun _ => zero, sorc := fun _ => true,
+      ab := fun _ => [], mab := fun _ => [], main := false, maxHand := fun _ _ => some 0 }
+  let objects := madnessExample.objs.map fun o =>
+    { o with p := { o.p with kwp := [], ctype := 1 <<< SB.CT.creature, tough := 2 } }
+  let g := { madnessExample with pls := madnessExample.pls ++ madnessExample.pls, kwT := [], objs := objects }
+  let rows (replacement : List (List Int)) :=
+    { g with ext := fun tag => if tag = ReplGame.rTag then replacement else g.ext tag }
+  let redirected := rows [[-1, 0, 6, 1, 1, 3, 2, 2, 0, -1, 1],
+    [-1, 0, 6, 1, 1, 2, 7, 0, 0, -1, 1]]
+  let cancelled := rows [[-1, 0, 6, 1, 1, 3, 0, 0, 0, -1, 1]]
+  let start (g : Game) : FC :=
+    { pos := ⟨0, 0, .cleanup⟩, cc := { c := { pools := [{}, {}], ps :=
+      { s := { g := g }, active := 0, holder := 0, passes := 0, stepDone := true } } } }
+  let discard (state : FC) (ids : List Nat) :=
+    discStep rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+      (fun _ => []) (fun _ _ => true) {} state (.discard ids)
+  let completed := discard (start redirected) [1]
+  let incomplete := discard (start cancelled) [1]
+  let second := objects.map fun o => { o with p := { o.p with id := 2 } }
+  let firstBatch := discard (start { redirected with objs := objects ++ second, fresh := 3 }) [1]
+  let secondBatch := discard firstBatch [2]
+  let after := completed.cc.c.ps.s
+  let waiting := incomplete.cc.c.ps.s
+  let special := specialDiscardG redirected 0 1
+  (objById after.g 2).any (fun o => o.zone == .battlefield && o.p.tapped) &&
+    (after.stack.head?).any (fun key => key.1 == 2 && !isSpell key) &&
+    completed.again && (after.g.ext ReplGame.rTag).isEmpty &&
+    (findHand waiting.g 0 1).isSome && waiting.g.evs == g.evs &&
+    incomplete.cc.c.ps.stepDone && (waiting.g.ext ReplGame.rTag).isEmpty &&
+    firstBatch.cc.c.ps.stepDone && firstBatch.cc.c.ps.s.stack.isEmpty &&
+    firstBatch.cc.c.ps.s.pend.length == 1 && secondBatch.again &&
+    secondBatch.cc.c.ps.s.stack.map (·.1) == [3] &&
+    (objById special 2).any (fun o => o.zone == .battlefield && o.p.tapped)
+
 end CR.Mad

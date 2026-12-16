@@ -28,9 +28,17 @@ theorem damageStepR_ctl (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg
 theorem cleanupG_keeps (g : Game) : ∀ e ∈ g.ctleffs, e.2.2.isEot = false → e ∈ (cleanupG g).ctleffs :=
   fun e he hl => List.mem_filter.2 ⟨he, by simp [hl]⟩
 
+theorem discardWithReplacement_ctl (g : Game) (pl id : Nat) :
+    (discardWithReplacement g pl id).ctleffs = g.ctleffs := by
+  change (discardMove g pl id).ctleffs = g.ctleffs
+  rcases discardMove_cases g pl id with same | moved | ⟨card, _, _, mods, entered⟩
+  · rw [same]; rfl
+  · rw [moved]; exact run_ctl_eq _ _ (fun h => h)
+  · rw [entered]; exact (castFallbackEnter_fields _ card mods).2.1
+
 theorem discG_ctl (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : ∀ e ∈ g.ctleffs, e.2.2.isEot = false → e ∈ (discG R pl ids g).ctleffs := by
   have h1 : (discardTo R pl ids g).ctleffs = g.ctleffs :=
-    foldl_ctl _ (fun h i => by split; exact run_ctl_eq (disc1 pl i (discZ h i)) (discWb h pl i) (fun x => x); rfl) ids g
+    foldl_ctl _ (fun h i => by split; exact discardWithReplacement_ctl h pl i; rfl) ids g
   intro e he hl
   unfold discG; dsimp only; split
   · rw [h1]; exact he
@@ -42,7 +50,7 @@ theorem discTeamG_ctl (R : Rules) (ap : Nat) (ids : List Nat) (g : Game) :
   apply discTeamG_preserves R ap ids g (fun state => e ∈ state.ctleffs) he
   · intro state pl h
     have hd : (discardTo R pl ids state).ctleffs = state.ctleffs :=
-      foldl_ctl _ (fun g i => by split; exact run_ctl_eq (disc1 pl i (discZ g i)) (discWb g pl i) (fun x => x); rfl) ids state
+      foldl_ctl _ (fun g i => by split; exact discardWithReplacement_ctl g pl i; rfl) ids state
     simpa [hd] using h
   · exact fun state h => cleanupG_keeps state e h hl
 

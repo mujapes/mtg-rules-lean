@@ -145,6 +145,23 @@ theorem castFallbackEnter_fields (g : Game) (o : GO) (mods : ReplOne.EntM) :
   rw [h]
   exact ⟨rfl, rfl, rfl, rfl⟩
 
+theorem castFallbackEnter_inv (s : WG) (o : GO) (mods : ReplOne.EntM)
+    (offStack : o.zone ≠ .stack) (present : o ∈ s.g.objs)
+    (h12 : Valid12 s.g) (hw : WinOK s) (ht : TokensOnBf s.g) (h6 : Valid₆ s) :
+    Valid12 (castFallbackEnter s.g o mods) ∧ WinOK { s with g := castFallbackEnter s.g o mods } ∧
+      TokensOnBf (castFallbackEnter s.g o mods) ∧ Valid₆ { s with g := castFallbackEnter s.g o mods } := by
+  let hooked := ReplStack.hookG s.g o.p.id mods
+  let before := { s with g := hooked }
+  obtain ⟨ext, finish⟩ := ReplStack.fin_eq s.g mods (toBf hooked o)
+  unfold castFallbackEnter
+  change Valid12 (ReplStack.fin s.g mods (toBf hooked o)) ∧ _
+  rw [finish]
+  exact ⟨freshMove hooked.objs hooked.fresh o.p.id _
+      ((entCopy_id _ _ _).trans (entO_id _ _ _ _)) h12.1 h12.2,
+    ⟨toBf_valid4 before o o offStack present rfl h12.2 hw.1,
+      toBf_valid5 hooked o hw.2.1, hw.2.2⟩,
+    toBf_tokens hooked o ht, toBf_v6 before o h6⟩
+
 /-- A paid casting window proposes its fallback move to the replacement
 engine. Free-cast fallbacks retain their existing move operation. -/
 def castFallback (g : Game) (player : Nat) (o : GO) (z : Zone) : Game :=
@@ -286,20 +303,7 @@ theorem dropOne_inv (s : WG) (f : Nat × Nat × Option Zone) (h12 : Valid12 s.g)
             · exact h6 x hx hxz
             · exact absurd hxz allowed.1
         · rw [equal]
-          let base := { s.g with ext := ext }
-          let hooked := ReplStack.hookG base o.p.id mods
-          let before := { s with g := hooked }
-          obtain ⟨updated, finish⟩ := ReplStack.fin_eq base mods (toBf hooked o)
-          change Valid12 (ReplStack.fin base mods (toBf hooked o)) ∧
-            WinOK { s with g := ReplStack.fin base mods (toBf hooked o) } ∧
-            TokensOnBf (ReplStack.fin base mods (toBf hooked o)) ∧
-            Valid₆ { s with g := ReplStack.fin base mods (toBf hooked o) }
-          rw [finish]
-          exact ⟨freshMove hooked.objs hooked.fresh o.p.id _
-              ((entCopy_id _ _ _).trans (entO_id _ _ _ _)) h12.1 h12.2,
-            ⟨toBf_valid4 before o o hzs hmem rfl h12.2 hw.1,
-              toBf_valid5 hooked o hw.2.1, hw.2.2⟩,
-            toBf_tokens hooked o ht, toBf_v6 before o h6⟩
+          exact castFallbackEnter_inv { s with g := { s.g with ext := ext } } o mods hzs hmem h12 hw ht h6
 
 theorem dropFold_inv : ∀ (fs : List (Nat × Nat × Option Zone)) (s : WG), Valid12 s.g → WinOK s → TokensOnBf s.g → Valid₆ s →
     Valid12 (fs.foldl dropOne s.g) ∧ WinOK { s with g := fs.foldl dropOne s.g } ∧ TokensOnBf (fs.foldl dropOne s.g) ∧
@@ -353,9 +357,8 @@ def mayLandF (R : Rules) (s : FC) (i : Nat) : Bool :=
 /-- 701.9a: pl discards card i from their own hand to zone z (normally the graveyard; a new object, 400.7) -/
 def disc1 (pl i : Nat) (z : Zone := .graveyard) : EffI := .first (fun o => o.p.id == i && isZ .hand pl o) z
 
-/-- 514.1 / 614.6 (core item 2): the discard of card i is the event `.move i .hand .graveyard` of the one
-replacement step on the game's rows: it goes where a row sends it, unless that is the battlefield, the stack or
-outside the game (OWN CALL: then as written) -/
+/-- Destination for the ordinary discard move. Battlefield redirects use the entry
+path in `discardMove`. Stack and outside-game redirects use the original destination. -/
 def discZ (g : Game) (i : Nat) : Zone :=
   match ReplGame.replacedDiscard g i with
   | some (.move _ _ z _) => if z = .battlefield ∨ z = .stack ∨ z = .outside then .graveyard else z
@@ -373,9 +376,68 @@ theorem discZ_ok (g : Game) (i : Nat) : discZ g i ≠ .battlefield ∧ discZ g i
     · rename_i h; simp only [not_or] at h; exact h
   · exact ⟨by decide, by decide, by decide⟩
 
+/-- Execute the resolved discard after committing its replacement trace. -/
+def discardMove (g : Game) (pl id : Nat) : Game :=
+  let before := discWb g pl id
+  match ReplGame.replacedDiscard g id with
+  | none => before
+  | some (.move target .hand .battlefield mods) =>
+    if target = id then
+      match findHand before pl id with
+      | some card => if canMoveCard .battlefield card then castFallbackEnter before card mods else before
+      | none => before
+    else before
+  | _ => (disc1 pl id (discZ g id)).run before
+
+theorem discardMove_cases (g : Game) (pl id : Nat) :
+    discardMove g pl id = discWb g pl id ∨
+    discardMove g pl id = (disc1 pl id (discZ g id)).run (discWb g pl id) ∨
+    ∃ card ∈ g.objs, card.zone = .hand ∧ ∃ mods,
+      discardMove g pl id = castFallbackEnter (discWb g pl id) card mods := by
+  unfold discardMove
+  dsimp only
+  split
+  · exact .inl rfl
+  · split
+    · split
+      · rename_i card found
+        split
+        · have facts := List.find?_some found
+          simp only [Bool.and_eq_true, beq_iff_eq] at facts
+          exact .inr (.inr ⟨card, List.mem_of_find?_eq_some found, facts.1.2, _, rfl⟩)
+        · exact .inl rfl
+      · exact .inl rfl
+    · exact .inl rfl
+  · exact .inr (.inl rfl)
+
 def discardWithReplacement (g : Game) (player id : Nat) : Game :=
-  let after := recordDiscard g ((disc1 player id (discZ g id)).run (discWb g player id)) player id
+  let after := recordDiscard g (discardMove g player id) player id
   ReplGame.recordReplacedDiscardMadness g after id
+
+/-- If the replacement removes the event, only its write-back is committed. -/
+theorem discardWithReplacement_cancelled (g : Game) (pl id : Nat)
+    (cancelled : ReplGame.replacedDiscard g id = none) :
+    discardWithReplacement g pl id = discWb g pl id := by
+  let updated := discWb g pl id
+  have events : updated.evs = g.evs := rfl
+  have receipt : recordDiscard g updated pl id = updated := by
+    have missing : updated.evs[g.evs.length]? = none := by simp [events]
+    unfold recordDiscard recordDiscardAt
+    simp only [missing]
+    cases updated
+    simp
+  have actual : discardMove g pl id = updated := by simp [discardMove, cancelled, updated]
+  unfold discardWithReplacement
+  rw [actual, receipt]
+  unfold ReplGame.recordReplacedDiscardMadness
+  cases choice : ReplGame.discardMadness g id with
+  | none => rfl
+  | some selected =>
+    obtain ⟨flag, cost⟩ := selected
+    simp only [choice]
+    split
+    · simp [Mad.recordMadnessExileAt, events]; rfl
+    · rfl
 
 /-- 514.1: pl discards the chosen cards, one by one, only while over the maximum
 (choices past the maximum, or not in pl's hand, are ignored); each discard through the game's rows -/
@@ -425,11 +487,12 @@ theorem discTeamG_preserves (R : Rules) (ap : Nat) (ids : List Nat) (g : Game) (
 /-- 514.1: cleanup waits for every player taking this turn to meet their hand limit. -/
 def holdC (R : Rules) (s : FC) : Bool := s.pos.step == .cleanup && turnOverMax R s.cc.c.ps.s.g s.pos.active
 
-/-- Queue madness from each cleanup discard batch. An incomplete batch
+/-- Queue discard triggers from each cleanup batch. An incomplete batch
 retains the waits until discarding is complete. -/
 def cleanupMadnessWaits (R : Rules) (before : Game) (cc : CC) : CC :=
   let state := cc.c.ps.s
   let events := (state.g.evs.drop before.evs.length).filter fun event => match event with
+    | .zone _ _ .hand _ => true
     | .ext tag _ => tag == madnessExiledEventTag
     | _ => false
   let waits := (trigNew R.abil R.tmore R.tonce before state.g events).filter (fun w => state.wif w.ab state.g)
@@ -520,10 +583,15 @@ theorem disc1_ok (pl i : Nat) (z : Zone) (hz : z ≠ .battlefield ∧ z ≠ .sta
 
 theorem discardWithReplacement_ok (player id : Nat) (s : WG) (h : DQ s) :
     DQ { s with g := discardWithReplacement s.g player id } := by
-  let z := discZ s.g id
   let before := discWb s.g player id
   have ready : DQ { s with g := before } := h
-  have done := disc1_ok player id z (discZ_ok s.g id) { s with g := before } ready
+  have done : DQ { s with g := discardMove s.g player id } := by
+    rcases discardMove_cases s.g player id with same | moved | ⟨card, present, hand, mods, entered⟩
+    · rwa [same]
+    · rw [moved]; exact disc1_ok player id _ (discZ_ok s.g id) _ ready
+    · rw [entered]
+      exact castFallbackEnter_inv { s with g := before } card mods (by simp [hand]) present
+        ready.1 ready.2.1 ready.2.2.1 ready.2.2.2
   unfold discardWithReplacement ReplGame.recordReplacedDiscardMadness recordDiscard recordDiscardAt
   exact ⟨done.1, done.2.1, done.2.2.1, done.2.2.2⟩
 

@@ -18,7 +18,7 @@ theorem fcstep_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
     (fun _ => by or_rfl) (fun _ _ _ _ => by or_rfl) (fun _ => by or_rfl)
     (fun R' fd alt nm sp ad gx pl n => OR.same (by obtain ⟨d, k, q, t, u, x, e⟩ := castMark_shape R' fd alt nm s.cc.c.ps.s.g sp ad gx; show (phyG pl n (xcMark R' nm (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx))).outside = _; rw [show ∀ g, (phyG pl n g).outside = g.outside from fun g => by unfold phyG; split <;> rfl]; show (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx).outside = _; rw [e])) (fun _ _ _ _ _ _ => OR.same (by show (moveFirst _ _ _).outside = _; exact moveFirst_out _ _ _)) (fun _ _ => OR.same (specialActionPayLife_dkeeps _ _ _).outside)
     (fun w player id => run_outside_sub (.fromOut player (fun card => card.p.id == id) .hand) w.g)
-    (fun w player id => OR.same (run_outside_eq (disc1 player id (discZ w.g id)) (discWb w.g player id) (fun h => h)))
+    (fun w player id => OR.same (discardWithReplacement_out w.g player id))
 
 /-- whole games in the rules' turn order keep OR -/
 theorem fcrun_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :

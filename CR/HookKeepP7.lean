@@ -61,8 +61,18 @@ theorem specialActionPayLife_hk (player amount : Nat) (c : CS) :
 
 private theorem discardWithReplacement_hk (g : Game) (pl i : Nat) :
     HK g (discardWithReplacement g pl i) := by
-  have moved := (discWb_hk g pl i).trans (run_hk (disc1 pl i (discZ g i)) (discWb g pl i) trivial)
-  unfold discardWithReplacement ReplGame.recordReplacedDiscardMadness recordDiscard recordDiscardAt
+  have moved : HK g (discardMove g pl i) := by
+    have base := discWb_hk g pl i
+    rcases discardMove_cases g pl i with same | ordinary | ⟨card, _, _, mods, entered⟩
+    · rwa [same]
+    · rw [ordinary]; exact base.trans (run_hk _ _ trivial)
+    · rw [entered]
+      apply base.trans
+      refine ⟨rfl, rfl, ?_⟩
+      show (discWb g pl i).ext 23 <+: (castFallbackEnter (discWb g pl i) card mods).ext 23
+      unfold castFallbackEnter ReplStack.fin
+      split <;> simp [ReplGame.ctlRow, ReplStack.hookG, toBf, battlefieldEntryExt,
+        battlefieldEntryTag, entryCounterPlacerTag, entryCounterExt, counterStampTag, lsTag]
   exact ⟨moved.1, moved.2.1, moved.2.2⟩
 
 theorem specialAction_hk (a : SAct) (pos : TurnPos) (c : CS) (pl : Nat)

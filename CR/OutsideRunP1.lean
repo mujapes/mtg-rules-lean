@@ -42,9 +42,17 @@ theorem primR_out (pick rs src) (g : Game) (q : Prim) : (primR pick rs src g q).
 theorem damageStepR_out (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg).outside = g.outside :=
   (damageStepR_dkeeps X g ds asg).outside
 
+theorem discardWithReplacement_out (g : Game) (pl id : Nat) :
+    (discardWithReplacement g pl id).outside = g.outside := by
+  change (discardMove g pl id).outside = g.outside
+  rcases discardMove_cases g pl id with same | moved | ⟨card, _, _, mods, entered⟩
+  · rw [same]; rfl
+  · rw [moved]; exact run_outside_eq _ _ (fun h => h)
+  · rw [entered]; exact (castFallbackEnter_fields _ card mods).1
+
 theorem discG_out (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : (discG R pl ids g).outside = g.outside := by
   have h1 : (discardTo R pl ids g).outside = g.outside :=
-    foldl_out _ (fun h i => by split; exact run_outside_eq (disc1 pl i (discZ h i)) (discWb h pl i) (fun x => x); rfl) ids g
+    foldl_out _ (fun h i => by split; exact discardWithReplacement_out h pl i; rfl) ids g
   unfold discG; dsimp only; split
   · exact h1
   · exact h1
@@ -57,7 +65,7 @@ theorem discTeamG_out (R : Rules) (ap : Nat) (ids : List Nat) (g : Game) :
     (discTeamG R ap ids g).1.outside = g.outside := by
   apply discTeamG_preserves R ap ids g (fun state => state.outside = g.outside) rfl
   · intro state pl h
-    exact (foldl_out _ (fun g i => by split; exact run_outside_eq (disc1 pl i (discZ g i)) (discWb g pl i) (fun x => x); rfl) ids state).trans h
+    exact (foldl_out _ (fun g i => by split; exact discardWithReplacement_out g pl i; rfl) ids state).trans h
   · exact fun _ h => h
 
 syntax "gout" : tactic

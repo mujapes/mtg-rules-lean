@@ -17,7 +17,7 @@ theorem fcstep_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
     (fun _ => fun e he hl => discTeamG_ctl R _ _ _ e he (DDur.lasting_eot _ hl)) (fun _ => by ck_rfl) (fun _ _ _ _ => by ck_rfl) (fun _ => by ck_rfl)
     (fun R' fd alt nm sp ad gx pl n => OR.same (by obtain ⟨d, k, q, t, u, x, e⟩ := castMark_shape R' fd alt nm s.cc.c.ps.s.g sp ad gx; show (phyG pl n (xcMark R' nm (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx))).ctleffs = _; rw [show ∀ g, (phyG pl n g).ctleffs = g.ctleffs from fun g => by unfold phyG; split <;> rfl]; show (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx).ctleffs = _; rw [e])) (fun _ _ _ _ _ _ => OR.same (by show (moveFirst _ _ _).ctleffs = _; exact moveFirst_ctl _ _ _)) (fun _ _ => OR.same (specialActionPayLife_dkeeps _ _ _).ctleffs)
     (fun w player id => OR.same (bringOut_ctl w.g player (fun card => card.p.id == id) .hand))
-    (fun w player id => OR.same (run_ctl_eq (disc1 player id (discZ w.g id)) (discWb w.g player id) (fun h => h)))
+    (fun w player id => OR.same (discardWithReplacement_ctl w.g player id))
 
 /-- whole games in the rules' turn order keep OR -/
 theorem fcrun_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :
