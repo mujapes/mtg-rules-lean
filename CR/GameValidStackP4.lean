@@ -38,20 +38,23 @@ theorem copyBatch_preserves (source : Nat) (controller : Option Nat) (count : Na
   | zero => exact initial
   | succ count ih => exact ih _ (single _ initial)
 
-/-- A live object witnesses the controller as an existing seat for
-the copy path. -/
+/-- Ownership or control of a live object witnesses the player's seat
+for the copy path. -/
 def copyControllerWitness (g : Game) (player : Nat) : Option Nat :=
-  (g.objs.find? (fun o => o.p.ctrl == player)).map (·.p.ctrl)
+  (g.objs.find? (fun o => o.p.ctrl == player || o.owner == player)).map (fun _ => player)
 
 def copyTriggerController (g : Game) (entry : Nat × Nat) : Option Nat :=
   copyControllerWitness g (ktC entry)
 
 theorem copyControllerWitness_member (g : Game) (player controller : Nat)
     (found : copyControllerWitness g player = some controller) :
-    ∃ o ∈ g.objs, o.p.ctrl = controller := by
+    ∃ o ∈ g.objs, o.p.ctrl = controller ∨ o.owner = controller := by
   unfold copyControllerWitness at found
-  obtain ⟨o, found, eq⟩ := Option.map_eq_some_iff.mp found
-  exact ⟨o, List.mem_of_find?_eq_some found, eq⟩
+  obtain ⟨o, located, same⟩ := Option.map_eq_some_iff.mp found
+  subst controller
+  have seat := List.find?_some located
+  simp only [Bool.or_eq_true, beq_iff_eq] at seat
+  exact ⟨o, List.mem_of_find?_eq_some located, seat⟩
 
 def demonstrateEntry (g : Game) (entry : Nat × Nat) : Bool :=
   isKT entry && !isGT entry && (g.kwT[ktJ entry]?).any (·.flag == demonstrateFlag)
@@ -66,7 +69,7 @@ def demonstrateOpponent (g : Game) (entry : Nat × Nat) : Option Nat :=
 
 theorem demonstrateOpponent_member (g : Game) (entry : Nat × Nat) (opponent : Nat)
     (found : demonstrateOpponent g entry = some opponent) :
-    ∃ o ∈ g.objs, o.p.ctrl = opponent := by
+    ∃ o ∈ g.objs, o.p.ctrl = opponent ∨ o.owner = opponent := by
   unfold demonstrateOpponent at found
   obtain ⟨player, _, witness⟩ := Option.bind_eq_some_iff.mp found
   exact copyControllerWitness_member g player opponent witness
@@ -92,7 +95,7 @@ theorem demonstrate_copies_in_order (s : WG) (entry : Nat × Nat) (controller op
   simp [resolveTriggeredCopies, trigger, caster, chosen]
 
 theorem resolveTriggeredCopies_preserves (entry : Nat × Nat) (s : WG) (P : WG → Prop)
-    (single : ∀ t c lastKnown, (∃ o ∈ s.g.objs, o.p.ctrl = c) → P t →
+    (single : ∀ t c lastKnown, (∃ o ∈ s.g.objs, o.p.ctrl = c ∨ o.owner = c) → P t →
       P (copyWG t entry.1 (some c) lastKnown))
     (initial : P s) : P (resolveTriggeredCopies entry s) := by
   unfold resolveTriggeredCopies
@@ -116,8 +119,12 @@ theorem resolveTriggeredCopies_preserves (entry : Nat × Nat) (s : WG) (P : WG �
       legend := false, ctype := 2 ^ SB.CT.instant }
   let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
   let replicate : KT := { flag := replicateFlag, zone := .stack, pat := fun _ _ _ _ => none }
+  let stolen : GO :=
+    { zone := .battlefield, owner := 1
+      p := { source with id := 0, name := 11, ctype := 2 ^ SB.CT.creature,
+                         creatureOrBattle := true, tough := 2 } }
   let game : Game := {
-    objs := [{ zone := .stack, p := source }]
+    objs := [{ zone := .stack, p := { source with ctrl := 1 } }, stolen]
     pls := [player, player]
     fresh := 2
     kwT := [replicate]
@@ -128,15 +135,15 @@ theorem resolveTriggeredCopies_preserves (entry : Nat × Nat) (s : WG) (P : WG �
   let onStack : WG := { g := game, stack := [(1, 0)] }
   let gone := counterWG onStack 1
   let ordinary := copyWG gone 1 (some 0)
-  let key := (1, kwKey 0 0 0 2)
+  let key := (1, kwKey 0 0 1 2)
   let copies := resolveTriggeredCopies key gone
   let restricted := { onStack with g.ext := fun tag =>
     if tag == stackRestrictionTag then [[10, 1]] else game.ext tag }
   let notCopied := resolveTriggeredCopies key (counterWG restricted 1)
   gone.stack.isEmpty && ordinary.stack.isEmpty && notCopied.stack.isEmpty &&
     copies.stack == [(4, 0), (3, 0)] &&
-    (objById copies.g 3).any (fun o => o.zone == .stack && o.copy && o.p.name == 10) &&
-    (objById copies.g 4).any (fun o => o.zone == .stack && o.copy && o.p.name == 10) &&
+    (objById copies.g 3).any (fun o => o.zone == .stack && o.copy && o.p.name == 10 && o.owner == 1 && o.p.ctrl == 1) &&
+    (objById copies.g 4).any (fun o => o.zone == .stack && o.copy && o.p.name == 10 && o.owner == 1 && o.p.ctrl == 1) &&
     (copies.spellCopies.lookup 3).any
       (fun origin => origin.original == 1 && origin.targetChanges == [[3, 0, 0, 1]]) &&
     (copies.spellCopies.lookup 4).any

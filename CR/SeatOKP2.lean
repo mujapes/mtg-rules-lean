@@ -205,8 +205,11 @@ theorem effCC_seats {n : Nat} (tbl : (Nat × Nat) → EffI × Option Nat × Opti
   have h1 := effC_seats (fun y => ((tbl y).1, (tbl y).2.1)) hT x s h
   unfold effCC; split
   · refine resolveTriggeredCopies_preserves _ _ (fun t => Seats n t.g) (fun t c lastKnown found ht => ?_) h1
-    obtain ⟨witness, present, ctrl⟩ := found
-    exact copyWG_controlled_seats t x.1 c (ctrl ▸ (h1 witness present).2) lastKnown ht
+    obtain ⟨witness, present, role⟩ := found
+    have seat := h1 witness present
+    rcases role with ctrl | owner
+    · exact copyWG_controlled_seats t x.1 c (ctrl ▸ seat.2) lastKnown ht
+    · exact copyWG_controlled_seats t x.1 c (owner ▸ seat.1) lastKnown ht
   · exact copyWG_seats _ _ _ (ctlOf_seat _ _ h1) h1
 
 theorem tfApply_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (tfApply g) := by
