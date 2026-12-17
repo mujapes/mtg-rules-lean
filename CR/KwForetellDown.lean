@@ -39,13 +39,15 @@ theorem fd_look (j ow prof k) (g : Game) : mayLook (foretoldG j ow prof k g) ow 
 /-- THEOREM (702.143a): not castable during the turn it was foretold -/
 theorem fd_not_now (j ow prof k) (g : Game) (pl : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == j && o.zone == .exile) = some o)
-    (adventure : adventureFor (turnDown g j prof) pl j = false) :
+    (adventure : adventureFor (turnDown g j prof) pl j = false)
+    (prepared : preparedFor (turnDown g j prof) pl j = false) :
     findLast (foretoldG j ow prof k g) pl j = none := by
   unfold foretoldG
   apply not_now _ _ _ _ _ o
   · rw [base_objs]
     exact hf
   · exact adventure
+  · exact prepared
 
 /-- THEOREM (702.143a): the owner's lasting permission for k, restricted to a later turn; on a later
 turn `KwPlotForetell.later_found` finds the card while it remains in exile -/
