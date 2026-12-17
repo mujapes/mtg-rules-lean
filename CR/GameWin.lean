@@ -441,7 +441,7 @@ def syncSiegePendingObject (s : WG) (o : GO) : GO :=
 For a departed battlefield source, use its saved printed keyword data. -/
 def sectorAbility (g : Game) (key : Nat × Nat) : Bool :=
   if key.2 == 0 || isGT key then false else
-    match objById g key.1 with
+    match (objById g key.1).filter (fun source => source.zone != .phased) with
     | some source => KwSector.spaceSculptor g source
     | none => (g.lki.reverse.find? (·.id == key.1)).any fun source =>
       source.kwp.any (·.1 == KwSector.kwSpaceSculptor)
@@ -570,17 +570,37 @@ theorem sagaPending_sync (s : WG) (o : GO) (battlefield : onBf o = true)
     id := 10, name := 11, creatureOrBattle := false, ctype := 2 ^ SB.CT.artifact, kwp := [(KwSector.kwSpaceSculptor, 0)] }
   let battlefield (p : SB.Perm) : GO := { zone := .battlefield, p }
   let picks := fun key => if key == (1, KwSector.sectorPickKey 2) then 2 else 1
-  let objects := [battlefield creature, battlefield sculptor, battlefield { creature with id := 2, ctrl := 1 }]
-  let input : Game := { objs := objects, pls := [player, player], fresh := 11, picks }
+  let controlled := { battlefield { creature with id := 2 } with owner := 1 }
+  let objects := [battlefield creature, battlefield sculptor, controlled]
+  let input : Game := { objs := objects, pls := [player, player], fresh := 11, picks,
+                        ctleffs := [(2, 1, .game)] }
   let check (s : WG) := siegePriorityWindow (fun _ => []) 2 0 s
   let assigned := (check { g := input }).g
-  let sourceGone := { assigned with objs := assigned.objs.filter (·.p.id != 10), lki := [sculptor] }
+  let sourceGone := moveBf assigned 10 .graveyard
   let liveAbility := (check { g := sourceGone, stack := [(10, 1)] }).g
   let gone := (check { g := liveAbility }).g
   (assigned.ext KwSector.secTag).map List.head? == [some 2, some 1] &&
     KwSector.sectorOf assigned 1 == some 1 && KwSector.sectorOf assigned 2 == some 2 &&
     liveAbility.ext KwSector.secTag == assigned.ext KwSector.secTag &&
     (gone.ext KwSector.secTag).isEmpty
+
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let body : SB.Perm :=
+    { id := 1, name := 10, ctrl := 0, tough := 2, damage := 0, dt := false,
+      legend := false, creatureOrBattle := true, ctype := 2 ^ SB.CT.creature }
+  let key : Nat × Nat := (1, 2)
+  let g : Game := { objs := [{ zone := .battlefield, p := body }], pls := [player, player], fresh := 2 }
+  let grant : KE := { id := 1, e := ⟨.ability, 1, 0, 0, id⟩
+                      p := fun abilities => abilities ++ [(KwSector.kwSpaceSculptor, 0)] }
+  let remove : KE := { id := 1, e := ⟨.ability, 2, 0, 0, id⟩, p := fun _ => [] }
+  let given := { g with kweffs := [grant] }
+  let removed := { g with kweffs := [grant, remove] }
+  let dying := { given with objs := [{ zone := .battlefield, p := { body with damage := 2 } }] }
+  sectorAbility given key && sectorAbility (moveBf given 1 .graveyard) key &&
+    sectorAbility (moveFirst (fun o => o.p.id == 1) .exile given) key &&
+    sectorAbility (Gm.step dying) key &&
+    !sectorAbility (moveBf removed 1 .graveyard) key
 
 /-- triggers collected by an SBA round are kept until the window puts them on the stack. -/
 theorem wstep_keeps (abil : GO → List GPat) (s : WG) (x : Waiting (Nat × Nat)) (h : x ∈ s.pend) :

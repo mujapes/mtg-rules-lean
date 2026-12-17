@@ -21,7 +21,7 @@ def needing (g : Game) : List Nat :=
   (g.objs.filter (needsSector g)).map (·.p.id)
 
 def controlsSculptor (sc : GO → Bool) (g : Game) (player : Nat) : Bool :=
-  g.objs.any fun o => onBf o && o.p.ctrl == player && sc o
+  g.objs.any fun o => onBf o && ctlLive g o == player && sc o
 
 /-- Controllers without a sculptor choose before those who control one.
 Within each group choices are in active-player, nonactive-player order. -/
@@ -41,7 +41,7 @@ theorem sectorChoiceRank_groups (sc : GO → Bool) (g : Game) (first second : Na
 
 def sectorChoiceCards (sc : GO → Bool) (g : Game) : List GO :=
   (g.objs.filter (needsSector g)).mergeSort
-    (fun a b => decide (sectorChoiceRank sc g a.p.ctrl ≤ sectorChoiceRank sc g b.p.ctrl))
+    (fun a b => decide (sectorChoiceRank sc g (ctlLive g a) ≤ sectorChoiceRank sc g (ctlLive g b)))
 
 def sectorChoiceOrder (sc : GO → Bool) (g : Game) : List Nat :=
   (sectorChoiceCards sc g).map (·.p.id)
@@ -52,8 +52,8 @@ theorem sectorChoiceOrder_perm (sc : GO → Bool) (g : Game) :
 
 theorem sectorChoiceCards_ordered (sc : GO → Bool) (g : Game) :
     (sectorChoiceCards sc g).Pairwise
-      (fun a b => sectorChoiceRank sc g a.p.ctrl ≤ sectorChoiceRank sc g b.p.ctrl) := by
-  let key := fun (o : GO) => sectorChoiceRank sc g o.p.ctrl
+      (fun a b => sectorChoiceRank sc g (ctlLive g a) ≤ sectorChoiceRank sc g (ctlLive g b)) := by
+  let key := fun (o : GO) => sectorChoiceRank sc g (ctlLive g o)
   have sorted := List.pairwise_mergeSort (le := fun a b : GO => decide (key a ≤ key b))
     (fun a b c hab hbc => by simp only [decide_eq_true_eq] at *; omega)
     (fun a b => by simp; omega) (g.objs.filter (needsSector g))
@@ -86,7 +86,7 @@ but cannot assign sectors to new creatures. -/
 def refreshSectors (g : Game) (retain : Bool) : Game :=
   if sculptorOn (spaceSculptor g) g then
     assign (spaceSculptor g) (fun card =>
-      ((objById g card).map fun o => g.picks (o.p.ctrl, sectorPickKey card)).getD 0) g
+      ((objById g card).map fun o => g.picks (ctlLive g o, sectorPickKey card)).getD 0) g
   else if retain then g
   else clear (spaceSculptor g) g
 

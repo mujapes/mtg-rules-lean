@@ -22,8 +22,16 @@ def firstTo (q : GO → Bool) (z : Zone) (f : Nat) : List GO → Option (List GO
     if q o then some ({ o with zone := z, p := ({ o.p with id := f, ctrl := zctl o z, ts := f }).reborn } :: os, .zone o.p.id f o.zone z)   -- W1: 613.7d timestamp on entering z
     else (firstTo q z f os).map fun r => (o :: r.1, r.2)
 
+private def firstMoveLastKnown (g : Game) : Event → List SB.Perm
+  | .zone old _ .battlefield _ =>
+    match objById g old with
+    | some source => if onBf source then [lastKnownPerm g source] else []
+    | none => []
+  | _ => []
+
 def finishFirstMove (g : Game) (z : Zone) (result : List GO × Event) : Game :=
   { g with objs := result.1, fresh := g.fresh + 1, evs := g.evs ++ [result.2],
+           lki := g.lki ++ firstMoveLastKnown g result.2,
            ext := if z = .graveyard then descentExt g.tbase g.cleanups g.ext result.1 [result.2] else g.ext }
 
 @[simp] theorem finishFirstMove_objs (g : Game) (z : Zone) (result : List GO × Event) :
@@ -34,6 +42,12 @@ def finishFirstMove (g : Game) (z : Zone) (result : List GO × Event) : Game :=
 
 @[simp] theorem finishFirstMove_evs (g : Game) (z : Zone) (result : List GO × Event) :
     (finishFirstMove g z result).evs = g.evs ++ [result.2] := rfl
+
+theorem finishFirstMove_lki_battlefield (g : Game) (z : Zone) (objects : List GO)
+    (source : GO) (found : objById g source.p.id = some source) (battlefield : onBf source = true) :
+    (finishFirstMove g z (objects, .zone source.p.id g.fresh .battlefield z)).lki =
+      g.lki ++ [lastKnownPerm g source] := by
+  simp [finishFirstMove, firstMoveLastKnown, found, battlefield]
 
 def moveFirst (q : GO → Bool) (z : Zone) (g : Game) : Game :=
   match firstTo q z g.fresh g.objs with

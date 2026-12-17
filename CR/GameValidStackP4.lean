@@ -447,7 +447,7 @@ def expirePrepareCopies (g : Game) : Game :=
 before the next request. -/
 def preparedPhasingStep (g : Game) (request : List Nat × Bool) : Game :=
   let moved := phOne g request
-  let state := { g with objs := moved.objs, out := moved.out, evs := moved.evs }
+  let state := { g with objs := moved.objs, out := moved.out, evs := moved.evs, lki := moved.lki }
   if request.2 then expirePrepareCopies state else phasePrepare g.out state
 
 def preparedPhasing (g : Game) : Game :=
@@ -456,6 +456,7 @@ def preparedPhasing (g : Game) : Game :=
     objs := finished.objs
     out := finished.out
     evs := finished.evs
+    lki := finished.lki
     fresh := finished.fresh
     phq := [] }
 
@@ -486,7 +487,7 @@ theorem expirePrepareCopies_T2 (s : WG) (h : T2 s) :
 theorem preparedPhasingStep_T2 (s : WG) (request : List Nat × Bool) (h : T2 s) :
     T2 { s with g := preparedPhasingStep s.g request } := by
   let moved := phOne s.g request
-  let state := { s.g with objs := moved.objs, out := moved.out, evs := moved.evs }
+  let state := { s.g with objs := moved.objs, out := moved.out, evs := moved.evs, lki := moved.lki }
   have afterMove : T2 { s with g := state } :=
     T2_objs s moved state (phOne_T2 s request h) rfl (by unfold state moved phOne; split <;> rfl)
   change T2 { s with g := if request.2 then expirePrepareCopies state else phasePrepare s.g.out state }

@@ -227,7 +227,7 @@ theorem preparedPhasing_seats {n : Nat} (g : Game) (h : Seats n g) :
   have step (request : List Nat × Bool) (state : Game) (valid : Seats n state) :
       Seats n (preparedPhasingStep state request) := by
     let moved := phOne state request
-    let phased := { state with objs := moved.objs, out := moved.out, evs := moved.evs }
+    let phased := { state with objs := moved.objs, out := moved.out, evs := moved.evs, lki := moved.lki }
     have afterMove : Seats n phased := by
       change Seats n moved
       unfold moved phOne

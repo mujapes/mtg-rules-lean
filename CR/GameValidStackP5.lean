@@ -191,7 +191,7 @@ theorem preparedPhasing_v6x (except : Option Nat) (s : WG) (h : V6x except s) :
   have step (request : List Nat × Bool) (g : Game) (valid : V6x except { s with g }) :
       V6x except { s with g := preparedPhasingStep g request } := by
     let moved := phOne g request
-    let state := { g with objs := moved.objs, out := moved.out, evs := moved.evs }
+    let state := { g with objs := moved.objs, out := moved.out, evs := moved.evs, lki := moved.lki }
     have afterMove : V6x except { s with g := state } := phOne_v6x except { s with g } request valid
     change V6x except { s with g := if request.2 then expirePrepareCopies state else phasePrepare g.out state }
     split

@@ -21,9 +21,9 @@ def lkiPut (src tgt : Nat) : EffI :=
 
 /-- the mover records the permanent that left as the newest last-known record of its id -/
 theorem moveBf_lki (g : Game) (src : Nat) (z : Zone) (o : GO) (hf : findBf g src = some o) :
-    lkiOf (moveBf g src z) src = some o.p := by
+    lkiOf (moveBf g src z) src = some (lastKnownPerm g o) := by
   have hid := (CovW1_K13.findBf_id hf).1
-  simp only [lkiOf, moveBf, hf, List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append,
+  simp only [lkiOf, moveBf, hf, lastKnownPerm, List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append,
     List.singleton_append, List.find?_cons, hid, beq_self_eq_true]
 
 /-- THEOREM (122.8): when the object with the counters has left the battlefield, the ability doesn't move
@@ -40,7 +40,7 @@ the activation's "sacrifice this" cost) puts on the other object the counts the 
 theorem sac_cost_puts_same (g : Game) (src tgt : Nat) (o : GO) (z : Zone) (hf : findBf g src = some o)
     (hz : g.costZ src (finZ o) = some z) :
     (lkiPut src tgt).run (sacSelf g src true) = (EffI.prims src [.plus tgt o.p.plus, .minus tgt o.p.minus]).run (sacSelf g src true) := by
-  have hl : lkiOf (sacSelf g src true) src = some o.p := by
+  have hl : lkiOf (sacSelf g src true) src = some (lastKnownPerm g o) := by
     simp only [sacSelf, hf, hz]; exact moveBf_lki g src z o hf
   show (EffI.prims src [.plus tgt (((lkiOf (sacSelf g src true) src).map (·.plus)).getD 0),
       .minus tgt (((lkiOf (sacSelf g src true) src).map (·.minus)).getD 0)]).run (sacSelf g src true) = _

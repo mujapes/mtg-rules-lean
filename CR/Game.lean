@@ -2365,6 +2365,11 @@ keyword, including abilities from sticker or keyword counters. -/
 def kwP6 (g : Game) (o : GO) : List (Nat × Nat) :=
   (UNow.uNow g.tbase g o o.p.id).kwp.filter fun k => !(keywordBanMask g o.p.id).testBit k.1
 
+/-- Capture the parameterized abilities that the permanent actually had
+when it left, including continuous grants and removals. -/
+def lastKnownPerm (g : Game) (o : GO) : SB.Perm :=
+  { o.p with kwp := kwP6 g o }
+
 /-- 613.1e layer 5 NOW: the colour projection of the one pass -/
 def colNow (g : Game) (s : SB.Perm) : Nat := (UNow.uNow g.tbase g (goOf g s) s.id).col
 
@@ -4262,7 +4267,7 @@ def step (g : Game) : Game :=
     let order := sbaStickerOrder g r.2.1 ((ReplGame.wbG (sbaTr g) g).ext StickerTrace.tag)
     let timestamps := sbaTimestampPlan g r.2.1 r.1
     { g with pls := markPls g, objs := r.1.map (sbaTimestampObject timestamps), fresh := r.2.2 + order.length, sevs := g.sevs ++ r.2.1 ++ lostEvs g ++ unattEvs g,
-             lki := g.lki ++ (g.objs.filter onBf).map (·.p), ext := sbaExt g r.2.1 r.1 r.2.2 order,
+             lki := g.lki ++ (g.objs.filter onBf).map (lastKnownPerm g), ext := sbaExt g r.2.1 r.1 r.2.2 order,
              atkB := (retireBattleAttacks { g with objs := r.1 }).atkB }
   else g
 

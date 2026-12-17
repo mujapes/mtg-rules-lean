@@ -31,6 +31,24 @@ theorem phStep_objs_eq (ap : Nat) (g : Game) : (phStep ap g).objs.map (·.p) = g
 /-- THEOREM (603.10b, 702.26d): the phasing event logs exactly the phasedOut events, no zone event -/
 theorem phStep_evs (ap : Nat) (g : Game) : (phStep ap g).evs = g.evs ++ (phOutIds g ap).map Event.phasedOut := rfl
 
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let body : SB.Perm :=
+    { id := 1, name := 10, ctrl := 0, tough := 2, damage := 0, dt := false,
+      legend := false, kw := 2 ^ phBit }
+  let g : Game := { objs := [{ zone := .battlefield, p := body }], pls := [player, player], fresh := 2 }
+  let grant : KE :=
+    { id := 1
+      e := ⟨.ability, 1, 0, 0, id⟩
+      p := fun abilities => abilities ++ [(KwSector.kwSpaceSculptor, 0)] }
+  let given := { g with kweffs := [grant] }
+  let phased := preparedPhasing { given with phq := [([1], true)] }
+  let untap := phStep 0 given
+  (objById phased 1).any (fun o => o.zone == .phased) &&
+    (objById untap 1).any (fun o => o.zone == .phased) &&
+    sectorAbility { phased with kweffs := [] } (1, 1) &&
+    sectorAbility { untap with kweffs := [] } (1, 1)
+
 /-- 702.26g: the indirectly phasing attachments, and the directly phasing permanents (702.26h) -/
 def indL (g : Game) (ap : Nat) : List Nat := (goingOut (hasPh g) g ap).flatMap (attachedTo (phaseIn g (comingIn g ap)))
 def dirL (g : Game) (ap : Nat) : List Nat := (goingOut (hasPh g) g ap).filter (fun i => !(indL g ap).contains i)

@@ -134,9 +134,9 @@ def lkiOf (g : Game) (i : Nat) : Option SB.Perm := g.lki.reverse.find? (·.id ==
 /-- 608.2i: after a permanent leaves the battlefield, an effect can still read its characteristics as it
 last existed there (the record written by the mover), though it is no longer in that zone -/
 theorem lki_after_leave (g : Game) (t : Nat) (z : Zone) (o : GO) (hf : findBf g t = some o) :
-    lkiOf (moveBf g t z) t = some o.p := by
+    lkiOf (moveBf g t z) t = some (lastKnownPerm g o) := by
   have hid : o.p.id = t := by have := List.find?_some hf; simp at this; exact this.1
-  simp [lkiOf, moveBf, hf, hid]
+  simp [lkiOf, moveBf, hf, hid, lastKnownPerm]
 
 /-! ## 608.2k / 707.11 / 201.5: an effect tracks its object by identity -/
 

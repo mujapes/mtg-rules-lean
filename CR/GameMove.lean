@@ -26,7 +26,7 @@ def moveBf (g : Game) (t : Nat) (z : Zone) : Game :=
     let card := { o with zone := z, cvo := none, rgn := [], p }
     let event := Event.zone t g.fresh .battlefield z
     { g with objs := g.objs.filter (fun x => x.p.id != t) ++ [card],
-             fresh := g.fresh + 1, evs := g.evs ++ [event], lki := g.lki ++ [o.p],
+             fresh := g.fresh + 1, evs := g.evs ++ [event], lki := g.lki ++ [lastKnownPerm g o],
              ext := if z = .graveyard then descentExt g.tbase g.cleanups g.ext [card] [event] else g.ext }
 
 /-- 122.1h: where a permanent goes when it would be put into a graveyard from the battlefield:

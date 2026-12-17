@@ -71,7 +71,7 @@ theorem station_reads_departed_creature_power (g : Game) (creature : Nat) (o : G
     (found : findBf g creature = some o)
     (gone : findBf (moveBf g creature .graveyard) creature = none) :
     stationPower (moveBf g creature .graveyard) creature = o.p.power := by
-  simp [stationPower, gone, CovSweep_Lki.moveBf_lki g creature .graveyard o found]
+  simp [stationPower, gone, CovSweep_Lki.moveBf_lki g creature .graveyard o found, lastKnownPerm]
 
 /-- 702.184a: put charge counters (kind ck) equal to the tapped creature's power on src -/
 def stationR (src ck : Nat) : EffI :=

@@ -54,8 +54,17 @@ def phaseOut (g : Game) (ids : List Nat) : Game :=
   { g with
     out := g.out ++ direct.map (·, true) ++ ind.map (·, false)
     objs := g.objs.map (phz (ids ++ ind) .phased)
+    lki := g.lki ++ ((g.objs.filter fun o => onBf o && (ids ++ ind).contains o.p.id).map (lastKnownPerm g))
     ext := fun tag => if tag = phaseControllerTag then
       phaseOutControllers g direct ++ g.ext tag else g.ext tag }
+
+theorem phaseOut_records_last_abilities (g : Game) (ids : List Nat) (source : GO)
+    (present : source ∈ g.objs) (battlefield : onBf source = true)
+    (chosen : (ids ++ ids.flatMap (attachedTo g)).contains source.p.id = true) :
+    lastKnownPerm g source ∈ (phaseOut g ids).lki := by
+  apply List.mem_append_right
+  apply List.mem_map_of_mem
+  exact List.mem_filter.mpr ⟨present, by rw [battlefield, chosen]; rfl⟩
 
 /-- phase in the directly phased-out permanents in `ids` and everything indirectly out with them -/
 def phaseIn (g : Game) (ids : List Nat) : Game :=
