@@ -565,7 +565,13 @@ theorem enterPDN_other (X : RCtx) (p : TurnPos) (g : Game) (other : p.step ≠ .
 /-- W3 (505.4, 703.4f, 715.3c): o is a Saga permanent ap controls with one or more chapter abilities
 (live layer 6, kwP6) -/
 def sagaOn (g : Game) (ap : Nat) (o : GO) : Bool :=
-  o.zone == .battlefield && o.p.ctrl == ap && (kwP6 g o).any (fun v => v.1 == kwChapter)
+  o.zone == .battlefield && o.p.ctrl == ap && (UNow.tyU g.tbase g o).subs.contains Sub.saga &&
+    (kwP6 g o).any (fun v => v.1 == kwChapter)
+
+theorem sagaOn_subtype (g : Game) (ap : Nat) (o : GO) (selected : sagaOn g ap o = true) :
+    Sub.saga ∈ (UNow.tyU g.tbase g o).subs := by
+  simp only [sagaOn, Bool.and_eq_true, List.contains_iff_mem] at selected
+  exact selected.1.2
 
 /-- W3: extension-event tag of a lore counter put on a Saga: [id, lore before, lore after] -/
 def loreTag : Nat := 60
@@ -593,6 +599,20 @@ def loreG (p : TurnPos) (g : Game) : Game :=
           (g.ext tag).filter (fun row => !keys.contains (row.take 2))
       else g.ext tag }
   else g
+
+#guard
+  let chapter : SB.Perm :=
+    { id := 1, ctrl := 0, name := 7, tough := 0, damage := 0, dt := false, legend := false,
+      kwp := [(kwChapter, 3)] }
+  let saga : GO := { p := chapter, zone := .battlefield }
+  let other : GO := { p := { chapter with id := 2, name := 8 }, zone := .battlefield }
+  let g : Game :=
+    { objs := [saga, other], pls := [], fresh := 3,
+      tbase := fun name => ⟨2 ^ SB.CT.enchantment, false, if name == 7 then [Sub.saga] else []⟩ }
+  let phase : TurnPos := ⟨1, 0, .main1⟩
+  let lostSubtype := { g with teffs := [(1, true, 2 ^ SB.CT.enchantment, false, [], false, fun _ => false)] }
+  ((loreG phase g).objs.map (·.p.lore)) == [1, 0] &&
+    ((loreG phase lostSubtype).objs.map (·.p.lore)) == [0, 0]
 
 theorem loreG_fresh_le (p : TurnPos) (g : Game) : g.fresh ≤ (loreG p g).fresh := by
   unfold loreG
