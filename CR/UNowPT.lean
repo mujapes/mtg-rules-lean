@@ -261,11 +261,20 @@ def attachedRecipient (g : Game) (source target : Nat) : Bool :=
   (g.objs.find? (fun o => o.p.id == source && onBf o)).any
     (fun o => o.p.attached == some target)
 
+/-- Face-up command-zone cards and emblems with functioning abilities
+can supply configured static power and toughness rows. Schemes still
+in the scheme deck do not function. -/
+def staticCommandSource (g : Game) (source : Nat) : Bool :=
+  (objById g source).any fun o =>
+    faceUpPlanarSource g o ||
+      (o.zone == .command && !downNow g o.p.id &&
+        (o.emblem || o.p.hasType SB.CT.vanguard || o.p.hasType SB.CT.conspiracy ||
+          (o.p.hasType SB.CT.scheme && (g.ext faceUpCommandTag).any fun
+            | 1 :: _ :: ids => ids.contains (Int.ofNat source)
+            | _ => false)))
+
 /-- 801.18: face-up planar sources ignore influence unless the current
 game is Grand Melee. Ordinary sources use the live layer controller. -/
-def staticPlanarSource (g : Game) (source : Nat) : Bool :=
-  (objById g source).any (faceUpPlanarSource g)
-
 def staticSourceInRange (g : Game) (values : M PV) (source target : Nat) : Bool :=
   combatSeatInRange g (values source).1.ctrl (values target).1.ctrl ||
     (objById g source).any (fun o => faceUpPlanarSource g o && planarTriggerExempt g o)
@@ -292,13 +301,23 @@ def abRow (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (
   ⟨a.sub, if a.self then (j : Int) else -1, tsOf g j, a.sub == .ptCDA, false,
    fun m => if a.fromLock then ids.any (fun i => (m i).2.lk.contains (j, nm, a.grp))
             else (a.monarchOp.isNone || monarchOp.isSome) &&
-                 hasI ptab (m j).1 nm k && (a.sub == .ptCDA || (m j).1.bf || staticPlanarSource g j) &&
+                 hasI ptab (m j).1 nm k && (a.sub == .ptCDA || (m j).1.bf || staticCommandSource g j) &&
                  (!a.requiresSolved || solvedSource g j) && levelBandOn g j a.levelBand,
    fun m i => if a.fromLock then (m i).2.lk.contains (j, nm, a.grp) else (!a.other || i != j) &&
      staticSourceInRange g m j i &&
      (!a.attachedOnly || (attachedRecipient g j i && (m i).1.bf)) &&
      (match a.ws with | some s => s.ok (m j).1 (m i).1 | none => a.sel (m j).1 (m i).1),
    fun m pt => (monarchOp.getD a.op).ap (staticCountIds ids g m j) m j pt, if a.stamp then some (j, nm, a.grp) else none⟩
+
+/-- A configured face-up command source supplies its ordinary static
+row when the layer-six ability and the row's conditions are present. -/
+theorem command_abRow_active (ptab : Nat → List PAb) (ids : List Nat) (g : Game)
+    (source name index : Nat) (a : PAb) (values : M PV)
+    (command : staticCommandSource g source = true) (printed : hasI ptab (values source).1 name index = true)
+    (unlocked : a.fromLock = false) (independent : a.monarchOp = none)
+    (solved : a.requiresSolved = false) (level : a.levelBand = none) :
+    (abRow ptab ids g source name index a).alive values = true := by
+  simp [abRow, command, printed, unlocked, independent, solved, level, levelBandOn]
 
 def absRows (ptab : Nat → List PAb) (g : Game) : List PRow :=
   (objIds g).flatMap fun j => (names g).flatMap fun nm =>
@@ -447,6 +466,29 @@ def ptA (base : Nat → Int × Int) (ptab : Nat → List PAb) : Game → GO → 
   let melee := setGrandMelee board
   pt board distant == (4, 4) && pt melee distant == (2, 2) && pt melee localCreature == (3, 3) &&
     pt hidden distant == (2, 2) && pt hidden localCreature == (2, 2)
+
+#guard
+  let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let permanent : SB.Perm :=
+    { id := 2, ctrl := 0, name := 2, tough := 2, damage := 0, dt := false, legend := false }
+  let creature : GO := { zone := .battlefield, p := permanent }
+  let command (kind : Nat) : GO :=
+    { zone := .command, p := { permanent with id := 3, name := 3, ctype := 2 ^ kind } }
+  let base (source : GO) : Game :=
+    { objs := [source, creature], pls := [live, live], fresh := 4,
+      tbase := fun name => if name == 2 then { ctype := 2 ^ SB.CT.creature, cre := true, subs := [] }
+        else { ctype := 0, cre := false, subs := [] } }
+  let bonus : PAb :=
+    { sub := .ptMod, self := false, other := true,
+      sel := fun _ target => target.bf && target.ty.cre, op := .mod (.k 1) (.k 1) }
+  let pt := ptA (fun _ => (2, 2)) (fun name => if name == 3 then [bonus] else [])
+  let scheme := base (command SB.CT.scheme)
+  let setInMotion := { scheme with ext := fun tag => if tag == faceUpCommandTag then [[1, 0, 3]] else [] }
+  let conspiracy := base (command SB.CT.conspiracy)
+  let hidden := { conspiracy with down := [(3, ((0, 0), 0))] }
+  pt scheme creature == (2, 2) && pt setInMotion creature == (3, 3) &&
+    pt conspiracy creature == (3, 3) && pt hidden creature == (2, 2) &&
+    pt (base (command SB.CT.vanguard)) creature == (3, 3)
 
 theorem ptA_dep (base ptab) (q) (g : Game) (o : GO) :
     ptA base ptab (Gm.setPT q g) (Gm.upd q g o) = ptA base ptab g o := by
@@ -633,12 +675,12 @@ theorem uPT_one (ids : List Nat) (base : M PV) (r : PRow) : uPT ids [r] base = r
 /-! ## Static P/T abilities in the pass: existence read on the layer-6 result (613.1 order, 611.3b, 604.2) -/
 
 /-- A non-CDA static P/T ability outside the battlefield needs a
-face-up planar source. -/
+face-up command-zone source. -/
 theorem abRow_off (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (a : PAb) (m : M PV) (hfl : a.fromLock = false)
-    (hc : (a.sub == .ptCDA) = false) (hb : (m j).1.bf = false) (notPlanar : staticPlanarSource g j = false) :
+    (hc : (a.sub == .ptCDA) = false) (hb : (m j).1.bf = false) (notCommand : staticCommandSource g j = false) :
     (abRow ptab ids g j nm k a).g m = m := by
   funext i
-  simp [PRow.g, abRow, hc, hb, hfl, notPlanar]
+  simp [PRow.g, abRow, hc, hb, hfl, notCommand]
 
 /-- THEOREM (613.1 layer order: layer 6 before layer 7): an instance the object's layer-1..6 value no longer has
 (lost all abilities, lost this one, 305.7 land-type change, face down) applies no layer-7 effect, whatever its
