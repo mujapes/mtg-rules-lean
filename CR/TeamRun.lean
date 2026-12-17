@@ -497,7 +497,8 @@ theorem entW_tr (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : TR s (entW R X p
       rw [show (loreG p (enterPDN X p s.g)).tk = (enterPDN X p s.g).tk by unfold loreG; split <;> rfl]
       unfold enterPDN; split
       · unfold dnEnter
-        split <;> simp only [untapPermanents, dnTf, phasePrepare_frame (·.tk) (fun _ _ _ => rfl)] <;> rfl
+        split <;> change (phasePrepare s.g.out (phStep p.active s.g)).tk = s.g.tk <;>
+          rw [phasePrepare_frame (·.tk) (fun _ _ _ => rfl)] <;> rfl
       · show (enter p s.g).tk = s.g.tk; unfold enter; split <;> first | rfl | (simp only [drawG]; split <;> rfl)
 
 
