@@ -562,7 +562,17 @@ theorem mdfc_land_must_be_land (R ctr cpy dest tgt legal X a) (s : FC) (j : Nat)
     match event with
     | .ext 79 [_, _] => true
     | _ => false
-  spell.cc.c.ps.s.stack == [(2, 0)] && (spell.cc.c.pools.head?).any (·.c == 0) &&
+  let targeting := { rules with
+    ntg := fun name _ => if name == 10 then 3 else if name == 11 then 2 else 1
+    tinst := fun name _ => if name == 11 then [2] else [] }
+  let castTargets := fcstepF targeting (fun _ => none) (fun _ => none)
+    (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) {} false
+  let sharedTarget := castTargets start (.castC 1 0 2 [.pl 0, .pl 1, .pl 1])
+  let repeatedTarget := castTargets start (.castC 1 0 2 [.pl 1, .pl 1, .pl 0])
+  sharedTarget.cc.c.ps.s.stack == [(2, 0)] &&
+    repeatedTarget.cc.c.ps.s.stack.isEmpty &&
+    repeatedTarget.cc.c.ps.s.g.fresh == start.cc.c.ps.s.g.fresh &&
+    spell.cc.c.ps.s.stack == [(2, 0)] && (spell.cc.c.pools.head?).any (·.c == 0) &&
     halfEvents resolved == [halfDone 1 2, halfDone 2 2] &&
     copied.cc.c.ps.s.stack == [(3, 0), (2, 0)] &&
     copyResolved.cc.c.ps.s.stack == [(2, 0)] &&

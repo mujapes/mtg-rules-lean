@@ -195,7 +195,7 @@ theorem castC_checks (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg 
       intro _
       simp only [Bool.and_eq_true] at hc
       obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨_, h1⟩, h2⟩, h3⟩, h4⟩, _⟩, _⟩, _⟩, _⟩, _⟩ := hc
-      refine ⟨o, hf, h1, h2, h3, fun hfr => ?_⟩
+      refine ⟨o, hf, h1, h2, h3.1, fun hfr => ?_⟩
       simp only [resolutionCastChoiceOK, freeChoiceOK, frL, hfr, Bool.true_or, Bool.not_true,
         Bool.false_or, Bool.and_eq_true, beq_iff_eq, Option.isNone_iff_eq_none] at h4
       exact ⟨h4.1, fun noSymbols => by simpa [noSymbols] using h4.2⟩

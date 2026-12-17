@@ -377,6 +377,16 @@ theorem castC_bad_div (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv) = s := by
   simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, hc, Bool.and_false, Bool.false_and]
 
+/-- An announcement that fails the fused halves' target check leaves the state intact. -/
+theorem castC_bad_fused_targets (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat)
+    (tg : List Tgt) alt adds dv fd (o : GO)
+    (ready : s.cc.c.ps.stepDone = false)
+    (found : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
+    (bad : fusedTargetsOK (ckR R o) s.cc.c.ps.s.g o fd tg = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv fd) = s := by
+  simp only [fcstep, ready, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o found,
+    found, bad, Bool.and_false, Bool.false_and]
+
 /-- 118.9: with an alternative cost chosen, it replaces the mana cost -/
 theorem costA_alt (R : Rules) (nm j : Nat) (c : Cost) (h : (R.alts nm)[j]? = some c) :
     costA R nm (some j) [] nm = c := by

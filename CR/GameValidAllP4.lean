@@ -687,21 +687,57 @@ def skipX (R : Rules) (s : FC) (X : RCtx) : RCtx :=
 effect-table mode for each half. The stack keeps one spell identity. -/
 def fusedResolutionTag : Nat := 216
 
+def fusedProfileModes (g : Game) (o : GO) : Option (Nat × Nat) := do
+  if o.lay == Lay.fuse && o.nrm.isSome && !o.altUp then
+    match o.alt with
+    | [left, right] =>
+      (g.ext fusedResolutionTag).findSome? fun
+        | [combined, first, second, leftMode, rightMode] =>
+          if combined == (o.p.name : Int) && first == (left.name : Int) &&
+              second == (right.name : Int) && 0 ≤ leftMode && 0 ≤ rightMode then
+            some (leftMode.toNat, rightMode.toNat)
+          else none
+        | _ => none
+    | _ => none
+  else none
+
 def fusedResolutionModes (g : Game) (entry : Nat × Nat) : Option (Nat × Nat) := do
   if !isSpell entry || spellUsesFaceDownProfile g entry.1 then none else
     let spell ← objById g entry.1
-    if spell.zone == .stack && spell.lay == Lay.fuse && spell.nrm.isSome && !spell.altUp then
-      match spell.alt with
-      | [left, right] =>
-        (g.ext fusedResolutionTag).findSome? fun
-          | [combined, first, second, leftMode, rightMode] =>
-            if combined == (spell.p.name : Int) && first == (left.name : Int) &&
-                second == (right.name : Int) && 0 ≤ leftMode && 0 ≤ rightMode then
-              some (leftMode.toNat, rightMode.toNat)
-            else none
-          | _ => none
-      | _ => none
-    else none
+    if spell.zone == .stack then fusedProfileModes g spell else none
+
+/-- Search the announcement in left-to-right order for a boundary between the
+two halves' targets. Each half checks its own target count and target groups. -/
+def fusedTargetSplit (R : Rules) (left leftMode right rightMode : Nat)
+    (targets : List Tgt) : Option Nat :=
+  (List.range (targets.length + 1)).find? fun split =>
+    targetCountOK R left leftMode split &&
+    targetCountOK R right rightMode (targets.length - split) &&
+    tgroupsOK (R.tinst left leftMode) (targets.take split) &&
+    tgroupsOK (R.tinst right rightMode) (targets.drop split)
+
+theorem fusedTargetSplit_valid (R : Rules) (left leftMode right rightMode : Nat)
+    (targets : List Tgt) (split : Nat)
+    (found : fusedTargetSplit R left leftMode right rightMode targets = some split) :
+    targetCountOK R left leftMode split = true ∧
+    targetCountOK R right rightMode (targets.length - split) = true ∧
+    tgroupsOK (R.tinst left leftMode) (targets.take split) = true ∧
+    tgroupsOK (R.tinst right rightMode) (targets.drop split) = true := by
+  have checked := List.find?_some found
+  simpa only [Bool.and_eq_true, and_assoc] using checked
+
+/-- Older card data can specify the target choices solely on the combined spell.
+When half-specific target data is present, those choices must also be valid. -/
+def fusedTargetsOK (R : Rules) (g : Game) (o : GO) (faceDown : Bool)
+    (targets : List Tgt) : Bool :=
+  if faceDown || o.zone != .hand then true else
+    match fusedProfileModes g o, o.alt with
+    | some (leftMode, rightMode), [left, right] =>
+      let declaresTargets := fun name mode =>
+        R.ntg name mode != 0 || (R.minTg name mode).isSome || !(R.tinst name mode).isEmpty
+      !(declaresTargets left.name leftMode || declaresTargets right.name rightMode) ||
+        (fusedTargetSplit R left.name leftMode right.name rightMode targets).isSome
+    | _, _ => true
 
 private def fusedHalfChoices (chs : List (Nat × (Nat × Nat × List Tgt))) (id mode : Nat) :
     List (Nat × (Nat × Nat × List Tgt)) :=
@@ -1846,7 +1882,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
             auraTargetsOK s.cc.c.ps.s o (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) fd tg &&
             !castCostProhibited R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&
             gyChoiceOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt && choiceOK (resolutionCastRules (chR R fd) s.cc.c.ps.s.g
-              (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK R o.p.name alt adds && divChoiceOK R o.p.name md tg dv &&
+              (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK R o.p.name alt adds &&
+            (divChoiceOK R o.p.name md tg dv && fusedTargetsOK R s.cc.c.ps.s.g o fd tg) &&
             resolutionCastChoiceOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i x alt &&
             !legCastBad
               (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c)

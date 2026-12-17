@@ -2102,7 +2102,7 @@ rule	class	status	theorem	needs	note
 702.102a	behaviour	proved	CovR96a.fuse_from_hand_only		
 702.102b	behaviour	partial	ObjectNames.fused_spell_printed_profiles; ObjectNames.registered_fused_type; Dig.fused_spell_mana_cost	B1	A face-up fused spell with the combined profile uses both names, both printed ability profiles and both mana costs. The registration helper joins the printed type lines. Automatically deriving the entire combined profile remains open.
 702.102c	behaviour	proved-guarded	CovR96a.fused_mana_cost	Fuse	The fused announcement combines the printed costs and X and hybrid symbols from both halves. A single selected half retains its own cost.
-702.102d	behaviour	partial	GameValidAllP4.fused_resolution_order	Fuse	A registered fused spell runs the left printed effect before the right using one stack entry and the same announced X and payment data. A spell copy keeps those choices and supplies its own identity. Each half still uses card-data target and mode choices.
+702.102d	behaviour	partial	GameValidAllP4.fused_resolution_order	Fuse	A registered fused spell runs the left printed effect before the right using one stack entry and the same announced X and payment data. A spell copy keeps those choices and supplies its own identity. Configured target counts and target groups are checked separately for the two halves at announcement. Card data still supplies the modes and how each effect reads its targets.
 702.103	heading	open			
 702.103a	behaviour	proved	CovW2_K22c.bestow_def	BK/702.103-Bestow	cited only in module header CostCompose | W2: proved
 702.103b	behaviour	open		BK/702.103-Bestow	W2 open: bestowed Aura spell status (type change on the stack): no bestowed designation on the machine
