@@ -102,9 +102,19 @@ def costLast (R : Rules) (g : Game) (pl i nm : Nat) (fr : Bool) (adds : List Nat
   | some k => if fr then base else fun n => if n = nm then adds.foldl (fun c j => costPlus c ((R.adds nm).getD j zeroCost)) k else base n
   | none => base
 
+def normalResolutionCostTag : Nat := 219
+
+/-- An immediate permission can offer normal payment while still allowing
+a cast during resolution. The row is scoped to the offered object and seat. -/
+def normalResolutionCost (g : Game) (player card : Nat) : Bool :=
+  (g.ext normalResolutionCostTag).contains [(player : Int), (card : Int)]
+
+def freePriceFor (g : Game) (player card : Nat) : Bool :=
+  freeFor g player card && !normalResolutionCost g player card
+
 /-- 118.9a/107.3b: a cast under a free or lasting permission uses no other alternative cost, X = 0,
 and is not cast face down -/
-def frL (g : Game) (pl i : Nat) : Bool := freeFor g pl i || lastFor g pl i
+def frL (g : Game) (pl i : Nat) : Bool := freePriceFor g pl i || lastFor g pl i
 
 /-- 702.170d (R31): a lasting permission restricted to sorcery timing makes that spell's timing a
 sorcery's (main phase, empty stack, 307.1) for this cast -/
@@ -552,7 +562,7 @@ def resolutionCastRules (R : Rules) (g : Game) (player card name : Nat) : Rules 
 /-- The announced cost before splitting its Phyrexian symbols into mana and life. -/
 def castAnnouncedCost (R : Rules) (g : Game) (pl i nm : Nat) (fd : Bool)
     (alt : Option Nat) (adds : List Nat) : Nat → Cost :=
-  let free := freeFor g pl i
+  let free := freePriceFor g pl i
   let base := costLast R g pl i nm free adds (costCastF R fd free nm alt adds)
   let base := match resolutionCastCostOf g pl i with
     | some price => fun name => if name == nm then

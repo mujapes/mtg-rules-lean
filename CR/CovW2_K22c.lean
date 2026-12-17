@@ -73,8 +73,8 @@ theorem bestow_def (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : 
 /-- SCHEMA (118.9, 601.2b, 608.2g): a cast under a permission to cast it without paying its mana cost: the
 total cost is exactly the additional costs chosen, no other alternative cost may be chosen and X is 0 -/
 theorem free_cast_rules (R : Rules) (g : Game) (pl i nm x : Nat) (alt : Option Nat) (adds : List Nat)
-    (hfree : freeFor g pl i = true) :
-    costCast R (freeFor g pl i) nm alt adds nm = adds.foldl (fun c j => costPlus c ((R.adds nm).getD j zeroCost)) zeroCost ∧
+    (hfree : freePriceFor g pl i = true) :
+    costCast R (freePriceFor g pl i) nm alt adds nm = adds.foldl (fun c j => costPlus c ((R.adds nm).getD j zeroCost)) zeroCost ∧
     (freeChoiceOK (frL g pl i) x alt = true → alt = none ∧ x = 0) := by
   refine ⟨by rw [hfree]; exact FreeCast.free_cost R nm alt adds, fun h => ?_⟩
   simp only [freeChoiceOK, frL, hfree, Bool.true_or, Bool.not_true, Bool.false_or, Bool.and_eq_true, beq_iff_eq,
@@ -85,16 +85,16 @@ theorem free_cast_rules (R : Rules) (g : Game) (pl i nm x : Nat) (alt : Option N
 mana cost", a permission of the resolving trigger) follows the alternative-cost rules: no other
 alternative cost, X = 0, the additional costs chosen are still paid -/
 theorem suspend_cast (R : Rules) (g : Game) (pl i nm x : Nat) (alt : Option Nat) (adds : List Nat)
-    (hfree : freeFor g pl i = true) :
-    costCast R (freeFor g pl i) nm alt adds nm = adds.foldl (fun c j => costPlus c ((R.adds nm).getD j zeroCost)) zeroCost ∧
+    (hfree : freePriceFor g pl i = true) :
+    costCast R (freePriceFor g pl i) nm alt adds nm = adds.foldl (fun c j => costPlus c ((R.adds nm).getD j zeroCost)) zeroCost ∧
     (freeChoiceOK (frL g pl i) x alt = true → alt = none ∧ x = 0) :=
   free_cast_rules R g pl i nm x alt adds hfree
 
 /-- THEOREM (702.88b): casting a spell as an effect of its rebound ability (from exile, without paying its
 mana cost) likewise -/
 theorem rebound_cast (R : Rules) (g : Game) (pl i nm x : Nat) (alt : Option Nat) (adds : List Nat)
-    (hfree : freeFor g pl i = true) :
-    costCast R (freeFor g pl i) nm alt adds nm = adds.foldl (fun c j => costPlus c ((R.adds nm).getD j zeroCost)) zeroCost ∧
+    (hfree : freePriceFor g pl i = true) :
+    costCast R (freePriceFor g pl i) nm alt adds nm = adds.foldl (fun c j => costPlus c ((R.adds nm).getD j zeroCost)) zeroCost ∧
     (freeChoiceOK (frL g pl i) x alt = true → alt = none ∧ x = 0) :=
   free_cast_rules R g pl i nm x alt adds hfree
 

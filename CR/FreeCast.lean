@@ -91,6 +91,33 @@ theorem offerFreeCardCopiesEffect_run (player : Nat) (sources : List Nat) (g : G
   | cons source rest next =>
     exact next (offerFreeCopyRun g player source)
 
+private def payOfferedCost (g : Game) (player card : Nat) : Game :=
+  if freeFor g player card then
+    { g with ext := fun tag => if tag = normalResolutionCostTag then
+        [(player : Int), (card : Int)] :: g.ext tag else g.ext tag }
+  else g
+
+/-- 707.12: offer a same-zone copy for an immediate cast that pays its
+chosen profile's normal costs. -/
+def offerPaidCardCopy (player source : Nat) : EffI :=
+  .bind (.offerCopy player source) fun card =>
+    .book (fun g => payOfferedCost g player card) (fun g => by
+      dsimp only
+      unfold payOfferedCost
+      split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+theorem paid_copy_price (g : Game) (player source : Nat) (copy : Game)
+    (offered : offerFreeCardCopy g player source = some copy)
+    (permission : freeFor copy player g.fresh = true) :
+    let after := (offerPaidCardCopy player source).run g
+    freeFor after player g.fresh = true ∧ freePriceFor after player g.fresh = false := by
+  have result : offerFreeCopyRun g player source = copy := by
+    simp only [offerFreeCopyRun,
+      show GameValid.offerFreeCardCopy g player source = some copy from offered, Option.getD_some]
+  simp only [offerPaidCardCopy, EffI.run, result, payOfferedCost, permission, ite_true]
+  refine ⟨permission, ?_⟩
+  simp [freePriceFor, normalResolutionCost, normalResolutionCostTag]
+
 private def splitCopyExample : Game :=
   let left : SB.Perm :=
     { id := 0, ctrl := 0, tough := 0, damage := 0, dt := false, legend := false, name := 11 }
@@ -154,6 +181,31 @@ example :
       (objById closeRight.cc.c.ps.s.g firstSpell).any
         (fun o => o.zone == .stack && o.p.name == 12 && o.copy)
   | _ => false
+
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let board := { splitCopyExample with pls := [player, player] }
+  let offered := (EffI.seq (offerPaidCardCopy 0 0) (offerPaidCardCopy 0 0)).run board
+  let ps : PS := {
+    s := { g := { offered with faceCh := fun id => if id == 1 then 1 else 2 } }
+    active := 0, holder := 0, passes := 0 }
+  let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps, pools := [{ c := 3 }, {}] } } }
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
+      cost := fun name => { colored := {}, generic := if name == 11 then 2 else 4 }
+      xs := fun name => if name == 11 then 1 else 0
+      sorc := fun _ => true, ab := fun _ => [], mab := fun _ => [], main := true }
+  let step := lstep rules (fun _ => none) (fun _ => none)
+    (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) {} false
+  let refused := step start (.castC 2 0 0 [])
+  let cast := step start (.castC 1 0 1 [])
+  let after := cast.cc.c.ps.s.g
+  refused.cc.c.ps.s.stack.isEmpty &&
+    (refused.cc.c.pools.head?).any (·.c == 3) &&
+    cast.cc.c.ps.s.stack == [(3, 0)] &&
+    (cast.cc.c.pools.head?).any (·.c == 0) &&
+    (objById after 3).any (fun o => o.zone == .stack && o.p.name == 11 && o.copy) &&
+    freeFor after 0 2 && !freePriceFor after 0 2
 
 /-! ## core casting -/
 
@@ -242,7 +294,7 @@ theorem castC_checks (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg 
     ∃ o, findCast (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o ∧
       choiceOK (resolutionCastRules (ckR R o) s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg = true ∧
       costChoiceOK (ckR R o) o.p.name alt adds = true ∧ divChoiceOK R o.p.name md tg dv = true ∧
-      (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = true →
+      (freePriceFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = true →
         alt = none ∧ (resolutionCastVariableSymbols s.cc.c.ps.s.g
           (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = 0 → x = 0)) := by
   revert hne
