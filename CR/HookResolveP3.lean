@@ -28,7 +28,7 @@ def newKey (g : Game) (o : GO) : Nat × Zone × Bool × Nat × List Nat :=
 battlefield with exactly the entry hook's record, unless an SBA killed it (hsafe over I) -/
 theorem gpass_newP (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO)
     (hn : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
-    (hd : dest x.1 = .battlefield)
+    (hd : dest x.1 = .battlefield) (hprep : p.s.g.ext entersPreparedTag = [])
     (h11 : ((postG tbl x p rest).ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (postG tbl x p rest), r.applies (.move x.1 .stack .battlefield {}) = false)
     (hf : (postG tbl x p rest).objs.find? (fun o => o.p.id == x.1 && o.zone == .stack) = some o)
@@ -39,7 +39,7 @@ theorem gpass_newP (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO)
     ∃ y ∈ (gpassPrepared t abil (fun key s => logResolution key (effF tbl dest key s)) p).s.g.objs, keyOf y = newKey (postG tbl x p rest) o := by
   have hg := leave_perm_g _ x.1 h11 hr
   obtain ⟨y, hy, hz, hyp⟩ := KwEntHook.resolve_obj _ x.1 o hf
-  rw [gpass_perm t abil tbl dest p x rest hn hs hx hd h11]
+  rw [gpass_perm t abil tbl dest p x rest hn hs hx hd hprep h11]
   exact window_key abil t.n p.active _ _ rfl I hI hpres hsafe
     ⟨y, by simpa only [logResolution, hg, postG] using hy, by simp [keyOf, newKey, hz, hyp]⟩
 
@@ -47,7 +47,7 @@ theorem gpass_newP (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO)
 loyalty minus 2 per symbol paid with life, unless an SBA killed it -/
 theorem gpass_comp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (e : Nat × Nat)
     (hn : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
-    (hd : dest x.1 = .battlefield)
+    (hd : dest x.1 = .battlefield) (hprep : p.s.g.ext entersPreparedTag = [])
     (h11 : ((postG tbl x p rest).ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (postG tbl x p rest), r.applies (.move x.1 .stack .battlefield {}) = false)
     (hf : (postG tbl x p rest).objs.find? (fun o => o.p.id == x.1 && o.zone == .stack) = some o)
@@ -58,7 +58,7 @@ theorem gpass_comp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (e 
       SB.dies (bfView (wb t)) y.p = false) :
     ∃ y ∈ (gpassPrepared t abil (fun key s => logResolution key (effF tbl dest key s)) p).s.g.objs, y.zone = .battlefield ∧
       y.p.loyalty = (baseP (postG tbl x p rest) o).loyalty - 2 * e.2 := by
-  obtain ⟨y, hy, hk⟩ := gpass_newP t abil tbl dest p x rest o hn hs hx hd h11 hr hf I hI hpres hsafe
+  obtain ⟨y, hy, hk⟩ := gpass_newP t abil tbl dest p x rest o hn hs hx hd hprep h11 hr hf I hI hpres hsafe
   simp only [keyOf, newKey, Prod.mk.injEq] at hk
   exact ⟨y, hy, hk.2.1, by rw [hk.2.2.2.1, entCopyZ_none _ _ _ _ hcp, KwEntHook.comp_loop _ o e he]; rfl⟩
 
@@ -66,7 +66,7 @@ theorem gpass_comp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (e 
 entry counters plus N time counters (kind 4), unless an SBA killed it -/
 theorem gpass_imp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO)
     (hn : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
-    (hd : dest x.1 = .battlefield)
+    (hd : dest x.1 = .battlefield) (hprep : p.s.g.ext entersPreparedTag = [])
     (h11 : ((postG tbl x p rest).ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (postG tbl x p rest), r.applies (.move x.1 .stack .battlefield {}) = false)
     (up : faceDownEntry (postG tbl x p rest) o = false)
@@ -78,7 +78,7 @@ theorem gpass_imp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO)
     ∃ y ∈ (gpassPrepared t abil (fun key s => logResolution key (effF tbl dest key s)) p).s.g.objs, y.zone = .battlefield ∧
       ∃ more, y.p.ctrs = (baseP (postG tbl x p rest) o).ctrs
         ++ List.replicate (impN (postG tbl x p rest) o.p.id o.p.name) 4 ++ more := by
-  obtain ⟨y, hy, hk⟩ := gpass_newP t abil tbl dest p x rest o hn hs hx hd h11 hr hf I hI hpres hsafe
+  obtain ⟨y, hy, hk⟩ := gpass_newP t abil tbl dest p x rest o hn hs hx hd hprep h11 hr hf I hI hpres hsafe
   simp only [keyOf, newKey, Prod.mk.injEq] at hk
   exact ⟨y, hy, hk.2.1, by rw [hk.2.2.2.2, entCopyZ_ctrs]; exact KwEntHook.imp_loop _ o up⟩
 

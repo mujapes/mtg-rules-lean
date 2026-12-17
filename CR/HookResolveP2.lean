@@ -104,7 +104,7 @@ post-effect game g) is on the battlefield tapped and its 508.4 row (fresh, k, n)
 unless a state-based action killed it in the window (hsafe, over any invariant I of the rounds) -/
 theorem gpass_sneak (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (k n : Nat)
     (hn : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
-    (hd : dest x.1 = .battlefield)
+    (hd : dest x.1 = .battlefield) (hprep : p.s.g.ext entersPreparedTag = [])
     (h11 : ((sxoRun (effCC tbl x { p.s with stack := rest })).g.ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (sxoRun (effCC tbl x { p.s with stack := rest })).g, r.applies (.move x.1 .stack .battlefield {}) = false)
     (hf : (sxoRun (effCC tbl x { p.s with stack := rest })).g.objs.find?
@@ -121,7 +121,7 @@ theorem gpass_sneak (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (k
       (gpassPrepared t abil (fun key s => logResolution key (effF tbl dest key s)) p).s.g.joinAtk := by
   have hg := leave_perm_g _ x.1 h11 hr
   obtain ⟨⟨y, hy, hz, hid, htp⟩, hj⟩ := KwEntHook.sneak_loop _ x.1 o hf hp k n ht
-  rw [gpass_perm t abil tbl dest p x rest hn hs hx hd h11]
+  rw [gpass_perm t abil tbl dest p x rest hn hs hx hd hprep h11]
   refine ⟨?_, ?_⟩
   · obtain ⟨y', hy', e⟩ := window_key abil t.n p.active _ (keyOf y) (by simp [keyOf, hz]) I hI hpres
       (fun t' ht' o' ho' e' => hsafe t' ht' o' ho' (by rw [← hid]; exact congrArg Prod.fst e')

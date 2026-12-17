@@ -125,6 +125,7 @@ def tags : List Nat := [
   CR.GameValidAll.fusedTargetTag,
   CR.GameValidAll.fusedTargetChoiceTag,
   CR.GameValidAll.normalResolutionCostTag,
+  CR.GameValidStack.entersPreparedTag,
   CR.Mad.madnessFlagsTag,
   CR.CZDeck.planeswalkingRowTag,
   CR.PregameV.openingPhenomenonTag,

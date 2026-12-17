@@ -37,24 +37,24 @@ theorem leave_perm_g (s : WG) (t : Nat) (h11 : (s.g.ext 11).any (· == [Int.ofNa
 
 /-- permanent spell (dest = battlefield): the leave, then the window -/
 theorem resolveTop_perm (abil tbl dest n a s x rest) (hs : s.stack = x :: rest) (hx : isSpell x = true)
-    (hd : dest x.1 = .battlefield) :
+    (hd : dest x.1 = .battlefield) (hprep : s.g.ext entersPreparedTag = []) :
     resolveTopPrepared abil (effF tbl dest) n a s =
       window (wsys abil) n a (leaveStack (sxoRun (effCC tbl x { s with stack := rest })) x.1 .battlefield) := by
   have hz : spellResolutionZone s.g x.1 (dest x.1) = .battlefield := by
     rw [hd, spellResolutionZone_battlefield]
   rw [resolveTop_spell abil tbl dest n a s x rest hs hx,
-    resolveSpellExit_other _ _ _ _ (.inl (hd ▸ (by decide : Zone.battlefield ≠ .graveyard))), hz]
+    resolveSpellExit_other _ _ _ _ (.inl (hd ▸ (by decide : Zone.battlefield ≠ .graveyard))) (.inr hprep), hz]
 
 /-- THEOREM (117.4 lift): the pass completing the round on a permanent spell on top -/
 theorem gpass_perm (t : CR.Table) (abil tbl dest) (p : PS) (x rest)
     (hn : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
-    (hd : dest x.1 = .battlefield)
+    (hd : dest x.1 = .battlefield) (hprep : p.s.g.ext entersPreparedTag = [])
     (h11 : ((sxoRun (effCC tbl x { p.s with stack := rest })).g.ext 11).any (· == [Int.ofNat x.1]) = false) :
     (gpassPrepared t abil (fun key s => logResolution key (effF tbl dest key s)) p).s =
       window (wsys abil) t.n p.active
         (logResolution x (leaveStack (sxoRun (effCC tbl x { p.s with stack := rest })) x.1 .battlefield)) := by
   unfold gpassPrepared; rw [if_neg hn, hs]
   simp [resolveTopPrepared, hs, effF, hx, hd,
-    resolveSpellExit_other _ _ _ .battlefield (.inl (by decide)), spellResolutionZone_battlefield]
+    resolveSpellExit_other _ _ _ .battlefield (.inl (by decide)) (.inr hprep), spellResolutionZone_battlefield]
 
 end CR.HookResolve

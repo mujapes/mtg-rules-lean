@@ -118,6 +118,7 @@ theorem lstep_sneak (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) 
             || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) none) .pass) = false)
     (hn : ¬ c.c.ps.passes + 1 < passLimit R.table.n c.c.ps.s.g) (hs : c.c.ps.s.stack = x :: rest) (hx : isSpell x = true)
     (ht : tgtC s tgt x = []) (hdx : dest x.1 = .battlefield)
+    (hprep : c.c.ps.s.g.ext entersPreparedTag = [])
     (h11 : ((sxoRun (effCC tbl x { c.c.ps.s with stack := rest })).g.ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (sxoRun (effCC tbl x { c.c.ps.s with stack := rest })).g, r.applies (.move x.1 .stack .battlefield {}) = false)
     (hf : (sxoRun (effCC tbl x { c.c.ps.s with stack := rest })).g.objs.find?
@@ -144,7 +145,7 @@ theorem lstep_sneak (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) 
   have he := apply_pass_eq (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c x rest hs hx ht
   rw [← htb] at he
   obtain ⟨⟨y, hy, hz, hid, htp⟩, hj⟩ := gpass_sneak (rulesC s R).table (rulesC s R).abil tbl dest c.c.ps x rest o k n
-    hn hs hx hdx h11 hr hf hp hT (fun _ => True) trivial (fun _ _ => trivial)
+    hn hs hx hdx hprep h11 hr hf hp hT (fun _ => True) trivial (fun _ _ => trivial)
     (fun t _ y hy e hz => hsafe t y hy e hz)
   refine ⟨?_, by rw [he.2]; exact hj, fun h1 h2 h3 => apply_pass_atk _ _ _ _ _ _ _ c _ h1 h2 h3⟩
   have hkz : (keyOf y).2.1 = .battlefield := by simp [keyOf, hz]
@@ -170,6 +171,7 @@ theorem lstep_newP (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (
             || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) none) .pass) = false)
     (hn : ¬ c.c.ps.passes + 1 < passLimit R.table.n c.c.ps.s.g) (hs : c.c.ps.s.stack = x :: rest) (hx : isSpell x = true)
     (ht : tgtC s tgt x = []) (hdx : dest x.1 = .battlefield)
+    (hprep : c.c.ps.s.g.ext entersPreparedTag = [])
     (h11 : ((postG tbl x c.c.ps rest).ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (postG tbl x c.c.ps rest), r.applies (.move x.1 .stack .battlefield {}) = false)
     (hf : (postG tbl x c.c.ps rest).objs.find? (fun o => o.p.id == x.1 && o.zone == .stack) = some o)
@@ -184,7 +186,7 @@ theorem lstep_newP (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (
   have he := apply_pass_eq (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c x rest hs hx ht
   rw [← htb] at he
   obtain ⟨y, hy, hk⟩ := gpass_newP (rulesC s R).table (rulesC s R).abil tbl dest c.c.ps x rest o
-    hn hs hx hdx h11 hr hf (fun _ => True) trivial (fun _ _ => trivial) (fun t _ => hsafe t)
+    hn hs hx hdx hprep h11 hr hf (fun _ => True) trivial (fun _ _ => trivial) (fun t _ => hsafe t)
   exact lstep_pass_key R ctr cpy dest tgt legal X a s i hg hpr hw hi hd hb _ rfl
     (fun _ => True) (fun _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun t _ => hsafe t)
     ⟨y, by rw [capply_pass, ← hc, he.1]; exact hy, hk⟩ hdn hl hA

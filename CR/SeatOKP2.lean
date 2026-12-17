@@ -276,12 +276,17 @@ theorem effF_seats {n : Nat} (tbl dest) (hT : ∀ y, (tbl y).1.seatOK n) (x) (s 
     have afterMove : Seats n prepared.g := by
       simpa only [prepared, resolveSpellMove, Seats] using
         leaveStack_seats post x.1 (spellResolutionZone s.g x.1 (dest x.1)) h1
-    have shuffle : (omenResolutionShuffle s.g post.g x.1 (dest x.1)).seatOK n := by
-      unfold omenResolutionShuffle
+    have completion : (spellExitEffect s.g post.g x.1 (dest x.1)).seatOK n := by
+      unfold spellExitEffect
       split
-      · split <;> simp [EffI.seatOK, CR.ActEv.actEv]
-      · trivial
-    exact EffI.run_seats _ _ shuffle afterMove
+      · simp only [intrinsicPrepareEntry, EffI.seatOK]
+        intro eligible
+        split <;> simp [prepareNewPermanent, EffI.seatOK]
+      · unfold omenResolutionShuffle
+        split
+        · split <;> simp [EffI.seatOK, CR.ActEv.actEv]
+        · trivial
+    exact EffI.run_seats _ _ completion afterMove
   · exact h1
 
 theorem effT0_seats {n : Nat} (tbl dest tgt legal) (hT : ∀ y, (tbl y).1.seatOK n) (x) (s : WG) (h : Seats n s.g) :

@@ -166,6 +166,7 @@ theorem lstep_sneak_attacking (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) 
       passLimit R.table.n (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps.s.g)
     (hs : (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps.s.stack = x :: rest) (hx : isSpell x = true)
     (ht : tgtC s tgt x = []) (hdx : dest x.1 = .battlefield)
+    (hprep : (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps.s.g.ext entersPreparedTag = [])
     (h11 : ((sxoRun (effCC tbl x { (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps.s with stack := rest })).g.ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (sxoRun (effCC tbl x { (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps.s with stack := rest })).g, r.applies (.move x.1 .stack .battlefield {}) = false)
     (hf : (sxoRun (effCC tbl x { (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps.s with stack := rest })).g.objs.find?
@@ -211,7 +212,7 @@ theorem lstep_sneak_attacking (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) 
     F ∈ (lstep R ctr cpy dest tgt legal X a s i).cc.atk := by
   subst hF
   obtain ⟨h1, _, h3⟩ := lstep_sneak R ctr cpy dest tgt legal X a s i _ rfl x rest o k n tbl htb hg hpr hw hi hd hb
-    hn hs hx ht hdx h11 hr hf hp hT hsafe hdn hl hA
+    hn hs hx ht hdx hprep h11 hr hf hp hT hsafe hdn hl hA
   exact ⟨h1, lstep_atk_keep R ctr cpy dest tgt legal X a s i _ hg hpr hw hi hd hb (h3 hjd hjo hjr) hb1 hb2 hbd hpu han⟩
 
 end CR.HookResolve

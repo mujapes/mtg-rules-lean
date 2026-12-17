@@ -28,7 +28,7 @@ theorem sneak_loop_all (g : Game) (t : Nat) (o : GO)
 /-- gpass_sneak with allH in place of sneakH -/
 theorem gpass_sneak_all (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (k n : Nat)
     (hn : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
-    (hd : dest x.1 = .battlefield)
+    (hd : dest x.1 = .battlefield) (hprep : p.s.g.ext entersPreparedTag = [])
     (h11 : ((sxoRun (effCC tbl x { p.s with stack := rest })).g.ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (sxoRun (effCC tbl x { p.s with stack := rest })).g, r.applies (.move x.1 .stack .battlefield {}) = false)
     (hf : (sxoRun (effCC tbl x { p.s with stack := rest })).g.objs.find?
@@ -45,7 +45,7 @@ theorem gpass_sneak_all (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO
       (gpassPrepared t abil (fun key s => logResolution key (effF tbl dest key s)) p).s.g.joinAtk := by
   have hg := leave_perm_g _ x.1 h11 hr
   obtain ⟨⟨y, hy, hz, hid, htp⟩, hj⟩ := sneak_loop_all _ x.1 o hf hp k n ht
-  rw [gpass_perm t abil tbl dest p x rest hn hs hx hd h11]
+  rw [gpass_perm t abil tbl dest p x rest hn hs hx hd hprep h11]
   refine ⟨?_, ?_⟩
   · obtain ⟨y', hy', e⟩ := window_key abil t.n p.active _ (keyOf y) (by simp [keyOf, hz]) I hI hpres
       (fun t' ht' o' ho' e' => hsafe t' ht' o' ho' (by rw [← hid]; exact congrArg Prod.fst e')
@@ -110,6 +110,7 @@ theorem run_sneak (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll R X) (s0 :
             || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) none) .pass) = false →
     ¬ c.c.ps.passes + 1 < passLimit R.table.n c.c.ps.s.g → c.c.ps.s.stack = x :: rest → isSpell x = true →
     tgtC s tgt x = [] → dest x.1 = .battlefield →
+    c.c.ps.s.g.ext entersPreparedTag = [] →
     (G.ext 11).any (· == [Int.ofNat x.1]) = false →
     (∀ r ∈ ReplGame.rows G, r.applies (.move x.1 .stack .battlefield {}) = false) →
     G.objs.find? (fun o => o.p.id == x.1 && o.zone == .stack) = some o →
@@ -131,14 +132,14 @@ theorem run_sneak (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll R X) (s0 :
     (G.fresh, k, n) ∈ M.c.ps.s.g.joinAtk ∧
     ((G.fresh, k, n) ∈ M.c.ps.s.g.joinAtk.drop c.joined → joinOK M.c.ps.s.g M.c.ps.active (G.fresh, k, n) 0 M.prot = true →
       regeneratedSince c.c.ps.s.g M.c.ps.s.g G.fresh = false → G.fresh ∈ M.atk) := by
-  intro s1 s c tbl G hg hpr hw hi hd hb hn hs hx ht hdx h11 hr hf hp hpre he hsafe hdn hl hA
+  intro s1 s c tbl G hg hpr hw hi hd hb hn hs hx ht hdx hprep h11 hr hf hp hpre he hsafe hdn hl hA
   obtain ⟨hH, hJ, hk1⟩ := post_hooks R ctr cpy dest tgt legal X a h s0 is1 is2 x rest
   obtain ⟨k, n, hT, hjt⟩ := post_snk _ G hk1 dfd o.p.id a' pre hpre he
   refine ⟨k, n, hjt, ?_⟩
   intro M
   have he' := apply_pass_eq (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c x rest hs hx ht
   obtain ⟨⟨y, hy, hz, hid, htp⟩, hj⟩ := gpass_sneak_all (rulesC s R).table (rulesC s R).abil tbl dest c.c.ps x rest o k n
-    hn hs hx hdx h11 hr hf hp hT (fun _ => True) trivial (fun _ _ => trivial)
+    hn hs hx hdx hprep h11 hr hf hp hT (fun _ => True) trivial (fun _ _ => trivial)
     (fun t _ y hy e hz => hsafe t y hy e hz)
   refine ⟨?_, by rw [he'.2]; exact hj, fun h1 h2 h3 => apply_pass_atk _ _ _ _ _ _ _ c _ h1 h2 h3⟩
   have hkz : (keyOf y).2.1 = .battlefield := by simp [keyOf, hz]

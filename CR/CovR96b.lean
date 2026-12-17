@@ -348,15 +348,12 @@ def preparedDesignation : SB.Desig := CR.PrepareOne.designation
 def isPrepared (g : Game) (id : Nat) : Bool :=
   (findBf g id).any (fun o => o.p.des.contains preparedDesignation)
 
-def canPrepare (g : Game) (id : Nat) : Bool :=
-  (findBf g id).any (fun o =>
-    (prepareProfile g o).isSome && !o.p.des.contains preparedDesignation)
+def canPrepare (g : Game) (id : Nat) : Bool := prepareEntryEligible g id
 
 /-- 723.3a and 723.3c: mark the permanent and create its inset copy. -/
 def gainPreparedDesignation (id : Nat) : EffI :=
   .look (fun g => if canPrepare g id then 1 else 0) fun allowed =>
-    if allowed = 1 then .seq (.desig id preparedDesignation true) (.prepareCopy id prepareProfile)
-    else .prims 0 []
+    if allowed = 1 then prepareNewPermanent id else .prims 0 []
 
 /-- An effect can put a card onto the battlefield prepared. The designation
 and the copy attach to the object created by that move. -/
@@ -375,7 +372,7 @@ theorem gainPreparedDesignation_marks (g : Game) (id : Nat)
   let changeObject (o : GO) := { o with p := desF preparedDesignation true o.p }
   have kept (o : GO) : (changeObject o).p.id = o.p.id ∧ (changeObject o).zone = o.zone :=
     ⟨desF_id _ _ _, rfl⟩
-  simp only [gainPreparedDesignation, eligible, ite_true, EffI.run, isPrepared, PrepareOne.ensureCopy_findBf]
+  simp only [gainPreparedDesignation, prepareNewPermanent, eligible, ite_true, EffI.run, isPrepared, PrepareOne.ensureCopy_findBf]
   change (CR.CovW0_K25.objAt (onObj g id changeObject) id).any
     (fun o => o.p.des.contains preparedDesignation) = true
   rw [CR.CovW0_K25.objAt_onObj _ _ _ kept]
@@ -390,8 +387,8 @@ theorem gainPreparedDesignation_marks (g : Game) (id : Nat)
 theorem prepared_cannot_gain_again (g : Game) (id : Nat) (prepared : isPrepared g id = true) :
     (gainPreparedDesignation id).run g = g := by
   apply gainPreparedDesignation_refused
-  unfold isPrepared at prepared
-  unfold canPrepare
+  unfold isPrepared preparedDesignation at prepared
+  unfold canPrepare prepareEntryEligible
   cases found : findBf g id <;> simp_all
 
 theorem losePreparedDesignation_clears (g : Game) (id : Nat) :

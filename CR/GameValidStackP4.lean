@@ -682,29 +682,72 @@ def resolveSpellMove (before : Game) (s : WG) (spell : Nat) (destination : Zone)
     else moved.g.ext tag
   { moved with g := { moved.g with ext } }
 
+/-- Printed "enters prepared" profiles, keyed by the entering permanent's
+copied name. A prepare inset alone does not imply this ability. -/
+def entersPreparedTag : Nat := 220
+
+def prepareEntryEligible (g : Game) (id : Nat) : Bool :=
+  (findBf g id).any fun o =>
+    (prepareSpellProfile g o).isSome && !o.p.des.contains PrepareOne.designation
+
+def prepareNewPermanent (id : Nat) : EffI :=
+  .seq (.desig id PrepareOne.designation true) (.prepareCopy id prepareSpellProfile)
+
+def intrinsicPrepareEntry (before leaving : Game) (spell : Nat) : EffI :=
+  .look (fun g =>
+    if (g.evs.drop leaving.evs.length).contains (.zone spell leaving.fresh .stack .battlefield) &&
+      (findBf g leaving.fresh).any (fun o => (before.ext entersPreparedTag).contains [(o.p.name : Int)]) &&
+      prepareEntryEligible g leaving.fresh then 1 else 0) fun eligible =>
+        if eligible = 1 then prepareNewPermanent leaving.fresh else .prims 0 []
+
+theorem intrinsicPrepareEntry_run (before leaving entered : Game) (spell : Nat)
+    (moved : (entered.evs.drop leaving.evs.length).contains
+      (.zone spell leaving.fresh .stack .battlefield) = true)
+    (registered : (findBf entered leaving.fresh).any
+      (fun o => (before.ext entersPreparedTag).contains [(o.p.name : Int)]) = true)
+    (eligible : prepareEntryEligible entered leaving.fresh = true) :
+    (intrinsicPrepareEntry before leaving spell).run entered = (prepareNewPermanent leaving.fresh).run entered := by
+  simp only [intrinsicPrepareEntry, EffI.run, moved, registered, eligible, Bool.true_and, ite_true]
+
+def spellExitEffect (before leaving : Game) (spell : Nat) (destination : Zone) : EffI :=
+  if destination = .battlefield then intrinsicPrepareEntry before leaving spell
+  else omenResolutionShuffle before leaving spell destination
+
 def resolveSpellExit (before : Game) (s : WG) (spell : Nat) (destination : Zone) : WG :=
   let moved := resolveSpellMove before s spell destination
-  effOf (fun _ => omenResolutionShuffle before s.g spell destination) (spell, 0) moved
+  effOf (fun _ => spellExitEffect before s.g spell destination) (spell, 0) moved
 
-/-- Shuffle can reorder or reidentify library cards and log its
-completion. It does not change the rest of the spell exit state. -/
+/-- The completion effect changes only objects, identity allocation and events. -/
 theorem resolveSpellExit_frame (before : Game) (s : WG) (spell : Nat) (destination : Zone) :
     let moved := resolveSpellMove before s spell destination
     ∃ objects fresh events, resolveSpellExit before s spell destination =
       { moved with g := { moved.g with objs := objects, fresh, evs := events } } := by
   let moved := resolveSpellMove before s spell destination
-  let effect := omenResolutionShuffle before s.g spell destination
+  let effect := spellExitEffect before s.g spell destination
   let after := effect.run moved.g
   refine ⟨after.objs, after.fresh, after.evs, ?_⟩
   change { moved with g := after } =
     { moved with g := { moved.g with objs := after.objs, fresh := after.fresh, evs := after.evs } }
   dsimp only [after, effect]
-  unfold omenResolutionShuffle
+  unfold spellExitEffect
   split
-  · split
-    · simp [EffI.run, ActEv.actEv_run, commitReorder]
+  · simp only [intrinsicPrepareEntry, EffI.run]
+    split
+    · simp only [if_true, prepareNewPermanent, EffI.run]
+      let marked := (EffI.desig s.g.fresh PrepareOne.designation true).run moved.g
+      let finished := PrepareOne.ensureCopy prepareSpellProfile marked s.g.fresh
+      change { moved with g := finished } =
+        { moved with g := { moved.g with objs := finished.objs, fresh := finished.fresh, evs := finished.evs } }
+      dsimp only [finished]
+      rcases PrepareOne.ensureCopy_cases prepareSpellProfile marked s.g.fresh with same | ⟨_, _, _, same⟩ <;>
+        rw [same] <;> rfl
     · rfl
-  · rfl
+  · unfold omenResolutionShuffle
+    split
+    · split
+      · simp [EffI.run, ActEv.actEv_run, commitReorder]
+      · rfl
+    · rfl
 
 /-- The permission belongs to the resolving spell's controller and
 identifies the card's new exile object. -/
@@ -717,11 +760,12 @@ theorem resolveSpellExit_permission (before : Game) (s : WG) (spell : Nat) (sour
     adventureFor (resolveSpellExit before s spell .graveyard).g source.p.ctrl s.g.fresh = true := by
   dsimp only at moved
   simp only [List.contains_iff_mem] at moved
-  simp [resolveSpellExit, effOf, resolveSpellMove, adventureFor, adventureExitRows, adventure, found, card.1, card.2, moved]
+  simp [resolveSpellExit, effOf, resolveSpellMove, spellExitEffect, adventureFor, adventureExitRows, adventure, found, card.1, card.2, moved]
 
 theorem resolveSpellExit_other (before : Game) (s : WG) (spell : Nat) (destination : Zone)
     (ordinary : destination ≠ .graveyard ∨
-      resolvingAdventure before spell = false ∧ resolvingOmen before spell = false) :
+      resolvingAdventure before spell = false ∧ resolvingOmen before spell = false)
+    (unprepared : destination ≠ .battlefield ∨ before.ext entersPreparedTag = []) :
     resolveSpellExit before s spell destination =
       leaveStack s spell (spellResolutionZone before spell destination) := by
   let moved := leaveStack s spell (spellResolutionZone before spell destination)
@@ -734,12 +778,18 @@ theorem resolveSpellExit_other (before : Game) (s : WG) (spell : Nat) (destinati
       · simp [adventureExitRows, different]
       · simp [adventureExitRows, noAdventure.1]
     · simp [equal]
-  change { moved with g := ((omenResolutionShuffle before s.g spell destination).run
+  change { moved with g := ((spellExitEffect before s.g spell destination).run
     { moved.g with ext := _ }) } = moved
   rw [extSame]
-  rcases ordinary with different | ordinary
-  · simp [omenResolutionShuffle, different, EffI.run, runPrims]
-  · simp [omenResolutionShuffle, ordinary.2, EffI.run, runPrims]
+  unfold spellExitEffect
+  split
+  · rename_i battlefield
+    rcases unprepared with impossible | unregistered
+    · exact False.elim (impossible battlefield)
+    · simp [intrinsicPrepareEntry, unregistered, EffI.run, runPrims]
+  · rcases ordinary with different | ordinary
+    · simp [omenResolutionShuffle, different, EffI.run, runPrims]
+    · simp [omenResolutionShuffle, ordinary.2, EffI.run, runPrims]
 
 def effF (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone) : (Nat × Nat) → WG → WG :=
   fun x s => let s' := sxoRun (effCC tbl x s)
@@ -751,7 +801,7 @@ theorem effF_adventure_exile (tbl dest) (x : Nat × Nat) (s : WG)
     (spell : isSpell x = true) (up : spellUsesFaceDownProfile s.g x.1 = false)
     (adventure : resolvingAdventure s.g x.1 = true) (graveyard : dest x.1 = .graveyard) :
     (effF tbl dest x s).g.objs = (leaveStack (sxoRun (effCC tbl x s)) x.1 .exile).g.objs := by
-  simp [effF, spell, resolveSpellExit, effOf, resolveSpellMove, omenResolutionShuffle, adventure_not_omen _ _ adventure,
+  simp [effF, spell, resolveSpellExit, effOf, resolveSpellMove, spellExitEffect, omenResolutionShuffle, adventure_not_omen _ _ adventure,
     spellResolutionZone, up, adventure, graveyard, EffI.run, runPrims]
 
 #guard
@@ -806,6 +856,29 @@ theorem effF_adventure_exile (tbl dest) (x : Nat × Nat) (s : WG)
     (objById redirected.g 3).any (·.zone == .graveyard) && redirected.g.evs.contains shuffleEvent &&
     (objById countered.g 3).any (·.zone == .graveyard) && !countered.g.evs.contains shuffleEvent
 
+#guard
+  let creature : SB.Perm :=
+    { id := 2, name := 10, ctrl := 1, tough := 2, damage := 0, dt := false, legend := false,
+      creatureOrBattle := true, ctype := 2 ^ SB.CT.creature }
+  let inset := { creature with name := 20, creatureOrBattle := false, ctype := 2 ^ SB.CT.instant }
+  let preparation : GO := { zone := .stack, p := creature, nrm := some creature, alt := [inset], lay := Lay.prepare }
+  let board : WG := { g := { objs := [preparation], pls := [], fresh := 3 }, stack := [(2, 0)] }
+  let setup (registered redirected : Bool) : WG := { board with g := { board.g with ext := fun tag =>
+    if tag == entersPreparedTag && registered then [[10]]
+    else if tag == ReplGame.rTag && redirected then
+      [[-1, 0, 6, 2, ReplGame.zc .stack, ReplGame.zc .battlefield, 2, ReplGame.zc .hand, 0, -1, 0]]
+    else [] } }
+  let resolve := effF (fun _ => (.prims 0 [], none, none)) (fun _ => .battlefield) (2, 0)
+  let entered := (resolve (setup true false)).g
+  let unregistered := (resolve (setup false false)).g
+  let redirected := (resolve (setup true true)).g
+  let prepared (g : Game) := (findBf g 3).any (fun o => o.p.des.contains PrepareOne.designation)
+  prepared entered && (objById entered 4).any (fun o =>
+    o.zone == .exile && o.p.name == 20 && PrepareOne.sourceOf o == some 3 &&
+      PrepareOne.controllerOf entered o == some 1) &&
+    !prepared unregistered && (objById unregistered 4).isNone &&
+    (objById redirected 3).any (·.zone == .hand) && (objById redirected 4).isNone
+
 theorem effF_T2 (tbl dest) : ∀ x s, T2 s → T2 (effF tbl dest x s) := by
   intro x s h
   have h1 := sxoRun_T2 _ (effCC_T2 tbl x s h)
@@ -818,7 +891,7 @@ theorem effF_T2 (tbl dest) : ∀ x s, T2 s → T2 (effF tbl dest x s) := by
     have preparedOK : T2 prepared := by
       simpa only [prepared, resolveSpellMove, T2, Valid12, Valid₁, Valid₂, WinOK, Valid₄, Valid₅]
         using movedOK
-    exact effOf_T2 (fun _ => omenResolutionShuffle s.g post.g x.1 (dest x.1)) (x.1, 0) prepared preparedOK
+    exact effOf_T2 (fun _ => spellExitEffect s.g post.g x.1 (dest x.1)) (x.1, 0) prepared preparedOK
   · exact h1
 
 def TMove.applyF (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone) : TMove → CS → CS
