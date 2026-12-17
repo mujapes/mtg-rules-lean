@@ -314,7 +314,7 @@ theorem sxoRun_tr (s : WG) : TR s (sxoRun s) :=
 
 theorem effF_tr (tbl dest) (x) (s : WG) : TR s (effF tbl dest x s) := by
   unfold effF; split
-  · simpa only [resolveSpellExit, TR] using
+  · simpa only [resolveSpellExit, TR, Game.tk] using
       (leaveStack_tr (sxoRun (effCC tbl x s)) x.1 (spellResolutionZone s.g x.1 (dest x.1))).after ((sxoRun_tr _).after (effCC_tr tbl x s))
   · exact (sxoRun_tr _).after (effCC_tr tbl x s)
 
