@@ -2719,15 +2719,15 @@ rule	class	status	theorem	needs	note
 717.2d	behaviour	proved	SplitR101c.no_level_is_one	S717-ClassCards	a
 717.3	behaviour	proved-guarded	ClassGame.levelBar_keeps_existing	S717-ClassCards	Adding a level bar preserves earlier activated abilities, their gates and effects, and the printed trigger table.
 717.4	none	restated	ClassGame.level_ignores_counters		proof just unfolds a definition
-718.1	behaviour	partial	CZDeck.lit_withAttractionLights	B6	Lit numbers can be recorded per physical card and recovered across zone changes, so matching names may have different lights. The Astrotorium card-back designation still needs coverage.
+718.1	behaviour	proved-guarded	CZDeck.lit_withAttractionLights; PregameV.setupD_registers_attraction_back	B6	Each selected Attraction retains its physical card-back identity across moves. Per-card light records let matching English names have different lit numbers.
 718.2	behaviour	proved-guarded	CovW4_K36.attraction_command; PregameV.setupD_attraction_deck; PregameV.setupD_attraction_face_down	B6	Pregame moves selected Attractions out of the ordinary deck into command, records them face down, and stores their configured shuffled order.
 718.2a	behaviour	proved-guarded	PregameV.constructed_attractions_legal; PregameV.pregame_attractions_checked	B6	Constructed pregame accepts an empty selection or at least ten physical Attraction cards with distinct printed English names.
 718.2b	behaviour	proved-guarded	PregameV.limited_attractions_legal; PregameV.pregame_attractions_checked	B6	Limited pregame accepts an empty selection or at least three physical Attraction cards from the supplied player card pool, including duplicate English names.
 718.3	behaviour	proved-guarded	CZDeck.openAttraction_moves_top	B6	Opening an Attraction moves the player’s top card from the command zone through the battlefield-entry path.
 718.4	behaviour	proved-guarded	CZDeck.visit_main1; CZDeck.attractions_configured	B6	Configured precombat main-phase advancement rolls to visit without a stack entry for the roll itself.
 718.5	behaviour	proved-guarded	CovW4_K34.visit_turn_trigger; CZDeck.visitRow_spec	B6	A matching lit number on an Attraction controlled by the roller produces its configured visit trigger.
-718.6	behaviour	open		B6	
-718.6a	behaviour	open		B6	
+718.6	behaviour	partial	ReplGame.astrotorium_move_to_graveyard; ReplGame.attractionInactive_destination	B6	A registered physical Attraction redirects a move to a disallowed destination into command, without applying to tokens or copies. Ordinary replacements can cause the same attraction replacement to apply again within the event. Some compound movement paths, including destruction handled separately from a zone move, remain open.
+718.6a	behaviour	partial	ReplGame.attractionJunkyard_faceUpCommand	B6	Resolving move instructions record actual junkyard arrivals per owner. The pile shows face-up objects still in the command zone and excludes ordinary moves there. Other movement entry points still need to record the same pile.
 719.1	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 719.2	behaviour	proved-guarded	CovR96b.prototype_uses_inset_stats; CovR96b.prototype_spell_and_permanent	B1	The casting loop selects the prototype cost key. The inset supplies power and toughness as copiable values and supplies color. The spell and the permanent it becomes keep that profile.
 719.2a	behaviour	proved	SplitR101c.prototype_copy_alt	B1	a

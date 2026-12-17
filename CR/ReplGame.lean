@@ -267,17 +267,19 @@ theorem cands_nil (rs : List (Rep REv)) (e : REv) (h : ∀ r ∈ rs, r.applies e
 /-- THEOREM (614.1 bridge): when no row of the game applies to the event, the instruction runs exactly as
 written (the game is untouched by the step) -/
 theorem evT_none (ev : Game → Option REv) (dk : REv → EffI) (orig : EffI) (g : Game)
-    (h : ∀ e, ev g = some e → ∀ r ∈ rows g, r.applies e = false) : (evT ev dk orig).run g = orig.run g := by
+    (h : ∀ e, ev g = some e → ∀ r ∈ rows g, r.applies e = false)
+    (intrinsic : ∀ e, ev g = some e → attractionInactive g e = true) :
+    (evT ev dk orig).run g = orig.run g := by
   rw [evT_run]
   cases hv : ev g with
   | none => rfl
   | some e =>
-    have hn := h e hv
-    have hr : replG g e = some e := repl_none _ _ _ hn
-    have hw : wbF ev g = g := by
-      unfold wbF; rw [hv]; simp only
-      unfold wbG traceG; rw [traceF_none _ _ _ _ (cands_nil _ _ hn)]; rfl
-    simp [hr, hw]
+    obtain ⟨ordinary, trace⟩ := idleReplacements g e (h e hv) (intrinsic e hv)
+    have written : wbF ev g = g := by
+      unfold wbF
+      rw [hv]
+      simp [trace, wbG, prevLog, prevEvs_nil]
+    simp [ordinary, written]
 
 /-! ## what an outcome does -/
 
@@ -1087,14 +1089,142 @@ theorem withPreparedEntries_single (g : Game) (effect : EffI) (id : Nat)
   rw [lookL_run, arrived]
   rfl
 
+/-- 718.6a: the junkyard is a face-up pile of cards in command, indexed
+by owner and the new object identity produced by the move. -/
+def attractionJunkyardTag : Nat := 222
+
+theorem astrotorium_move_to_graveyard (g : Game) (card : GO) (origin : Zone)
+    (found : objById g card.p.id = some card) (marked : hasAstrotoriumBack g card = true) :
+    let event := REv.move card.p.id origin .graveyard {}
+    ∃ rule, attractionRule g event = some rule ∧ rule.applies event = true ∧
+      rule.rewrite event = some (.move card.p.id origin .command {}) := by
+  dsimp only
+  simp only [attractionRule, found, Option.any_some, marked, ite_true, Option.some.injEq]
+  exact ⟨_, rfl, by simp <;> rfl, rfl⟩
+
+private def toZone : REv → Option Zone
+  | .move _ _ destination _ => some destination
+  | _ => none
+
+private def attractionJunkyardMove (g : Game) (event : REv) : Option Nat := do
+  let intrinsic ← attractionRule g event
+  let ordinary := rows g
+  let (result, attributed) ← (traceG g event).foldl (fun state (tag, _, _) => do
+    let (previous, attributed) ← state
+    let selected ← if tag == intrinsic.tag then some intrinsic else ordinary.find? (·.tag == tag)
+    let next ← selected.rewrite previous
+    return (next, tag == intrinsic.tag || (attributed && toZone previous == toZone next)))
+    (some (event, false))
+  if attributed then
+    match result with
+    | .move card _ .command _ => some card
+    | _ => none
+  else none
+
+def markJunkyardArrival (old start : Nat) (g : Game) : Game :=
+  match (g.evs.drop start).findSome? (fun
+      | Event.zone id next _ .command => if id == old then some next else none
+      | _ => none) with
+  | none => g
+  | some next =>
+    match objById g next with
+    | none => g
+    | some card =>
+      if card.zone != .command then g else
+        { g with ext := fun tag => if tag == attractionJunkyardTag then
+            g.ext tag ++ [[Int.ofNat card.owner, Int.ofNat next]] else g.ext tag }
+
+theorem markJunkyardArrival_book (old start : Nat) : BookOnly (markJunkyardArrival old start) := by
+  intro g
+  unfold markJunkyardArrival
+  split
+  · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+  · split
+    · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+    · split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+
+theorem markJunkyardArrival_extOnly (old start : Nat) (g : Game) :
+    ∃ ext, markJunkyardArrival old start g = { g with ext } ∧
+      ∀ tag ≠ attractionJunkyardTag, ext tag = g.ext tag := by
+  unfold markJunkyardArrival
+  split
+  · exact ⟨g.ext, rfl, fun _ _ => rfl⟩
+  · split
+    · exact ⟨g.ext, rfl, fun _ _ => rfl⟩
+    · split
+      · exact ⟨g.ext, rfl, fun _ _ => rfl⟩
+      · exact ⟨_, rfl, fun tag other => by simp [other]⟩
+
+def attractionJunkyard (owner : Nat) (g : Game) : List Nat :=
+  (g.ext attractionJunkyardTag).filterMap fun
+    | [seat, id] =>
+      if seat == Int.ofNat owner && (objById g id.toNat).any
+        (fun card => card.zone == .command && card.owner == owner && !downNow g card.p.id) then some id.toNat else none
+    | _ => none
+
+theorem attractionJunkyard_faceUpCommand (owner id : Nat) (g : Game)
+    (listed : id ∈ attractionJunkyard owner g) :
+    ∃ card, objById g id = some card ∧ card.zone = .command ∧
+      card.owner = owner ∧ downNow g card.p.id = false := by
+  unfold attractionJunkyard at listed
+  obtain ⟨row, _, selected⟩ := List.mem_filterMap.mp listed
+  cases row with
+  | nil => contradiction
+  | cons seat rest =>
+    cases rest with
+    | nil => contradiction
+    | cons entry tail =>
+      cases tail with
+      | cons _ _ => contradiction
+      | nil =>
+        dsimp only at selected
+        split at selected
+        · rename_i allowed
+          cases selected
+          have present : ((objById g entry.toNat).any
+              (fun card => card.zone == .command && card.owner == owner && !downNow g card.p.id)) = true :=
+            (Bool.and_eq_true_iff.mp allowed).2
+          cases found : objById g entry.toNat with
+          | none => simp [found] at present
+          | some card =>
+            exact ⟨card, rfl, by simpa [found, Bool.and_assoc] using present⟩
+        · contradiction
+
+/-- Record only the completed arrival. Merely proposing or redirecting
+a move never places a card in its owner's junkyard. -/
+def withAttractionArrival (read : Game → Option REv) (effect : EffI) : EffI :=
+  lookL (fun g => match (read g).bind (attractionJunkyardMove g) with
+    | none => []
+    | some old => [old, g.evs.length]) fun
+      | [old, start] => .seq effect (.book (markJunkyardArrival old start) (markJunkyardArrival_book old start))
+      | _ => effect
+
+theorem withAttractionArrival_idle (read : Game → Option REv) (effect : EffI) (g : Game)
+    (empty : g.ext astrotoriumBackTag = []) :
+    (withAttractionArrival read effect).run g = effect.run g := by
+  simp only [withAttractionArrival, lookL_run]
+  cases supplied : read g with
+  | none => rfl
+  | some evt =>
+    cases evt <;> try rfl
+    case move id origin destination mods =>
+      cases present : objById g id <;>
+        simp [attractionJunkyardMove, attractionRule, hasAstrotoriumBack, empty, present]
+
+/-- Discard choices using a dedicated keyword path do not take the
+ordinary first-card move branch. -/
+def ordinaryFirstEvent (choose : GO → Bool) (destination : Zone) (g : Game) : Option REv :=
+  if (markedMadness choose destination g).isSome then none else evFirst choose destination g
+
 /-- Wrap each event-producing instruction in the replacement step. -/
 def replT : EffI → EffI
   | .prims src ps => ps.foldr (fun q acc => .seq (replacePrimitive src q) acc) (.prims src [])   -- R8 core item 5: each primitive as written runs on the keyword-aware path
   | .draw pl => evT (fun _ => some (.draw pl)) (dkG (fun i z => .move i z) (fun _ => .draw pl)) (.draw pl)
   | .leave t z => withPhaseReturns (withExileReturns (evT (evMove t z) (dkG (fun i z => .leave i z) (fun _ => .leave t z)) (.leave t z)))
-  | .move t z => withPhaseReturns (withExileReturns (withPreparedEntries
-      (evT (evMove t z) (dkG (fun i z => .move i z) (fun _ => .move t z)) (.move t z))))
-  | .first q z => withPhaseReturns (withExileReturns (withPreparedEntries (replFirst q z)))
+  | .move t z => withPhaseReturns (withExileReturns (withPreparedEntries (withAttractionArrival (evMove t z)
+      (evT (evMove t z) (dkG (fun i z => .move i z) (fun _ => .move t z)) (.move t z)))))
+  | .first q z => withPhaseReturns (withExileReturns (withPreparedEntries
+      (withAttractionArrival (ordinaryFirstEvent q z) (replFirst q z))))
   | .destroy t rz => withPhaseReturns (withExileReturns (evT
       (fun g => (findBf g t).bind fun o => if o.p.has SB.Flag.indestr then none else some (.destroy t))
       (dkG (fun i z => .destroy i (fun _ => z)) (fun _ => .destroy t rz)) (.destroy t rz)))
@@ -1105,10 +1235,10 @@ def replT : EffI → EffI
   | .tokenOf pk => .lookToken pk fun
       | none => .book id id_book
       | some p => if p.nonperm then .book id id_book else replToken p
-  | .putOnto t h => withPreparedEntries
-      (evT (evMove t .battlefield) (dkG (fun i z => if z = .battlefield then .putOnto i h else .move i z) (fun _ => .putOnto t h)) (.putOnto t h))
-  | .putOntoC t => withPreparedEntries
-      (evT (evMove t .battlefield) (dkG (fun i z => if z = .battlefield then .putOntoC i else .move i z) (fun _ => .putOntoC t)) (.putOntoC t))
+  | .putOnto t h => withPreparedEntries (withAttractionArrival (evMove t .battlefield)
+      (evT (evMove t .battlefield) (dkG (fun i z => if z = .battlefield then .putOnto i h else .move i z) (fun _ => .putOnto t h)) (.putOnto t h)))
+  | .putOntoC t => withPreparedEntries (withAttractionArrival (evMove t .battlefield)
+      (evT (evMove t .battlefield) (dkG (fun i z => if z = .battlefield then .putOntoC i else .move i z) (fun _ => .putOntoC t)) (.putOntoC t)))
   | .fromOut pl q z => withPreparedEntries (replFromOut pl q z)
   | .tap t on => evT (fun _ => some (.tap t on)) (dkG (fun i z => .move i z) (fun _ => .tap t on)) (.tap t on)   -- R8 701.26
   | .attach a t => evT (fun _ => some (.attach a t false)) (dkG (fun i z => .move i z) (fun _ => .attach a t)) (.attach a t)   -- R8 701.3
@@ -1149,6 +1279,21 @@ def replT : EffI → EffI
     (findBf entered 3).any (fun o => o.p.des.contains PrepareOne.designation) &&
     hasCopy chosen && !hasCopy ordinary && !hasCopy redirected &&
     (objById redirected 3).any (·.zone == .exile)
+
+#guard
+  let card : GO :=
+    { zone := .battlefield, owner := 1, p :=
+      { id := 2, name := 20, ctrl := 0, tough := 1, damage := 0, dt := false, legend := false } }
+  let game : Game :=
+    { objs := [card], pls := [], fresh := 3,
+      ext := fun tag => if tag == astrotoriumBackTag then [[2]] else [] }
+  let discarded := (replT (.move 2 .graveyard)).run game
+  let selected := (replT (.first (fun o => o.p.id == 2) .graveyard)).run game
+  let ordinaryCommand := (replT (.move 2 .command)).run game
+  let movedAgain := (replT (.move 3 .exile)).run discarded
+  attractionJunkyard 1 discarded == [3] && attractionJunkyard 1 selected == [3] &&
+    (attractionJunkyard 0 discarded).isEmpty &&
+    (attractionJunkyard 1 ordinaryCommand).isEmpty && (attractionJunkyard 1 movedAgain).isEmpty
 
 private theorem replT_lookN (read : Game → List Nat) (next : List Nat → EffI)
     (count index : Nat) (acc : List Nat) :

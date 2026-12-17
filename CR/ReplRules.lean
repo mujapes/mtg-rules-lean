@@ -86,7 +86,7 @@ LOWEST tier the affected player (`who`: the player, or the controller of the aff
 through the loop's choice input Game.picks; it is applied, it is gone for this event (614.5), and the
 REMAINING rows are checked again against the MODIFIED event (a row that did not apply before may apply
 now, 616.2), until none applies -/
-theorem replG_step (g : Game) (e : REv) (c : Rep REv) (cs : List (Rep REv)) (hc : cands (rows g) e = c :: cs) :
+theorem replG_step (g : Game) (e : REv) (c : Rep REv) (cs : List (Rep REv)) (hc : cands (rows g) e = c :: cs) (ordinary : attractionRule g e = none) :
     ∃ n, replG g e =
       (let r := (c :: cs).getD (pickG g (c :: cs) e) c
        match r.rewrite e with
@@ -97,7 +97,8 @@ theorem replG_step (g : Game) (e : REv) (c : Rep REv) (cs : List (Rep REv)) (hc 
     rw [List.length_eq_zero_iff.mp h0] at this; simp at this
   obtain ⟨n, hn⟩ := Nat.exists_eq_succ_of_ne_zero hl
   refine ⟨n, ?_⟩
-  unfold replG repl replace; rw [hn]; simp only [replaceF, hc]
+  rw [replG_ordinary _ _ ordinary]
+  unfold repl replace; rw [hn]; simp only [replaceF, hc]
   cases ((c :: cs).getD (pickG g (c :: cs) e) c).rewrite e <;> rfl
 
 /-- THEOREM (614.5 on the game): each row is used at most once on an event: what is left is a sublist of
@@ -105,17 +106,19 @@ the game's rows -/
 theorem rows_once (g : Game) (e : REv) : (repl (pickG g) (rows g) e).2.Sublist (rows g) := repl_once _ _ _
 
 /-- THEOREM (614.1 / 614.6 bridge): with no applicable row the event happens unchanged -/
-theorem replG_none (g : Game) (e : REv) (h : ∀ r ∈ rows g, r.applies e = false) : replG g e = some e :=
-  repl_none _ _ _ h
+theorem replG_none (g : Game) (e : REv) (h : ∀ r ∈ rows g, r.applies e = false)
+    (intrinsic : attractionInactive g e = true) : replG g e = some e :=
+  (idleReplacements g e h intrinsic).1
 
 /-- THEOREM (614.17 can't happen, 615.1 prevention, 614.10 skip as a replacement by nothing): when a row
 applies and every lowest-tier candidate replaces the event by nothing, the event does not happen -/
 theorem replG_cant (g : Game) (e : REv) (ha : ∃ r ∈ rows g, r.applies e = true)
-    (hn : ∀ c ∈ cands (rows g) e, c.rewrite e = none) : replG g e = none := by
+    (hn : ∀ c ∈ cands (rows g) e, c.rewrite e = none)
+    (ordinary : attractionRule g e = none) : replG g e = none := by
   cases hc : cands (rows g) e with
   | nil => exact absurd hc (cands_ne ha)
   | cons c cs =>
-    obtain ⟨n, h⟩ := replG_step g e c cs hc
+    obtain ⟨n, h⟩ := replG_step g e c cs hc ordinary
     rw [h]; simp only
     rw [hn _ (hc ▸ getD_mem c cs _)]
 

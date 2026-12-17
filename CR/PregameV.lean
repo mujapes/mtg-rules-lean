@@ -663,14 +663,49 @@ private def recordDeckSeat (c : Cfg) (n : Nat) (g : Game) (player : Nat) : Game 
   let planar := supplementaryOrder c n kPlanar player (c.plan player)
   let schemes := supplementaryOrder c n kScheme player (c.schemes player)
   let attractions := supplementaryOrder c n kAttr player (c.attrs player)
+  let printed := fun tag => if tag == ReplGame.astrotoriumBackTag then
+    g.ext tag ++ attractions.map (fun id => [Int.ofNat id]) else g.ext tag
   { g with
     ext := setL deckTag kAttr player attractions
-      (setL deckTag kScheme player schemes (setL deckTag kPlanar player planar g.ext))
+      (setL deckTag kScheme player schemes (setL deckTag kPlanar player planar printed))
     down := g.down ++ (planar ++ schemes ++ attractions).map fdRow }
 
 /-- 103.3a: record the final supplementary deck orders face down. -/
 def setupD (c : Cfg) (n : Nat) (g : Game) : Game :=
   (List.range n).foldl (recordDeckSeat c n) g
+
+private theorem recordDeckSeat_attraction_backs (c : Cfg) (n : Nat) (g : Game) (seat : Nat) :
+    (recordDeckSeat c n g seat).ext ReplGame.astrotoriumBackTag =
+      g.ext ReplGame.astrotoriumBackTag ++
+        (supplementaryOrder c n kAttr seat (c.attrs seat)).map (fun id => [Int.ofNat id]) := by
+  simp [recordDeckSeat, setL, deckTag, ReplGame.astrotoriumBackTag]
+
+theorem setupD_registers_attraction_back (c : Cfg) (n : Nat) (g : Game) (player card : Nat)
+    (seated : player < n) (selected : card ∈ c.attrs player) :
+    [Int.ofNat card] ∈ (setupD c n g).ext ReplGame.astrotoriumBackTag := by
+  have retained (seats : List Nat) (g : Game) (found : [Int.ofNat card] ∈ g.ext ReplGame.astrotoriumBackTag) :
+      [Int.ofNat card] ∈ (seats.foldl (recordDeckSeat c n) g).ext ReplGame.astrotoriumBackTag := by
+    induction seats generalizing g with
+    | nil => exact found
+    | cons seat rest ih =>
+      apply ih
+      rw [recordDeckSeat_attraction_backs]
+      exact List.mem_append_left _ found
+  have inserted : ∀ (seats : List Nat) (g : Game), player ∈ seats →
+      [Int.ofNat card] ∈ (seats.foldl (recordDeckSeat c n) g).ext ReplGame.astrotoriumBackTag := by
+    intro seats
+    induction seats with
+    | nil => simp
+    | cons seat rest ih =>
+      intro g present
+      rcases List.mem_cons.mp present with same | later
+      · subst seat
+        refine retained rest (recordDeckSeat c n g player) ?_
+        rw [recordDeckSeat_attraction_backs]
+        exact List.mem_append_right _ (List.mem_map_of_mem
+          ((supplementaryOrder_perm c n kAttr player (c.attrs player)).mem_iff.mpr selected))
+      · exact ih _ later
+  exact inserted _ g (List.mem_range.mpr seated)
 
 private theorem recordDeckSeat_attraction (c : Cfg) (n : Nat) (g : Game) (seat player : Nat) :
     deck (recordDeckSeat c n g seat) kAttr player =
@@ -678,7 +713,8 @@ private theorem recordDeckSeat_attraction (c : Cfg) (n : Nat) (g : Game) (seat p
   by_cases same : seat = player
   · subst seat
     simp [recordDeckSeat, deck, getL_setL]
-  · simp [recordDeckSeat, deck, same, getL_setL_key, kAttr, kScheme, kPlanar]
+  · simp [recordDeckSeat, deck, same, getL_setL_key, kAttr, kScheme, kPlanar] <;>
+      simp [getL, deckTag, ReplGame.astrotoriumBackTag]
 
 theorem setupD_attraction_deck (c : Cfg) (n : Nat) (g : Game) (player : Nat)
     (seated : player < n) :

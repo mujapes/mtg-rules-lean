@@ -86,6 +86,13 @@ private theorem replFirst_NG (P) (q : GO → Bool) (z : Zone) : NG P (replFirst 
     split <;> rfl
   exact .inl (by simpa only [unchanged] using hx)
 
+private theorem attractionArrival_NG (P : Pm → Prop) (read : Game → Option REv) (effect : EffI)
+    (valid : NG P effect) : NG P (withAttractionArrival read effect) :=
+  attractionArrival_all (NG P) (fun _ _ h => h) (fun _ _ a b => ⟨a, b⟩)
+    (fun old start g x hx => by
+      obtain ⟨ext, frame, keep⟩ := markJunkyardArrival_extOnly old start g
+      exact .inl (by simpa only [frame] using hx)) read effect valid
+
 private theorem preparedEntries_NG (P : Pm → Prop) (effect : EffI) (valid : NG P effect) :
     NG P (withPreparedEntries effect) :=
   preparedEntries_all (NG P) (fun _ _ h => h) (fun _ _ a b => ⟨a, b⟩)
@@ -102,8 +109,9 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .leave t z, _ => departureReturns_NG P _
       (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .move t z, _ => departureReturns_NG P _
-      (preparedEntries_NG P _ (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial))
-  | .first q z, _ => departureReturns_NG P _ (preparedEntries_NG P _ (replFirst_NG P q z))
+      (preparedEntries_NG P _ (attractionArrival_NG P _ _
+        (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)))
+  | .first q z, _ => departureReturns_NG P _ (preparedEntries_NG P _ (attractionArrival_NG P _ _ (replFirst_NG P q z)))
   | .destroy t rz, _ => departureReturns_NG P _
       (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .sacrifice t rz, _ => departureReturns_NG P _
@@ -145,8 +153,8 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .delay _ _ _ _ _, h => h
   | .attach _ _, h => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .attachP _ _, h => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => h)) h
-  | .putOnto _ _, _ => preparedEntries_NG P _ (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial)
-  | .putOntoC _, _ => preparedEntries_NG P _ (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial)
+  | .putOnto _ _, _ => preparedEntries_NG P _ (attractionArrival_NG P _ _ (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial))
+  | .putOntoC _, _ => preparedEntries_NG P _ (attractionArrival_NG P _ _ (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial))
   | .bottom _ _, h => h
   | .arrange _ _ _ _ _, h => h
   | .prepareCopy _ _, h | .offerCopy _ _, h | .emblem _, h => h

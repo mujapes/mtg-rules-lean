@@ -202,9 +202,11 @@ theorem outZ_moved (g : Game) (spell : Nat) (zone result : Zone) (entry : EntM)
     moveDestination, ok]
 
 /-- No row applies to the move, so the spell moves as proposed. -/
-theorem outZ_none (g : Game) (t : Nat) (z : Zone) (h : ∀ r ∈ rows g, r.applies (.move t .stack z {}) = false) :
+theorem outZ_none (g : Game) (t : Nat) (z : Zone)
+    (h : ∀ r ∈ rows g, r.applies (.move t .stack z {}) = false)
+    (intrinsic : attractionInactive g (.move t .stack z {}) = true) :
     outZ g t z = (z, {}) ∧ outG g t z = g := by
-  have hr : replG g (.move t .stack z {}) = some (.move t .stack z {}) := repl_none _ _ _ h
+  obtain ⟨hr, trace⟩ := idleReplacements g (.move t .stack z {}) h intrinsic
   have allowed : battlefieldEntryProhibited g t z = false := by
     simp [battlefieldEntryProhibited, costProhibited, costEvent, hr]
   refine ⟨?_, ?_⟩
@@ -217,9 +219,7 @@ theorem outZ_none (g : Game) (t : Nat) (z : Zone) (h : ∀ r ∈ rows g, r.appli
     · rfl
   · simp only [outG, allowed, Bool.false_eq_true, ite_false]
     split
-    · unfold writeMoveRows ReplGame.wbG traceG
-      rw [traceF_none _ _ _ _ (cands_nil _ _ h)]
-      rfl
+    · simp [writeMoveRows, ReplGame.wbG, trace]
     · rfl
 
 /-- no spell object under t on the stack: no event, nothing changes -/

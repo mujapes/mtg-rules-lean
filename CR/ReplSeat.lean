@@ -59,6 +59,11 @@ private theorem departureReturns_seat (n : Nat) (effect : EffI) (safe : effect.s
   | zero => exact exiles
   | succ start => exact ⟨exiles, trivial⟩
 
+private theorem attractionArrival_seat (n : Nat) (read : Game → Option REv) (effect : EffI)
+    (valid : effect.seatOK n) : (withAttractionArrival read effect).seatOK n :=
+  attractionArrival_all (EffI.seatOK n) (fun _ _ h => h) (fun _ _ a b => ⟨a, b⟩)
+    (fun _ _ => trivial) read effect valid
+
 private theorem preparedEntries_seat (n : Nat) (effect : EffI) (valid : effect.seatOK n) :
     (withPreparedEntries effect).seatOK n :=
   preparedEntries_all (EffI.seatOK n) (fun _ _ h => h) (fun _ _ a b => ⟨a, b⟩)
@@ -75,8 +80,9 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .leave t z, _ => departureReturns_seat n _
       (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .move t z, _ => departureReturns_seat n _
-      (preparedEntries_seat n _ (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial))
-  | .first q z, _ => departureReturns_seat n _ (preparedEntries_seat n _ (replFirst_seat n q z))
+      (preparedEntries_seat n _ (attractionArrival_seat n _ _
+        (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)))
+  | .first q z, _ => departureReturns_seat n _ (preparedEntries_seat n _ (attractionArrival_seat n _ _ (replFirst_seat n q z)))
   | .destroy t rz, _ => departureReturns_seat n _
       (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .sacrifice t rz, _ => departureReturns_seat n _
@@ -121,8 +127,8 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .delay _ _ _ _ _, h => h
   | .attach _ _, h => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .attachP _ _, h => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => h)) h
-  | .putOnto _ _, _ => preparedEntries_seat n _ (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial)
-  | .putOntoC _, _ => preparedEntries_seat n _ (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial)
+  | .putOnto _ _, _ => preparedEntries_seat n _ (attractionArrival_seat n _ _ (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial))
+  | .putOntoC _, _ => preparedEntries_seat n _ (attractionArrival_seat n _ _ (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial))
   | .bottom _ _, h => h
   | .arrange _ _ _ _ _, h => h
   | .prepareCopy _ _, h | .offerCopy _ _, h | .emblem _, h => h

@@ -51,10 +51,11 @@ theorem own_regen_code (g : Game) (t : Nat) (ha : ∃ r ∈ rows g, r.applies (.
   have hrw := tag_reg hrm.1 t htag
   have hsub : ∀ x ∈ (rows g).filter (·.tag != r.tag), x ∈ rows g := fun x hx => (List.mem_filter.mp hx).1
   have h1 : replG g (.destroy t) = some (.act t 0) := by
-    unfold replG repl replace; rw [hn]; simp only [replaceF, hc, hr, hrw]
+    rw [replG_ordinary _ _ rfl]
+    unfold repl replace; rw [hn]; simp only [replaceF, hc, hr, hrw]
     exact replaceF_act g _ _ hsub n t 0
   have h2 : (traceG g (.destroy t)).any (·.1 == 3 * t + 1) = true := by
-    unfold traceG; rw [hn]; simp only [traceF, hc, hr, hrw]; simp [htag]
+    rw [traceG_ordinary _ _ rfl, hn]; simp only [traceF, hc, hr, hrw]; simp [htag]
   unfold outCode; rw [h1]; simp only; rw [if_pos h2]
 
 /-- a permanent's damage-free view dies the same way in both SBA views (the rows' decisions concern
@@ -132,9 +133,11 @@ private def finishLinkedReturns (effect : EffI) : EffI :=
 
 def finishEventInstruction (instruction effect : EffI) : EffI :=
   match instruction with
-  | .move _ _ | .first _ _ => finishLinkedReturns (withPreparedEntries effect)
+  | .move id zone => finishLinkedReturns (withPreparedEntries (withAttractionArrival (evMove id zone) effect))
+  | .first choose zone => finishLinkedReturns (withPreparedEntries
+      (withAttractionArrival (ordinaryFirstEvent choose zone) effect))
   | .leave _ _ | .destroy _ _ | .sacrifice _ _ => finishLinkedReturns effect
-  | .putOnto _ _ | .putOntoC _ => withPreparedEntries effect
+  | .putOnto id _ | .putOntoC id => withPreparedEntries (withAttractionArrival (evMove id .battlefield) effect)
   | _ => effect
 
 theorem evInstr_replT (I : EffI) (ev : Game → Option REv) (dk : REv → EffI)
@@ -150,9 +153,9 @@ private def noReturns (g : Game) : Prop :=
 linked returns or intrinsic prepared designation. -/
 def eventFinishingIdle (instruction : EffI) (g : Game) : Prop :=
   match instruction with
-  | .move _ _ | .first _ _ => noReturns g ∧ g.ext intrinsicPreparedTag = []
+  | .move _ _ | .first _ _ => noReturns g ∧ g.ext intrinsicPreparedTag = [] ∧ g.ext astrotoriumBackTag = []
   | .leave _ _ | .destroy _ _ | .sacrifice _ _ => noReturns g
-  | .putOnto _ _ | .putOntoC _ => g.ext intrinsicPreparedTag = []
+  | .putOnto _ _ | .putOntoC _ => g.ext intrinsicPreparedTag = [] ∧ g.ext astrotoriumBackTag = []
   | _ => True
 
 private theorem finishLinkedReturns_run (effect : EffI) (g : Game) (idle : noReturns g) :
@@ -167,9 +170,9 @@ theorem finishEventInstruction_run (I effect : EffI) (g : Game) (idle : eventFin
   all_goals
     first
     | exact finishLinkedReturns_run effect g idle
-    | exact withPreparedEntries_idle g effect idle
-    | exact (finishLinkedReturns_run (withPreparedEntries effect) g idle.1).trans
-        (withPreparedEntries_idle g effect idle.2)
+    | exact (withPreparedEntries_idle g _ idle.1).trans (withAttractionArrival_idle _ _ g idle.2)
+    | exact (finishLinkedReturns_run _ g idle.1).trans
+        ((withPreparedEntries_idle g _ idle.2.1).trans (withAttractionArrival_idle _ _ g idle.2.2))
 
 /-- The outcome of one event, when no linked return is waiting to
 follow it, has the ordinary replacement event and write-back semantics. -/
@@ -185,9 +188,10 @@ theorem with_rows (I : EffI) (ev : Game → Option REv) (dk : REv → EffI) (h :
 runs as written. -/
 theorem no_rows (I : EffI) (ev : Game → Option REv) (dk : REv → EffI) (h : evInstr I = some (ev, dk)) (g : Game)
     (hn : ∀ e, ev g = some e → ∀ r ∈ rows g, r.applies e = false)
+    (intrinsic : ∀ e, ev g = some e → attractionInactive g e = true)
     (idle : eventFinishingIdle I g) : (replT I).run g = I.run g := by
   rw [evInstr_replT I ev dk h, finishEventInstruction_run I _ g idle]
-  exact evT_none ev dk I g hn
+  exact evT_none ev dk I g hn intrinsic
 
 /-- An ordinary selected move uses the event step when no discard is marked. -/
 theorem first_unmarked_run (q : GO → Bool) (z : Zone) (g : Game)
@@ -243,7 +247,7 @@ theorem lose_run (who : Game → List Nat) (g : Game) :
 theorem saved_norow (who : Game → List Nat) (g : Game) (h : ∀ p ∈ who g, ∀ r ∈ rows g, r.applies (.lose p) = false) :
     saved who g = [] := by
   refine List.filter_eq_nil_iff.mpr (fun p hp => ?_)
-  rw [replG_none g _ (h p hp)]; simp
+  rw [replG_none g _ (h p hp) rfl]; simp
 
 
 end CR.ReplR8
@@ -301,7 +305,7 @@ runs on the keyword-aware damage path with its source's characteristics read onc
 theorem prims_keyword (src : Nat) (q : Prim) (g : Game) (h : ∀ r ∈ rows g, r.applies (.prim src q) = false) :
     (evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])).run g =
       primD (srcOf g src) src g q := by
-  rw [evT_none _ _ _ g (fun e he => by cases he; exact h)]; rfl
+  rw [evT_none _ _ _ g (fun e he => by cases he; exact h) (fun e he => by cases he; rfl)]; rfl
 
 /-- BRIDGE (core item 5): a source without wither, infect, deathtouch, lifelink or toxic deals card-effect
 damage exactly as the old primitive: every earlier statement about `.prims` carries -/

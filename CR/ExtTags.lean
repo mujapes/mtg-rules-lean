@@ -133,6 +133,8 @@ def tags : List Nat := [
   CR.CZDeck.planarPrimaryTag,
   CR.CZDeck.attractionOpenedTag,
   CR.CZDeck.attractionLightsTag,
+  CR.ReplGame.astrotoriumBackTag,
+  CR.ReplGame.attractionJunkyardTag,
   CR.GameValidAll.faceTurnTag,
   CR.DungeonLoop.dungeonRoomTag,
   CR.DungeonLoop.dungeonRoomRowsTag,

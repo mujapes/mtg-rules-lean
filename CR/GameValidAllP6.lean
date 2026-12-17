@@ -475,7 +475,7 @@ theorem phyPaymentOK_zero (g : Game) (pl : Nat) : phyPaymentOK g pl 0 = true := 
     · obtain ⟨o, _, rfl⟩ := List.mem_map.mp h
       rfl
   have h : ReplGame.replG g e = some e :=
-    ReplOne.repl_none _ _ _ hrows
+    (ReplGame.idleReplacements g e hrows rfl).1
   simp [phyPaymentOK, phyOK, ReplGame.costProhibited, ReplGame.costEvent, e] at h ⊢
   rw [h]
 

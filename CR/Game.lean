@@ -3738,11 +3738,177 @@ def wbRow (tr : List (Nat × Nat × Nat)) (p : List Int × Nat) : Option (List I
 def wbG (tr : List (Nat × Nat × Nat)) (g : Game) : Game :=
   if tr.isEmpty then g else { g with ext := fun s => if s = rTag then (g.ext rTag).zipIdx.filterMap (wbRow tr) else g.ext s }
 
-/-- the trace of the one step on the game's rows -/
-def traceG (g : Game) (e : REv) : List (Nat × Nat × Nat) := traceF (pickG g) (rows g).length (rows g) e
+/-- 718.1: a card back belongs to the physical card, independently of
+the current object's copiable characteristics. Rows name original IDs. -/
+def astrotoriumBackTag : Nat := 221
 
-/-- THE ONE STEP ON THE GAME: `repl` with the game's rows and the affected player's choice -/
-def replG (g : Game) (e : REv) : Option REv := (repl (pickG g) (rows g) e).1
+private def earlierCardId (events : List Event) (card : Nat) : Option Nat :=
+  events.findSome? fun
+    | .zone old new _ _ => if new == card && old < new then some old else none
+    | _ => none
+
+private def originalCardId (events : List Event) : Nat → Nat → Nat
+  | 0, current => current
+  | remaining + 1, current =>
+    match earlierCardId events current with
+    | none => current
+    | some old => originalCardId events remaining old
+
+def hasAstrotoriumBack (g : Game) (o : GO) : Bool :=
+  !o.token && !o.copy && !o.emblem && !(g.ext astrotoriumBackTag).isEmpty &&
+    let events := g.evs ++ g.sevs
+    (g.ext astrotoriumBackTag).contains [Int.ofNat (originalCardId events events.length o.p.id)]
+
+private def junkyardDestination : Zone → Bool
+  | .battlefield | .exile | .command => false
+  | _ => true
+
+def attractionRule (g : Game) : REv → Option (Rep REv)
+  | .move card _ _ _ =>
+    if (objById g card).any (hasAstrotoriumBack g) then
+      some
+        { tag := ((rows g).map (·.tag)).foldl max 0 + 1, tier := 5
+          applies := fun event => match event with
+            | .move id _ to _ => id == card && junkyardDestination to
+            | _ => false
+          rewrite := fun event => match event with
+            | .move id origin _ mods => some (.move id origin .command mods)
+            | _ => some event }
+    else none
+  | _ => none
+
+/-- 718.6: only the Attraction rule can re-enter the candidate list.
+Its own rewrite makes it inapplicable until an ordinary row redirects
+the card again. All ordinary rows are still used at most once. -/
+private def replaceWithAttraction (pick : List (Rep REv) → REv → Nat) (intrinsic : Rep REv) :
+    Nat → List (Rep REv) → REv → Option REv × List (Nat × Nat × Nat)
+  | 0, _, event => (some event, [])
+  | remaining + 1, ordinary, event =>
+    match cands (ordinary ++ [intrinsic]) event with
+    | [] => (some event, [])
+    | first :: rest =>
+      let selected := (first :: rest).getD (pick (first :: rest) event) first
+      match selected.rewrite event with
+      | none => (none, [(selected.tag, event.amt, 0)])
+      | some next =>
+        let pending := ordinary.filter (·.tag != selected.tag)
+        let outcome := replaceWithAttraction pick intrinsic remaining pending next
+        (outcome.1, (selected.tag, event.amt, next.amt) :: outcome.2)
+
+private def attractionReplacement (g : Game) (event : REv) (rule : Rep REv) :
+    Option REv × List (Nat × Nat × Nat) :=
+  let ordinary := rows g
+  replaceWithAttraction (pickG g) rule (2 * ordinary.length + 1) ordinary event
+
+/-- the trace of the one step on the game's rows -/
+def traceG (g : Game) (e : REv) : List (Nat × Nat × Nat) :=
+  match attractionRule g e with
+  | none => traceF (pickG g) (rows g).length (rows g) e
+  | some rule => (attractionReplacement g e rule).2
+
+/-- Replacement effects use the affected player's ordinary choice,
+including the rules-defined recurring Attraction replacement. -/
+def replG (g : Game) (e : REv) : Option REv :=
+  match attractionRule g e with
+  | none => (repl (pickG g) (rows g) e).1
+  | some rule => (attractionReplacement g e rule).1
+
+theorem replG_ordinary (g : Game) (e : REv) (ordinary : attractionRule g e = none) :
+    replG g e = (repl (pickG g) (rows g) e).1 := by
+  simp [replG, ordinary]
+
+theorem traceG_ordinary (g : Game) (e : REv) (ordinary : attractionRule g e = none) :
+    traceG g e = traceF (pickG g) (rows g).length (rows g) e := by
+  simp [traceG, ordinary]
+
+theorem attractionRule_tier (g : Game) (event : REv) (rule : Rep REv)
+    (found : attractionRule g event = some rule) : rule.tier = 5 := by
+  cases event <;> simp only [attractionRule, reduceCtorEq] at found
+  split at found
+  · cases found
+    rfl
+  · contradiction
+
+theorem attractionReplacement_cancel (g : Game) (event : REv) (intrinsic : Rep REv)
+    (found : attractionRule g event = some intrinsic)
+    (available : ∃ row ∈ rows g ++ [intrinsic], row.applies event = true)
+    (cancel : ∀ row ∈ cands (rows g ++ [intrinsic]) event, row.rewrite event = none) :
+    replG g event = none := by
+  obtain ⟨row, member, applies⟩ := available
+  cases candidates : cands (rows g ++ [intrinsic]) event with
+  | nil => exact False.elim (cands_nonempty _ _ row member applies candidates)
+  | cons first rest =>
+    have picked : (first :: rest).getD (pickG g (first :: rest) event) first ∈
+        cands (rows g ++ [intrinsic]) event := by
+      rw [candidates]
+      exact getD_mem _ _ _ List.mem_cons_self
+    simp only [replG, found, attractionReplacement, replaceWithAttraction, candidates, cancel _ picked]
+
+theorem attractionCancellation_trace (g : Game) (event : REv) (intrinsic : Rep REv)
+    (found : attractionRule g event = some intrinsic) (cancelled : replG g event = none) :
+    (traceG g event).isEmpty = false := by
+  simp only [replG, found] at cancelled
+  simp only [traceG, found]
+  unfold attractionReplacement at cancelled ⊢
+  simp only [show 2 * (rows g).length + 1 = Nat.succ (2 * (rows g).length) from rfl,
+    replaceWithAttraction] at cancelled ⊢
+  split at cancelled
+  · contradiction
+  · split <;> rfl
+
+def attractionInactive (g : Game) (event : REv) : Bool :=
+  (attractionRule g event).all fun rule => !rule.applies event
+
+theorem attractionInactive_destination (g : Game) (id : Nat) (origin to : Zone) (mods : EntM)
+    (allowed : to = .battlefield ∨ to = .exile ∨ to = .command) :
+    attractionInactive g (.move id origin to mods) = true := by
+  rcases allowed with rfl | rfl | rfl <;>
+    simp [attractionInactive, attractionRule] <;> split <;> simp [junkyardDestination]
+
+theorem idleReplacements (g : Game) (event : REv)
+    (ordinary : ∀ row ∈ rows g, row.applies event = false)
+    (intrinsic : attractionInactive g event = true) :
+    replG g event = some event ∧ traceG g event = [] := by
+  cases found : attractionRule g event with
+  | none =>
+    rw [replG_ordinary _ _ found, traceG_ordinary _ _ found]
+    refine ⟨CR.replace_none_apply _ _ _ ordinary, ?_⟩
+    have filtered : (rows g).filter (·.applies event) = [] := List.filter_eq_nil_iff.mpr (by simpa using ordinary)
+    have inactive : cands (rows g) event = [] := by simp [cands, filtered]
+    cases (rows g).length <;> simp [traceF, inactive]
+  | some rule =>
+    have ruleIdle : rule.applies event = false := by
+      simp [attractionInactive, found] at intrinsic
+      exact intrinsic
+    have filtered : ((rows g) ++ [rule]).filter (·.applies event) = [] := by
+      apply List.filter_eq_nil_iff.mpr
+      intro row present
+      rcases List.mem_append.mp present with inside | onlyRule
+      · simpa using ordinary row inside
+      · have eq : row = rule := by simpa using onlyRule
+        simp [eq, ruleIdle]
+    have inactive : cands (rows g ++ [rule]) event = [] := by simp [cands, filtered]
+    simp [replG, traceG, found, attractionReplacement, replaceWithAttraction, inactive]
+
+#guard
+  let attraction : GO := { zone := .battlefield, p :=
+    { id := 2, name := 20, ctrl := 0, tough := 1, damage := 0, dt := false, legend := false } }
+  let board (isCopy : Bool) : Game :=
+    { objs := [{ attraction with copy := isCopy }], pls := [], fresh := 3
+      evs := [.zone 1 2 .command .battlefield]
+      ext := fun tag => if tag == astrotoriumBackTag then [[1]]
+        else if tag == rTag then [[-1, 0, 6, 2, zc .battlefield, zc .command, 2, zc .hand, 0, -1, 0]]
+        else [] }
+  let move := REv.move 2 .battlefield .graveyard {}
+  let trace := (traceG (board false) move).map (·.1)
+  let repeated := match trace with | [first, 0, last] => first == last && first != 0 | _ => false
+  let final := match replG (board false) move with
+    | some (.move 2 .battlefield .command _) => true
+    | _ => false
+  let copied := match replG (board true) move with
+    | some (.move 2 .battlefield .graveyard _) => true
+    | _ => false
+  repeated && final && copied
 
 /-- A live damage source is read through the control layer. Archived
 sources can still use their recorded controller once the object is gone. -/

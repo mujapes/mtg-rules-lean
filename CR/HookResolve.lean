@@ -25,15 +25,19 @@ theorem resolveTop_spell (abil) (tbl : (Nat × Nat) → EffI × Option Nat × Op
 
 /-- the game component of leaving the stack, when no row of the game applies to the move (614.1 bridge) -/
 theorem leaveStack_g (s : WG) (t : Nat) (z : Zone)
-    (hr : ∀ r ∈ ReplGame.rows s.g, r.applies (.move t .stack (exZ s.g t z) {}) = false) :
+    (hr : ∀ r ∈ ReplGame.rows s.g, r.applies (.move t .stack (exZ s.g t z) {}) = false)
+    (intrinsic : ReplGame.attractionInactive s.g (.move t .stack (exZ s.g t z) {}) = true) :
     (leaveStack s t z).g = moveStackObj s.g t (exZ s.g t z) := by
-  rw [leaveStack_norow s t z hr]; rfl
+  rw [leaveStack_norow s t z hr intrinsic]; rfl
 
 /-- a permanent spell entering with no ext-11 row and no applicable row of the game: moveStackObj -/
 theorem leave_perm_g (s : WG) (t : Nat) (h11 : (s.g.ext 11).any (· == [Int.ofNat t]) = false)
     (hr : ∀ r ∈ ReplGame.rows s.g, r.applies (.move t .stack .battlefield {}) = false) :
     (leaveStack s t .battlefield).g = moveStackObj s.g t .battlefield := by
-  rw [leaveStack_g s t _ (by rw [exZ_plain _ _ _ h11]; exact hr), exZ_plain _ _ _ h11]
+  have destination := exZ_plain s.g t .battlefield h11
+  rw [leaveStack_g s t _ (by rw [destination]; exact hr) (by
+    rw [destination]
+    exact ReplGame.attractionInactive_destination _ _ _ _ _ (.inl rfl)), destination]
 
 /-- permanent spell (dest = battlefield): the leave, then the window -/
 theorem resolveTop_perm (abil tbl dest n a s x rest) (hs : s.stack = x :: rest) (hx : isSpell x = true)

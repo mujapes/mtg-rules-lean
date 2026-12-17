@@ -45,6 +45,19 @@ theorem preparedEntries_all (P : EffI → Prop)
     apply lookL_all P look
     exact foldr_seq P seq prepareArrivedPermanent _ prepare empty
 
+theorem attractionArrival_all (P : EffI → Prop)
+    (look : ∀ read next, (∀ i, P (next i)) → P (.look read next))
+    (seq : ∀ a b, P a → P b → P (.seq a b))
+    (record : ∀ id start, P (.book (markJunkyardArrival id start) (markJunkyardArrival_book id start)))
+    (read : Game → Option REv) (effect : EffI) (valid : P effect) :
+    P (withAttractionArrival read effect) := by
+  unfold withAttractionArrival
+  apply lookL_all P look
+  intro ids
+  split
+  · exact seq _ _ valid (record _ _)
+  · exact valid
+
 theorem departureReturns_all (P : EffI → Prop)
     (look : ∀ read next, (∀ i, P (next i)) → P (.look read next))
     (seq : ∀ a b, P a → P b → P (.seq a b))

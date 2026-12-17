@@ -319,16 +319,20 @@ theorem exiled_instead (s : WG) (t : Nat) (z : Zone) (o : GO)
     Event.zone t s.g.fresh .stack .exile ∈ (leaveStack s t z).g.evs ∧
     ∃ x ∈ (leaveStack s t z).g.objs, x.zone = .exile ∧ x.p.id = s.g.fresh := by
   have hz : exZ s.g t z = .exile := by unfold exZ; rw [if_pos hr]
-  rw [leaveStack_norow s t z (by rw [hz]; exact hn)]; unfold leaveRaw; simp only; rw [hz]
+  rw [leaveStack_norow s t z (by rw [hz]; exact hn) (by
+    rw [hz]
+    exact ReplGame.attractionInactive_destination _ _ _ _ _ (.inr (.inl rfl)))]; unfold leaveRaw; simp only; rw [hz]
   unfold moveStackObj; rw [hf]
   refine ⟨by simp [stack_move_has_zone], _, List.mem_append_right _ (List.mem_singleton_self _), rfl, ?_⟩
   exact ((entCopyZ_id _ _ _ _).trans (entS_id _ _ _ _)).trans (entO_id _ _ _ _)
 
 /-- every other spell leaves the stack for the zone it was going to -/
 theorem plain_leave (s : WG) (t : Nat) (z : Zone) (hr : (s.g.ext 11).any (· == [Int.ofNat t]) = false)
-    (hn : ∀ r ∈ ReplGame.rows s.g, r.applies (.move t .stack z {}) = false) :
+    (hn : ∀ r ∈ ReplGame.rows s.g, r.applies (.move t .stack z {}) = false)
+    (intrinsic : ReplGame.attractionInactive s.g (.move t .stack z {}) = true) :
     (leaveStack s t z).g = moveStackObj s.g t z := by
-  rw [leaveStack_norow s t z (by rw [exZ_plain _ _ _ hr]; exact hn)]; unfold leaveRaw; simp only; rw [exZ_plain _ _ _ hr]
+  rw [leaveStack_norow s t z (by rw [exZ_plain _ _ _ hr]; exact hn)
+      (by rw [exZ_plain _ _ _ hr]; exact intrinsic)]; unfold leaveRaw; simp only; rw [exZ_plain _ _ _ hr]
 
 
 /-- GAPS 306-style connection: the loop's exile-instead destination is the standalone machine's

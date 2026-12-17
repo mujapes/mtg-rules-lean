@@ -618,9 +618,10 @@ theorem moveStackObj_hooks (g : Game) (t : Nat) (z : Zone) : (moveStackObj g t z
 
 /-- BRIDGE (614.1): when no row of the game applies to the spell's move, it leaves exactly as written -/
 theorem leaveStack_norow (s : WG) (t : Nat) (z : Zone)
-    (h : ∀ r ∈ ReplGame.rows s.g, r.applies (.move t .stack (exZ s.g t z) {}) = false) :
+    (h : ∀ r ∈ ReplGame.rows s.g, r.applies (.move t .stack (exZ s.g t z) {}) = false)
+    (intrinsic : ReplGame.attractionInactive s.g (.move t .stack (exZ s.g t z) {}) = true) :
     leaveStack s t z = leaveRaw s t (exZ s.g t z) := by
-  obtain ⟨h1, h2⟩ := ReplStack.outZ_none _ _ _ h
+  obtain ⟨h1, h2⟩ := ReplStack.outZ_none _ _ _ h intrinsic
   unfold leaveStack lsS lsZ; rw [h1, h2]; simp only [ReplStack.hookG_nil]
   rw [ReplStack.fin_nil _ _ (by unfold leaveRaw; exact moveStackObj_hooks _ _ _)]
 

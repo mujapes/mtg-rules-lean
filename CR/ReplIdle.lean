@@ -54,6 +54,9 @@ theorem zero_life_effect (g : Game) (source player : Nat) :
   · intro e event r present
     cases event
     exact zero_life_no_row g source player r present
+  · intro e event
+    cases event
+    rfl
 
 /-- no stored row turns a non-destruction into a destruction -/
 theorem rw_noD (rr : RRow) (t : Nat) (e e' : REv) (he : isD t e = false) (h : rw rr e = some e') : isD t e' = false := by
@@ -151,7 +154,8 @@ replacement the affected player chose, applies) -/
 theorem replG_destroy (g : Game) (o : GO) (ho : o ∈ g.objs) (hb : onBf o = true)
     (h : regenerationShieldApplies g o = true ∨ o.p.ctrs.contains SB.CK.shield = true) :
     replG g (.destroy o.p.id) ≠ some (.destroy o.p.id) := by
-  unfold replG repl replace
+  rw [replG_ordinary _ _ rfl]
+  unfold repl replace
   rcases h with h | h
   · obtain ⟨hm, ha, _⟩ := regen_row g o ho hb h
     refine notSame g _ o.p.id (3 * o.p.id + 1) ?_ _ _ (fun _ x => x) (Nat.le_refl _) ⟨_, hm, rfl, ha⟩

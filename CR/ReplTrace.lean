@@ -89,14 +89,17 @@ theorem traceTags_nodup (pick : List (Rep REv) → REv → Nat) (fuel : Nat)
 
 /-- The unused rows returned for a game event and the rows its write-back sees come
 from the same choice, with each chosen tag absent from the unused result. -/
-theorem game_unused_eq_trace_filter (g : Game) (e : REv) :
+theorem game_unused_eq_trace_filter (g : Game) (e : REv)
+    (ordinary : attractionRule g e = none) :
     (repl (pickG g) (rows g) e).2 =
-      (rows g).filter (fun row => !((traceG g e).map (·.1)).contains row.tag) :=
-  unused_eq_trace_filter (pickG g) (rows g).length (rows g) e
+      (rows g).filter (fun row => !((traceG g e).map (·.1)).contains row.tag) := by
+  rw [traceG_ordinary _ _ ordinary]
+  exact unused_eq_trace_filter (pickG g) (rows g).length (rows g) e
 
-theorem game_trace_tags_nodup (g : Game) (e : REv) :
-    ((traceG g e).map (·.1)).Nodup :=
-  traceTags_nodup (pickG g) (rows g).length (rows g) e
+theorem game_trace_tags_nodup (g : Game) (e : REv) (ordinary : attractionRule g e = none) :
+    ((traceG g e).map (·.1)).Nodup := by
+  rw [traceG_ordinary _ _ ordinary]
+  exact traceTags_nodup (pickG g) (rows g).length (rows g) e
 
 /-- An empty trace means no replacement happened. The converse is intentionally not
 expressed by comparing events: a replacement can yield an unchanged event and still be used. -/
@@ -115,16 +118,22 @@ theorem empty_trace_unchanged (pick : List (Rep REv) → REv → Nat) (fuel : Na
 /-- A prevented, replaced-away, or prohibited event still leaves its replacement trace. -/
 theorem cancelled_has_trace (g : Game) (e : REv) (h : replG g e = none) :
     (traceG g e).isEmpty = false := by
-  cases htr : traceG g e with
-  | nil =>
-    have htags : traceTags (pickG g) (rows g).length (rows g) e = [] := by
-      change (traceG g e).map (·.1) = []
-      simp [htr]
-    have hu := empty_trace_unchanged (pickG g) (rows g).length (rows g) e htags
-    have he : replG g e = some e := congrArg Prod.fst hu
-    rw [he] at h
-    contradiction
-  | cons _ _ => rfl
+  cases found : attractionRule g e with
+  | some intrinsic => exact attractionCancellation_trace g e intrinsic found h
+  | none =>
+    cases htr : traceG g e with
+    | nil =>
+      have htags : traceTags (pickG g) (rows g).length (rows g) e = [] := by
+        unfold traceTags
+        rw [← traceG_ordinary _ _ found, htr]
+        rfl
+      have hu := empty_trace_unchanged (pickG g) (rows g).length (rows g) e htags
+      have he : replG g e = some e := by
+        rw [replG_ordinary _ _ found]
+        exact congrArg Prod.fst hu
+      rw [he] at h
+      contradiction
+    | cons _ _ => rfl
 
 private theorem stored_pairwise (g : Game) : List.Pairwise (fun a b => a.tag ≠ b.tag) (stored g) := by
   let l := g.ext rTag
@@ -256,9 +265,11 @@ theorem replay_trace_outcome (pick : List (Rep REv) → REv → Nat) (fuel : Nat
 
 /-- On a valid game board, replaying the actual recorded tags certifies the final event
 produced by the one replacement step. -/
-theorem replay_game_trace (g : Game) (e : REv) (h : (g.objs.map (·.p.id)).Nodup) :
-    replayTrace ((traceG g e).map (·.1)) (rows g) e = some (replG g e) :=
-  replay_trace_outcome (pickG g) (rows g).length (rows g) e (rows_tags_nodup g h)
+theorem replay_game_trace (g : Game) (e : REv) (h : (g.objs.map (·.p.id)).Nodup)
+    (ordinary : attractionRule g e = none) :
+    replayTrace ((traceG g e).map (·.1)) (rows g) e = some (replG g e) := by
+  rw [traceG_ordinary _ _ ordinary, replG_ordinary _ _ ordinary]
+  exact replay_trace_outcome (pickG g) (rows g).length (rows g) e (rows_tags_nodup g h)
 
 /-- A complete replay ends at a cancellation or at an event with no unused
 replacement effect still applicable. -/
@@ -273,14 +284,16 @@ def replayComplete (tags : List Nat) (rs : List (Rep REv)) (e : REv) : Option (O
 
 /-- 616.1f: replaying the chosen effects certifies both the outcome and that
 processing can stop. -/
-theorem replay_game_complete (g : Game) (e : REv) (h : (g.objs.map (·.p.id)).Nodup) :
+theorem replay_game_complete (g : Game) (e : REv) (h : (g.objs.map (·.p.id)).Nodup)
+    (ordinary : attractionRule g e = none) :
     replayComplete ((traceG g e).map (·.1)) (rows g) e = some (replG g e) := by
   unfold replayComplete
-  rw [replay_game_trace g e h]
+  rw [replay_game_trace g e h ordinary]
   cases he : replG g e with
   | none => rfl
   | some out =>
-    have hu := game_unused_eq_trace_filter g e
+    have hu := game_unused_eq_trace_filter g e ordinary
+    rw [replG_ordinary _ _ ordinary] at he
     have hs := replace_settled (pickG g) (rows g) e out he
     rw [show replace (pickG g) (rows g) e = repl (pickG g) (rows g) e from rfl, hu] at hs
     have hc : cands ((rows g).filter (fun row => !((traceG g e).map (·.1)).contains row.tag)) out = [] := by

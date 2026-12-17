@@ -85,7 +85,9 @@ theorem sxoOne_exiled (s : WG) (e : Nat × Option Cost) (o : GO)
     ∃ o' ∈ (sxoOne s e).g.objs, o'.p.id = s.g.fresh ∧ o'.zone = .exile ∧ o'.owner = o.owner := by
   rw [(sxoOne_objs s e).1]
   have hz : exZ s.g e.1 .exile = .exile := by unfold exZ; split <;> rfl
-  rw [leaveStack_norow s e.1 .exile (by rw [hz]; exact hn)]
+  rw [leaveStack_norow s e.1 .exile (by rw [hz]; exact hn) (by
+    rw [hz]
+    exact ReplGame.attractionInactive_destination _ _ _ _ _ (.inr (.inl rfl)))]
   simp only [leaveRaw, hz, moveStackObj, hf]
   refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), ?_, rfl, rfl⟩
   simp [entO_id, SB.Perm.reborn]
