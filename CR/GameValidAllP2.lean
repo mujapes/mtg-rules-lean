@@ -92,6 +92,25 @@ def expiresAtCombatEnd (row : List Int) : Bool := row[5]? == some untilEndOfComb
 
 def turnResolutionStartTag : Nat := 163
 
+/-- 805.8: a skip addressed to a live teammate affects the shared step. -/
+def skipTeammates (g : Game) (active : Nat) : List Nat :=
+  if teamTurns g then
+    (mates g active).filter (fun seat => seat != active && (g.pls[seat]?).any (fun pl => !pl.lost))
+  else []
+
+/-- The seat whose replacement skips this step. Test the representative first,
+then the remaining eligible team seats in seat order. -/
+def skipReplacement (g : Game) (p : TurnPos) : Option Nat :=
+  (p.active :: skipTeammates g p.active).find? (fun seat => ReplGame.skipNow g seat p.step)
+
+def skipWriteSeat (g : Game) (p : TurnPos) : Nat :=
+  (skipReplacement g p).getD p.active
+
+/-- Only a whole-turn replacement postpones a turn-control grant.
+Skipping the untap step or beginning phase still starts the turn. -/
+def postponedControl (g : Game) (p : TurnPos) : Bool :=
+  ReplGame.turnSkip g (skipWriteSeat g p) p.step
+
 /-- Write the step queues and active seat back. The new turn resets land
 plays even when its untap step is skipped (305.2, 805.4c). -/
 def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
@@ -109,7 +128,8 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
       if tag == detainTag && newTurn then endDetains s.g p.active
       else if tag == discardReceiptTag && newTurn then []
       else if tag == turnResolutionStartTag && newTurn then [[(s.g.evs.length : Int)]]
-      else if tag == PlayerControl.tag && newTurn then PlayerControl.advanceControl s.g p.active
+      else if tag == PlayerControl.tag && newTurn then
+        if postponedControl s.g p then PlayerControl.waitControl s.g else PlayerControl.advanceControl s.g p.active
       else if tag == lsTag && endsCombat then (s.g.ext tag).filter (fun row => !expiresAtCombatEnd row)
       else if tag == combatRangeTag && newTurn then turnCombatRangeRows s.g
       else if tag == phaseMissedTurnTag && normalTurn then phaseMissedTurnRows s.g n fs.pos.active p.active
@@ -128,9 +148,14 @@ theorem withXqT_combat_range_rows (l : List TurnPos) (n : Nat) (p : TurnPos) (fs
     simp [withXqT, same, detainTag, discardReceiptTag, turnResolutionStartTag, PlayerControl.tag, lsTag]
 
 theorem withXqT_player_control (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS)
-    (newTurn : p.turn ≠ fs.pos.turn) :
+    (newTurn : p.turn ≠ fs.pos.turn) (takesTurn : postponedControl fs.ps.s.g p = false) :
     (withXqT l n p fs).g.ext PlayerControl.tag = PlayerControl.advanceControl fs.ps.s.g p.active := by
-  simp [withXqT, newTurn, PlayerControl.tag, detainTag, discardReceiptTag, turnResolutionStartTag]
+  simp [withXqT, newTurn, takesTurn, PlayerControl.tag, detainTag, discardReceiptTag, turnResolutionStartTag]
+
+theorem withXqT_waits_for_taken_turn (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS)
+    (newTurn : p.turn ≠ fs.pos.turn) (skipTurn : postponedControl fs.ps.s.g p = true) :
+    (withXqT l n p fs).g.ext PlayerControl.tag = PlayerControl.waitControl fs.ps.s.g := by
+  simp [withXqT, newTurn, skipTurn, PlayerControl.tag, detainTag, discardReceiptTag, turnResolutionStartTag]
 
 /-- 702.187: receipts expire when the next turn begins, even when that
 turn's untap step will be skipped. Additional cleanup steps keep them. -/
@@ -176,20 +201,6 @@ theorem pnext_active_lt (R : Rules) (att : Bool) (fs : FS) (h : fs.pos.active < 
         exact h
       · exact hadv
 
-/-- 805.8: a skip addressed to a live teammate affects the shared step. -/
-def skipTeammates (g : Game) (active : Nat) : List Nat :=
-  if teamTurns g then
-    (mates g active).filter (fun seat => seat != active && (g.pls[seat]?).any (fun pl => !pl.lost))
-  else []
-
-/-- The seat whose replacement skips this step. Test the representative first,
-then the remaining eligible team seats in seat order. -/
-def skipReplacement (g : Game) (p : TurnPos) : Option Nat :=
-  (p.active :: skipTeammates g p.active).find? (fun seat => ReplGame.skipNow g seat p.step)
-
-def skipWriteSeat (g : Game) (p : TurnPos) : Nat :=
-  (skipReplacement g p).getD p.active
-
 /-- 614.10 / 500.11 / 805.8: skip when prescribed by the card data or a step
 replacement for a player taking this step. -/
 def skipsAt (R : Rules) (attacked : Bool) (fs : FS) : Bool :=
@@ -234,6 +245,29 @@ def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
     ps := { s := s, active := p.active, holder := p.active,
             passes := 0, stepDone := noPrio p.step && !act } }
 
+
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := fun _ => ⟨{}, 0, 0, {}⟩, sorc := fun _ => false,
+      ab := fun _ => [], mab := fun _ => [], main := false, skips := fun p => p.step == .draw }
+  let start (skipCode : Nat) : FS :=
+    let g : Game := { objs := [], pls := [player, player], fresh := 0, ext := fun tag =>
+      if tag == ReplGame.rTag then [[-1, 0, 9, 0, (skipCode : Int), -1, 0, 0, 0, -1, 1]] else [] }
+    let queued := (PlayerControl.controlNextTurn 1 0 (some 7)).run g
+    { pos := ⟨1, 1, .cleanup⟩, ps := { s := { g := queued }, holder := 1, active := 1, passes := 0 } }
+  let step := advStepX rules {} false
+  let skipped := step (start ReplGame.turnCode)
+  let skippedUntap := step (start (stepCode .untap))
+  let after := (List.range 32).foldl
+    (fun game _ => if game.pos.turn >= 4 then game else step game) skipped
+  skipped.pos.active == 0 && skipped.ps.stepDone &&
+    PlayerControl.choiceController skipped.ps.s.g 0 == 0 &&
+    skipped.ps.s.g.ext PlayerControl.tag == [[0, 1, 0, 7]] &&
+    skippedUntap.ps.stepDone && PlayerControl.choiceController skippedUntap.ps.s.g 0 == 1 &&
+    after.pos.turn == 4 && after.pos.active == 0 && PlayerControl.choiceController after.ps.s.g 0 == 1 &&
+    PlayerControl.choicePolicy after.ps.s.g 0 == some 7
 
 /-- 603.2d/603.2h on the loop (R26, GAPS 332): the abilities this batch triggers, once-each-turn ones whose
 action was taken this turn removed, then each extra-trigger effect in force adds its copies (TrigMulti) -/

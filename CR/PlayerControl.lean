@@ -23,6 +23,15 @@ private def pending : List Int → Option (Nat × Nat × Option Nat)
   | [player, controller, 0, policy] => some (player.toNat, controller.toNat, some policy.toNat)
   | _ => none
 
+/-- A skipped turn expires the previous active grant and leaves pending
+grants in their original order for the next turn actually taken. -/
+def waitControl (g : Game) : List (List Int) := (g.ext tag).filter fun row => (pending row).isSome
+
+theorem waitControl_preserves_pending (g : Game) (player controller : Nat) (policy : Option Nat) :
+    controlRow player controller false policy ∈ waitControl g ↔
+      controlRow player controller false policy ∈ g.ext tag := by
+  cases policy <;> simp [waitControl, controlRow, pending]
+
 /-- At a turn boundary expire the old controller, activate the last grant
 for each seat taking the turn, and keep grants for later turns. -/
 def advanceControl (g : Game) (active : Nat) : List (List Int) :=
