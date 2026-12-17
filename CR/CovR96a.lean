@@ -536,17 +536,16 @@ theorem mdfc_land_must_be_land (R ctr cpy dest tgt legal X a) (s : FC) (j : Nat)
   let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
   let ext := fun tag : Nat => if tag = fusedResolutionTag then ([[10, 11, 12, 1, 2]] : List (List Int)) else []
   let board : Game := { objs := [fused], pls := [player, player], fresh := 2, ext }
-  let leftDone := Event.ext 79 [1]
-  let rightDone := Event.ext 79 [2]
+  let halfDone (half spell : Nat) := Event.ext 79 [(half : Int), (spell : Int)]
   let log (event : Event) : EffI :=
     .book (fun g => { g with evs := g.evs ++ [event] }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
   let rules : Rules :=
     { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
-      effMX := fun _ mode x _ =>
+      effMX := fun key mode x _ =>
         if x != 2 then .prims 0 []
-        else if mode == 1 then log leftDone
-        else .look (fun g => if g.evs.contains leftDone then 1 else 0)
-          (fun seen => if seen == 1 then log rightDone else .prims 0 [])
+        else if mode == 1 then log (halfDone 1 key.1)
+        else .look (fun g => if g.evs.contains (halfDone 1 key.1) then 1 else 0)
+          (fun seen => if seen == 1 then log (halfDone 2 key.1) else .prims 0 [])
       cost := fun _ => { colored := {}, generic := 0 }, sorc := fun _ => true,
       xs := fun name => if name == 11 then 1 else 0,
       ab := fun _ => [], mab := fun _ => [], main := true }
@@ -555,9 +554,18 @@ theorem mdfc_land_must_be_land (R ctr cpy dest tgt legal X a) (s : FC) (j : Nat)
   let step := fcstepF rules (fun _ => none) (fun _ => none)
     (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) {} false
   let spell := step start (.castC 1 0 2 [])
-  let resolved := step (step spell (.m .pass)) (.m .pass)
-  let events := resolved.cc.c.ps.s.g.evs
+  let finish (s : FC) := step (step s (.m .pass)) (.m .pass)
+  let resolved := finish spell
+  let copied := { spell with cc.c.ps.s := copyWG spell.cc.c.ps.s 2 (some 0) }
+  let copyResolved := finish copied
+  let halfEvents (s : FC) := s.cc.c.ps.s.g.evs.filter fun event =>
+    match event with
+    | .ext 79 [_, _] => true
+    | _ => false
   spell.cc.c.ps.s.stack == [(2, 0)] && (spell.cc.c.pools.head?).any (·.c == 0) &&
-    (events.filter (fun event => event == leftDone || event == rightDone)) == [leftDone, rightDone]
+    halfEvents resolved == [halfDone 1 2, halfDone 2 2] &&
+    copied.cc.c.ps.s.stack == [(3, 0), (2, 0)] &&
+    copyResolved.cc.c.ps.s.stack == [(2, 0)] &&
+    halfEvents copyResolved == [halfDone 1 3, halfDone 2 3]
 
 end CR.CovR96a
