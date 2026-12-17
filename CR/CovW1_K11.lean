@@ -13,13 +13,45 @@ The W1 hub field GO.cvo remembers t's own values; the battlefield mover restores
 namespace CR.CovW1_K11
 open CR CR.Gm CR.GameValid
 
+private abbrev InsetValues := Nat × Option SB.Perm
+
+private def insetRow (g : Game) (values : GO → InsetValues) (row : List Int) :
+    Option (LayerMap.Row InsetValues) := do
+  let copied ← lsRowK g row
+  let sourceID ← row[3]?
+  let source ← objById g sourceID.toNat
+  some ⟨copied.layer, copied.tgt, copied.ts, copied.cda, copied.alive, copied.scope,
+    fun _ => true, fun _ => values source, copied.res⟩
+
+private def insetLayerPass (g : Game) (rows : List (LayerMap.Row InsetValues)) (o : GO) :
+    InsetValues :=
+  LayerMap.pass (objIds g) (fun _ => o.insetValues) o.p.id [] rows o.p.id
+
+private def insetRows (g : Game) : Nat → List (LayerMap.Row InsetValues)
+  | 0 => (g.ext lsTag).filterMap (insetRow g fun source =>
+      let base := copyInsetValues g source source.p.id
+      (base.layout, base.profile))
+  | depth + 1 => (g.ext lsTag).filterMap (insetRow g fun source =>
+      if downNow g source.p.id then (0, none) else
+        insetLayerPass g (insetRows g depth) source)
+
+/-- Layer-one copy effects and face-down status also affect the inset. -/
+def insetNow (g : Game) (o : GO) : Nat × Option SB.Perm :=
+  if downNow g o.p.id then (0, none) else insetLayerPass g (insetRows g g.objs.length) o
+
+theorem insetNow_congr (g : Game) (a b : GO) (identity : a.p.id = b.p.id)
+    (profile : a.insetValues = b.insetValues) : insetNow g a = insetNow g b := by
+  simp only [insetNow, insetLayerPass, identity, profile]
+
 def cpH (t src : Nat) (exc : SB.Perm → SB.Perm → SB.Perm) (g : Game) (o : GO) : GO :=
   if o.p.id == t && onBf o then
     match objById g src with
-    | some s => { o with
+    | some s =>
+      let (layout, profile) := insetNow g s
+      { o with
         cvo := some (o.cvo.getD o.p)
         p := wear (exc (cvKey s (l1k g s)) o.p) o.p
-        copiedInset := some (copyInsetValues g s o.p.id) }
+        copiedInset := some ⟨o.p.id, layout, profile⟩ }
     | none => o
   else o
 
@@ -46,17 +78,16 @@ theorem copy_values (t src : Nat) (exc : SB.Perm → SB.Perm → SB.Perm) (g : G
 
 /-- The copy effect takes the source's inset without changing the target card's layout. -/
 theorem copy_inset (t src : Nat) (exc : SB.Perm → SB.Perm → SB.Perm) (g : Game) (o s : GO)
-    (identified : o.p.id = t) (present : onBf o = true) (source : objById g src = some s)
-    (up : downNow g s.p.id = false) :
-    (cpH t src exc g o).insetValues = s.insetValues ∧ (cpH t src exc g o).lay = o.lay := by
-  simp [cpH, identified, present, source, GO.insetValues, copyInsetValues, up, wear]
+    (identified : o.p.id = t) (present : onBf o = true) (source : objById g src = some s) :
+    (cpH t src exc g o).insetValues = insetNow g s ∧ (cpH t src exc g o).lay = o.lay := by
+  simp [cpH, identified, present, source, GO.insetValues, wear]
 
 /-- A face-down source supplies the face-down characteristics without an inset. -/
 theorem copy_inset_faceDown (t src : Nat) (exc : SB.Perm → SB.Perm → SB.Perm) (g : Game) (o s : GO)
     (identified : o.p.id = t) (present : onBf o = true) (source : objById g src = some s)
     (down : downNow g s.p.id = true) :
     (cpH t src exc g o).insetValues = (0, none) := by
-  simp [cpH, identified, present, source, GO.insetValues, copyInsetValues, down, wear]
+  simp [cpH, identified, present, source, GO.insetValues, insetNow, down, wear]
 
 /-- the copiable fields copied, the status fields kept: the content of `wear` (707.2, 613.2c) -/
 theorem wear_fields (f p : SB.Perm) :
@@ -121,6 +152,9 @@ theorem copy_ends_on_leave (g : Game) (t : Nat) (z : Zone) (o : GO) (c : SB.Perm
   let faceDownCopy := (copyE 2 1 (fun printed _ => printed)).run
     { board with down := [(1, (2, 2), 0)] }
   let gone := moveBf becameCopy 2 .exile
+  let temporary := { board with ext := fun tag => if tag == lsTag then [[2, 1, 0, 1, 4, 0]] else [] }
+  (insetNow temporary target).2.any (·.name == 11) &&
+    (insetNow { temporary with cleanups := 1 } target).2.isNone &&
   (findBf becameCopy 2).any (fun o =>
     o.lay == 0 && o.insetValues.1 == Lay.adventure && o.insetValues.2.any (·.name == 11)) &&
     (findBf faceDownCopy 2).any (fun o => o.insetValues.2.isNone) &&
