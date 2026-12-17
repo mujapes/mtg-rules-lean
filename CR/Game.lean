@@ -3618,7 +3618,7 @@ def pmatchG (g : Game) (r : RRow) (e : REv) : Bool :=
   | _ => pmatch r e
 
 def damageObjectController (g : Game) (source : Nat) : Option Nat :=
-  ((objById g source).map (·.p.ctrl)).or
+  ((objById g source).map (ctlLive g)).or
     ((g.lki.reverse.find? (·.id == source)).map (·.ctrl))
 
 private def preventionParticipantsInRange (g : Game) (r : RRow) (controller source : Nat)
@@ -3630,7 +3630,7 @@ private def preventionParticipantsInRange (g : Game) (r : RRow) (controller sour
     (if specifiesRecipient || !specifiesSource then recipientInRange else true)
 
 private def preventionController (g : Game) (r : RRow) : Option Nat :=
-  r.controller.or (if r.src < 0 then none else (objById g r.src.toNat).map (·.p.ctrl))
+  r.controller.or (if r.src < 0 then none else (objById g r.src.toNat).map (ctlLive g))
 
 /-- 801.13b: the prevention controller must be in range of the
 participants specified by the effect, or both if neither is specified. -/
@@ -3643,7 +3643,7 @@ def preventionInRange (g : Game) (r : RRow) (event : REv) : Bool :=
         match event with
         | .prim source (.dmg target _) =>
           preventionParticipantsInRange g r controller source
-            ((objById g target).any fun o => combatSeatInRange g controller o.p.ctrl)
+            ((objById g target).any fun o => combatSeatInRange g controller (ctlLive g o))
         | .prim source (.dmgPl player _ _) =>
           preventionParticipantsInRange g r controller source (combatSeatInRange g controller player)
         | _ => true
@@ -3743,6 +3743,33 @@ def traceG (g : Game) (e : REv) : List (Nat × Nat × Nat) := traceF (pickG g) (
 
 /-- THE ONE STEP ON THE GAME: `repl` with the game's rows and the affected player's choice -/
 def replG (g : Game) (e : REv) : Option REv := (repl (pickG g) (rows g) e).1
+
+/-- A live damage source is read through the control layer. Archived
+sources can still use their recorded controller once the object is gone. -/
+theorem damageObjectController_live (g : Game) (id : Nat) (o : GO)
+    (found : objById g id = some o) : damageObjectController g id = some (ctlLive g o) := by
+  simp [damageObjectController, found]
+
+#guard
+  let alive : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let card (id controller : Nat) : GO :=
+    { zone := .battlefield, owner := controller, p :=
+      { id, ctrl := controller, name := id, tough := 2, damage := 0, dt := false, legend := false } }
+  let board := withCombatRanges { objs := [card 10 0, card 11 1, card 12 2], pls := List.replicate 4 alive, fresh := 13 }
+    (fun _ => some 1)
+  let configured (row : List Int) (control : List (List Int)) :=
+    { board with ext := fun key => if key == rTag then [row]
+        else if key == lsTag then control else board.ext key }
+  let gain (id player : Int) : List (List Int) := [[id, 2, 0, player, 20, -1, 0, id, -1]]
+  let shieldSource : List Int := [10, 0, 1, -1, 12, 0, 0, 0, 0, -1, 0]
+  let shieldTarget : List Int := [10, 0, 0, 12, -1, 0, 0, 0, 0, -1, 0]
+  let playerDamage : REv := .prim 12 (.dmgPl 0 2 false)
+  let objectDamage : REv := .prim 10 (.dmg 12 2)
+  (replG (configured shieldSource []) playerDamage).isSome &&
+    (replG (configured shieldSource (gain 12 1)) playerDamage).isNone &&
+    (replG (configured shieldSource (gain 10 2)) playerDamage).isNone &&
+    (replG (configured shieldTarget []) objectDamage).isSome &&
+    (replG (configured shieldTarget (gain 12 1)) objectDamage).isNone
 
 /-- The disposition of an event proposed as part of a cost. -/
 inductive CostEvent where
