@@ -90,13 +90,14 @@ theorem mayhem_land_allowed (s : FC) (i : Nat) (card : GO)
     (priority : activeLandPriority s = true) (empty : s.cc.c.ps.s.stack = [])
     (limit : landUses s.cc.c.ps.s.g (landActor R s i) < landsAllowed R s.cc.c.ps.s.g (landActor R s i))
     (hand : findHand s.cc.c.ps.s.g (landActor R s i) i = none)
+    (noAdventure : adventureFor s.cc.c.ps.s.g (landActor R s i) i = false)
     (first : s.cc.c.ps.s.g.objs.find? (fun o =>
       o.p.id == i && o.zone == .graveyard && o.owner == landActor R s i &&
         R.mayhem (graveAbilityName o) == some none && wasDiscardedThisTurn s.cc.c.ps.s.g (landActor R s i) i) = some card)
     (land : R.isLand card.p.name = true) :
     mayLandF R s i = true ∧ landOrigin R s i = .graveyard := by
   have found : findPlayableLand R s.cc.c.ps.s.g (landActor R s i) i = some card := by
-    simp [findPlayableLand, hand, first]
+    simpa [findPlayableLand, hand, noAdventure, Bool.and_assoc] using first
   have zone := List.find?_some first
   simp only [Bool.and_eq_true, beq_iff_eq] at zone
   obtain step | step := mode <;>
