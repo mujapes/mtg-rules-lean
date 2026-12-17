@@ -279,38 +279,58 @@ theorem lastCompletedTurn_sameTurn (queue : List TurnPos) (n player : Nat)
     lastCompletedTurn (withXqT queue n next fs).g player = lastCompletedTurn fs.ps.s.g player := by
   simp [lastCompletedTurn, withXqT, sameTurn, lsTag]
 
-/-- 800.4i: the completed turn query stops finding a departed
-player's actions when normal turn order reaches their missed turn. -/
-theorem lastCompletedTurn_expire (queue : List TurnPos) (n player : Nat) (next : TurnPos) (fs : FS)
-    (newTurn : next.turn ≠ fs.pos.turn)
-    (missed : player ∈ crossedDepartures fs.ps.s.g n fs.pos next) :
+private theorem lastCompletedTurn_expire_for (queue : List TurnPos) (n player : Nat)
+    (next : TurnPos) (fs : FS) (newTurn : next.turn ≠ fs.pos.turn)
+    (missed : player ∈ turnHistoryExpirations fs.ps.s.g n next.active
+      (crossedDepartures fs.ps.s.g n fs.pos next)) :
     lastCompletedTurn (withXqT queue n next fs).g player = [] := by
   let g := fs.ps.s.g
-  let expired := crossedDepartures g n fs.pos next
+  let crossed := crossedDepartures g n fs.pos next
+  let expired := turnHistoryExpirations g n next.active crossed
   have inExpired : player ∈ expired := missed
-  have absent : ∀ row ∈ closedTurnHistory g n fs.pos next expired,
+  have absent : ∀ row ∈ closedTurnHistory g n fs.pos next crossed,
       row.head? ≠ some (Int.ofNat player) := by
     intro row member exactRow
-    unfold closedTurnHistory turnHistoryExpirations at member
+    unfold closedTurnHistory at member
     rcases List.mem_append.mp member with h | h
     · obtain ⟨seat, hseat, rfl⟩ := List.mem_map.mp h
       have same : seat = player := Int.ofNat.inj (Option.some.inj exactRow)
       subst seat
       have kept := (List.mem_filter.mp hseat).2
       simp only [Bool.not_eq_true'] at kept
-      exact (Bool.eq_false_iff.mp kept) (List.contains_iff_mem.mpr (List.mem_append_left _ inExpired))
+      exact (Bool.eq_false_iff.mp kept) (List.contains_iff_mem.mpr inExpired)
     · have kept := (List.mem_filter.mp h).2
       simp only [exactRow, Option.any_some, Bool.not_eq_true'] at kept
       apply (Bool.eq_false_iff.mp kept) ∘ List.contains_iff_mem.mpr
-      exact List.mem_map_of_mem (List.mem_append_right _ (List.mem_append_left _ inExpired))
-  have empty : (closedTurnHistory g n fs.pos next expired).findSome?
+      exact List.mem_map_of_mem (List.mem_append_right _ inExpired)
+  have empty : (closedTurnHistory g n fs.pos next crossed).findSome?
       (completedTurnSlice (withXqT queue n next fs).g.evs player) = none :=
     List.findSome?_eq_none_iff.mpr fun row h => completedTurnSlice_no_match _ _ _ (absent row h)
   have rows : (withXqT queue n next fs).g.ext lastTurnHistoryTag =
-      closedTurnHistory g n fs.pos next expired := by
-    simp [withXqT, newTurn, lastTurnHistoryTag, detainTag, discardReceiptTag, turnResolutionStartTag, g, expired]
+      closedTurnHistory g n fs.pos next crossed := by
+    simp [withXqT, newTurn, lastTurnHistoryTag, detainTag, discardReceiptTag, turnResolutionStartTag, g, crossed]
   rw [lastCompletedTurn, rows, empty]
   rfl
+
+/-- 800.4i: the completed turn query stops finding a departed
+player's actions when normal turn order reaches their missed turn. -/
+theorem lastCompletedTurn_expire (queue : List TurnPos) (n player : Nat) (next : TurnPos) (fs : FS)
+    (newTurn : next.turn ≠ fs.pos.turn)
+    (missed : player ∈ crossedDepartures fs.ps.s.g n fs.pos next) :
+    lastCompletedTurn (withXqT queue n next fs).g player = [] :=
+  lastCompletedTurn_expire_for queue n player next fs newTurn (List.mem_append_left _ missed)
+
+/-- A departed seat in a shared turn format reaches the same deadline
+when its surviving teammates begin their next turn. -/
+theorem lastCompletedTurn_expire_shared (queue : List TurnPos) (n player : Nat) (next : TurnPos) (fs : FS)
+    (newTurn : next.turn ≠ fs.pos.turn) (sharedTurn : teamTurns fs.ps.s.g = true)
+    (seated : player < n) (team : teamOf fs.ps.s.g player = teamOf fs.ps.s.g next.active)
+    (departed : (fs.ps.s.g.pls[player]?).any (·.lost) = true) :
+    lastCompletedTurn (withXqT queue n next fs).g player = [] := by
+  apply lastCompletedTurn_expire_for queue n player next fs newTurn
+  unfold turnHistoryExpirations
+  apply List.mem_append_right
+  simp [sharedTurn, seated, team, departed]
 
 #guard
   let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
