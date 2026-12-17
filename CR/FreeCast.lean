@@ -79,6 +79,22 @@ theorem offer_card_copy_valid (g offered : Game) (player source : Nat)
       rfl valid.1 valid.2
     rwa [untouched] at completed
 
+/-- 707.12a: every source yields a separate casting permission and copy.
+A source that cannot be copied skips only that offer. -/
+def offerFreeCardCopies (g : Game) (player : Nat) (sources : List Nat) : Game :=
+  sources.foldl (fun state source => (offerFreeCardCopy state player source).getD state) g
+
+theorem offer_card_copies_valid (player : Nat) (sources : List Nat) (g : Game)
+    (valid : Valid12 g) : Valid12 (offerFreeCardCopies g player sources) := by
+  induction sources generalizing g with
+  | nil => exact valid
+  | cons source rest next =>
+    unfold offerFreeCardCopies
+    rw [List.foldl_cons]
+    cases created : offerFreeCardCopy g player source with
+    | none => exact next g valid
+    | some offered => exact next offered (offer_card_copy_valid g offered player source valid created)
+
 private def splitCopyExample : Game :=
   let left : SB.Perm :=
     { id := 0, ctrl := 0, tough := 0, damage := 0, dt := false, legend := false, name := 11 }
@@ -95,6 +111,40 @@ example :
         ((copy.showAlt 1).p.name, (copy.showAlt 2).p.name, copy.zone, copy.copy))) =
       some (11, 12, .exile, true) := by
   rfl
+
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let board := { splitCopyExample with pls := [player, player] }
+  let offered := offerFreeCardCopies board 0 [0, 0]
+  let ps : PS := { s := { g := { offered with faceCh := fun id => if id == 1 then 1 else 2 } },
+                   active := 0, holder := 0, passes := 0 }
+  let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps, pools := [{}, {}] } } }
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
+      cost := fun _ => { colored := {}, generic := 5 }, sorc := fun _ => true
+      ab := fun _ => [], mab := fun _ => [], main := true }
+  let step := lstep rules (fun _ => none) (fun _ => none)
+    (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) {} false
+  let first := step start (.castC 1 0 0 [])
+  let second := step first (.castC 2 0 0 [])
+  let close := step first (.m .pass)
+  let onlyRight := step start (.castC 2 0 0 [])
+  let closeRight := step onlyRight (.m .pass)
+  let firstGame := first.cc.c.ps.s.g
+  let secondGame := second.cc.c.ps.s.g
+  let closedGame := close.cc.c.ps.s.g
+  first.cc.c.ps.s.stack == [(3, 0)] &&
+    (objById firstGame 3).any (fun o => o.zone == .stack && o.p.name == 11 && o.copy) &&
+    freeFor firstGame 0 2 &&
+    (objById firstGame 2).any (fun o => o.zone == .exile && o.copy) &&
+    second.cc.c.ps.s.stack == [(4, 0), (3, 0)] &&
+    (objById secondGame 4).any (fun o => o.zone == .stack && o.p.name == 12 && o.copy) &&
+    closedGame.fcast.isEmpty && (objById closedGame 2).isNone &&
+    (objById closedGame 0).any (fun o => o.zone == .exile && !o.copy) &&
+    close.cc.c.ps.s.stack == [(3, 0)] &&
+    freeFor onlyRight.cc.c.ps.s.g 0 1 &&
+    (objById closeRight.cc.c.ps.s.g 1).isNone &&
+    (objById closeRight.cc.c.ps.s.g 3).any (fun o => o.zone == .stack && o.p.name == 12 && o.copy)
 
 /-! ## core casting -/
 

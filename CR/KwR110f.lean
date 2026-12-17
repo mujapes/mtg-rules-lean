@@ -31,10 +31,12 @@ theorem token_ceases (V : SB.G) (g : Game) (o : GO) (ho : o ∈ g.objs) (ht : o.
 
 theorem copy_ceases_step (V : SB.G) (g : Game) (o : GO) (ho : o ∈ g.objs) (hc : o.copy = true)
     (hs : o.zone ≠ .stack) (hz : o.zone ≠ .battlefield) (hp : o.zone ≠ .phased)
-    (unlinked : o.prepareSource = none) :
+    (unlinked : o.prepareSource = none)
+    (closed : (bfView g).pendingCastCopies.contains o.p.id = false)
+    (closedView : V.pendingCastCopies.contains o.p.id = false) :
     Gm.applies g = true ∧ act V o = none := by
   have hc' : ceases o = true := by simp [ceases, hc, hz, hp, hs]
   have hb : onBf o = false := by simp [onBf, hz]
-  exact ⟨applies_of g o ho (by simpa [ceasesOn_unlinked, unlinked] using hc'),
-    act_gone V o hb (by simpa [ceasesOn_unlinked, unlinked] using hc')⟩
+  exact ⟨applies_of g o ho (by rw [ceasesOn_unlinked _ _ unlinked closed]; exact hc'),
+    act_gone V o hb (by rw [ceasesOn_unlinked _ _ unlinked closedView]; exact hc')⟩
 end CR.KwR110f

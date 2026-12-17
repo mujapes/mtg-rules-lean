@@ -3803,7 +3803,7 @@ theorem namesMatch_equivalent (g : Game) (a b : Nat) (an : a ≠ 0) (bn : b ≠ 
   simp [namesMatch, SB.sameNmVia, an, bn, equal]
 
 /-- R7: the SBA view without the rows (sbaE reads it; bfView adds the rows' decisions) -/
-def bfView0 (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, nameClass := nameClass g, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := allAttackedBattleIds g, partDest := partDestOf g, team := teamOf g, worldInRange := battlefieldPermanentInRange g }   -- W1b
+def bfView0 (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, nameClass := nameClass g, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := allAttackedBattleIds g, partDest := partDestOf g, team := teamOf g, worldInRange := battlefieldPermanentInRange g, pendingCastCopies := g.fcast.map (·.2.1) }   -- W1b
 
 def preparedDesignation : SB.Desig := .other 7233
 
@@ -3817,17 +3817,26 @@ def ceases (o : GO) : Bool :=
   (o.token && o.zone != .battlefield && o.zone != .phased) || (o.copy && o.zone != .stack && o.zone != .battlefield && o.zone != .phased)   -- 702.26d (R32): phased-out tokens and copies continue to exist
 
 /-- 723.3c: an exiled prepare copy survives while its linked permanent
-remains on the battlefield with the prepared designation. -/
+remains on the battlefield with the prepared designation. A card copy
+offered within a resolution also survives while its cast permission is pending. -/
 def ceasesOn (V : G) (o : GO) : Bool :=
-  ceases o && !o.prepareSource.any (fun source =>
-    V.bf.any (fun p => p.id == source && p.des.contains preparedDesignation))
+  ceases o && !(o.prepareSource.any (fun source =>
+    V.bf.any (fun p => p.id == source && p.des.contains preparedDesignation)) ||
+    (o.copy && !o.token && V.pendingCastCopies.contains o.p.id))
 
 @[simp] theorem ceasesOn_token (V : G) (o : GO) (token : o.token = true) : ceasesOn V o = ceases o := by
   simp [ceasesOn, GO.prepareSource, token]
 
-theorem ceasesOn_unlinked (V : G) (o : GO) (unlinked : o.prepareSource = none) :
+theorem ceasesOn_unlinked (V : G) (o : GO) (unlinked : o.prepareSource = none)
+    (closed : V.pendingCastCopies.contains o.p.id = false) :
     ceasesOn V o = ceases o := by
-  simp [ceasesOn, unlinked]
+  have missing : o.p.id ∉ V.pendingCastCopies := by simpa using closed
+  simp [ceasesOn, unlinked, missing]
+
+theorem ceasesOn_pending_copy (V : G) (o : GO) (copy : o.copy = true) (card : o.token = false)
+    (pending : V.pendingCastCopies.contains o.p.id = true) : ceasesOn V o = false := by
+  have listed : o.p.id ∈ V.pendingCastCopies := by simpa using pending
+  simp [ceasesOn, copy, card, listed]
 
 /-- a death can be replaced to exile, hand or library; anything else stays the graveyard -/
 def deathZ : Zone → Zone
@@ -3915,7 +3924,7 @@ def doutOf (g : Game) (i : Nat) : Nat :=
   | some o => outCode g (sbaE g o)
   | none => 0
 
-def bfViewB (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, nameClass := nameClass g, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := allAttackedBattleIds g, partDest := partDestOf g, team := teamOf g, worldInRange := battlefieldPermanentInRange g, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
+def bfViewB (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, nameClass := nameClass g, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := allAttackedBattleIds g, partDest := partDestOf g, team := teamOf g, worldInRange := battlefieldPermanentInRange g, pendingCastCopies := g.fcast.map (·.2.1), nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
 
 /-- R7 (614.6 on 704): the zone an SBA death goes to: a row's destination if it is a zone a card can be
 put into from the battlefield by a death (graveyard, exile, hand, library, command), else the death zone

@@ -163,6 +163,7 @@ structure G where
   team : Nat → Nat := id   -- 102.3: seats on the same team share this identifier
   nameClass : Nat → Nat := id  -- 201.3: canonical code of an interchangeable name
   worldInRange : Nat → Perm → Bool := fun _ _ => true  -- 801.12: other world permanent is in range
+  pendingCastCopies : List Nat := []  -- 608.2g: offers still waiting in the casting window
 
 /-- 704.5j order: `a` is kept in preference to `b` -/
 def before (g : G) (a b : Perm) : Bool :=
