@@ -344,17 +344,42 @@ def gameOver (n : Nat) (s : FC) : Bool :=
   EffWinLose.globalDraw s.cc.c.ps.s.g ||
     (decide (2 ≤ n) && (decide ((alive n s.cc.c.ps.s.g).length ≤ 1) || teamOver n s.cc.c.ps.s.g))
 
-/-- 800.4a: the player holding priority or the active player has left the game -/
-def out (s : FC) : Bool := !inGame s.cc.c.ps.s.g s.cc.c.ps.holder || !inGame s.cc.c.ps.s.g s.pos.active
+/-- Only a departed priority holder forces a pass. A turn whose active
+player left can still have priority windows for living players. -/
+def out (s : FC) : Bool := !inGame s.cc.c.ps.s.g s.cc.c.ps.holder
 
 /-- the whole flow, stopping when the game is over -/
 def gstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
   if gameOver R.table.n s then s
-  -- 800.4a: a player who has left the game makes no choices: on their turn or with their
-  -- priority, the only thing that happens is a pass
+  -- 800.4j: the remaining players can act on a turn whose active player
+  -- left. A departed holder cannot make a choice.
   else if out s then fcstep R ctr cpy dest tgt legal X a s (.m .pass)
   else fcstepF R ctr cpy dest tgt legal X a s i   -- R96 (bundle B1): casts and land plays go through the choice of the card's set of characteristics (CR/FaceStep)
+
+/-- 800.4j: a living priority holder retains the ordinary input path
+even when the player whose turn it is has left. -/
+theorem live_holder_after_departure (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
+    (playing : gameOver R.table.n s = false) (holder : inGame s.cc.c.ps.s.g s.cc.c.ps.holder = true) :
+    gstep R ctr cpy dest tgt legal X a s i = fcstepF R ctr cpy dest tgt legal X a s i := by
+  simp [gstep, out, playing, holder]
+
+#guard
+  let living : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let lost := { living with lost := true }
+  let card : SB.Perm :=
+    { id := 0, name := 1, ctrl := 1, tough := 0, damage := 0, dt := false, legend := false,
+      ctype := 2 ^ SB.CT.instant }
+  let g : Game := { objs := [{ zone := .hand, owner := 1, p := card }], pls := [lost, living, living], fresh := 1 }
+  let ps : PS := { s := { g := g }, active := 0, holder := 1, passes := 0 }
+  let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps, pools := [{}, {}, {}] } } }
+  let rules : Rules :=
+    { table := ⟨3, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := fun _ => ⟨{}, 0, 0, {}⟩, sorc := fun _ => false,
+      ab := fun _ => [], mab := fun _ => [], main := true }
+  let after := gstep rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+    (fun _ => []) (fun _ _ => true) {} false start (.m (.cast 1 0))
+  after.pos.active == 0 && after.cc.c.ps.s.stack == [(1, 0)] && after.cc.c.ps.holder == 1
 
 def grun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
