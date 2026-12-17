@@ -2305,7 +2305,7 @@ rule	class	status	theorem	needs	note
 702.156a	behaviour	proved	KwCtrLoop.ravenous_enters		
 702.157	heading	open			cited only in module header KwSquadOffspring
 702.157a	behaviour	proved	KwSquadOffspring.squad_zero		
-702.157b	behaviour	proved-guarded	KwR100a.opt_offered; KwAddPaid.add_mark; KwSquadOffspring.squad_fresh	BK/702.157-Squad	The ordinary cast can pay each printed squad instance repeatedly at its own cost index. Each configured squad trigger reads only its linked index and makes one copy per payment.
+702.157b	behaviour	proved-guarded	KwR100a.opt_offered; KwAddPaid.add_mark; KwSquadOffspring.paid_entry_trigger_matches_own_index; KwSquadOffspring.squad_fresh	BK/702.157-Squad	Each printed squad instance can be paid repeatedly at its own cost index. The registered entry trigger checks only its own payments and creates the corresponding number of copies.
 702.158	heading	open			cited only in module header KwSector
 702.158a	behaviour	partial	GameWin.syncSiegePending_sector; KwSector.refreshSectors_other	BK/702.158-SpaceSculptor	The priority check reads the space sculptor keyword and assigns sectors using the controllers’ recorded choices. Registration of printed cards remains a card-data input.
 702.158b	behaviour	partial	KwSector.assign_only_bf; KwSector.assign_keeps; GameWin.prioritySectors_retain; Gm.finishFirstMove_lki_battlefield; Gm.phaseOut_records_last_abilities	BK/702.158-SpaceSculptor	Sector designations survive qualifying abilities on the local stack and other active Grand Melee stacks. Battlefield moves, state-based departures, and phasing out capture the source’s current parameterized abilities, including continuous grants and removals. Copied ability identities still need broader coverage.
@@ -2384,7 +2384,7 @@ rule	class	status	theorem	needs	note
 702.174m	behaviour	proved	CovW2_K22.gift_targets	BK/702.174-Gift	cited only in module header KwAddLoop | W2: proved
 702.175	heading	open			cited only in module header KwSquadOffspring
 702.175a	behaviour	proved	KwSquadOffspring.off_unpaid		
-702.175b	behaviour	proved	CovSweep_Cast.offspring_separate		SWEEP: proved on the machine (CovSweep_Cast.offspring_separate)
+702.175b	behaviour	proved	CovSweep_Cast.offspring_separate; KwSquadOffspring.paid_entry_trigger_matches_own_index		Each registered offspring instance checks its own payment at entry and creates its own 1/1 token copy if paid.
 702.176	heading	open			cited only in module header KwImpendingLoop
 702.176a	behaviour	proved	HookResolveP3.gpass_imp		
 702.177	heading	open			cited only in module header KwExhaust
