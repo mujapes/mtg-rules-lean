@@ -100,7 +100,9 @@ example :
       out := [(2, true)] }
     let game := enterPDN X ⟨1, 0, .untap⟩ initial
     game.tback.any (·.1 == 2) = true := by
-  simp [enterPDN, untapPermanents, dnEnter, dnTf, phStep, phEnd, phaseEvent, phaseIn, phaseOut,
+  simp [enterPDN, untapPermanents, dnEnter, dnTf, phasePrepare, PrepareOne.ensureCopy,
+    PrepareOne.preparedPermanent, PrepareOne.sourceOf, GO.prepareSource, PrepareOne.designation,
+    Option.filter, phStep, phEnd, phaseEvent, phaseIn, phaseOut,
     goingOut, comingIn, optionalUntapExample, phaseReturnDue, phaseReturnSeat, phUntil, phUntilTag,
     findBf, onBf, phz, attachedOut, faceTurnPermitted, downNow, faceTurnForbidden, faceTurnRestrictionTag, isMeldObject, Lay.meld, flipT]
 
@@ -152,5 +154,18 @@ stays as it is -/
 theorem untap_replaced (ap : Nat) (g : Game) (o : GO) (hr : ReplGame.replG (phStep ap g) (.tap o.p.id false) = none) :
     untapIn (phStep ap g) ap o = o := by
   simp [untapIn, hr]
+
+#guard
+  let body : SB.Perm :=
+    { id := 1, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false, name := 10,
+      des := [PrepareOne.designation] }
+  let inset := { body with name := 11, des := [] }
+  let source : GO := { zone := .phased, p := body, lay := Lay.prepare, alt := [inset] }
+  let initial : Game := { objs := [source], out := [(1, true)], fresh := 2, pls := [] }
+  let untap := enterPDN {} ⟨1, 0, .untap⟩
+  let returned := untap initial
+  let following := untap returned
+  (findBf returned 1).isSome && returned.fresh == 3 && following.fresh == 3 &&
+    (objById returned 2).any (fun o => o.prepareSource == some 1 && o.p.name == 11)
 
 end CR.PhasingLoop

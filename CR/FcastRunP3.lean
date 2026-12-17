@@ -135,7 +135,8 @@ theorem entW_fr (R : Rules) (X : RCtx) (hX : DrawNG P X) (p : TurnPos) (s : WG) 
       rw [show (tbaG R p (loreG p (enterPDN X p s.g))).fcast = (loreG p (enterPDN X p s.g)).fcast by unfold tbaG; split <;> rfl]
       rw [show (loreG p (enterPDN X p s.g)).fcast = (enterPDN X p s.g).fcast by unfold loreG; split <;> rfl]
       unfold enterPDN; split
-      · unfold dnEnter; split <;> rfl
+      · unfold dnEnter
+        split <;> simp only [untapPermanents, dnTf, phasePrepare_frame (·.fcast) (fun _ _ _ => rfl)] <;> rfl
       · show (enter p s.g).fcast = s.g.fcast; unfold enter; split <;> first | rfl | (simp only [drawG]; split <;> rfl)
 
 

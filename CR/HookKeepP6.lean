@@ -32,10 +32,15 @@ theorem entW_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (hT : TbaHK R) (p : TurnP
         unfold enterPDN; split
         · rename_i isUntap
           let phased := phStep p.active s.g
-          let changed := dnEnter X p phased
+          let copies := phasePrepare s.g.out phased
+          let changed := dnEnter X p copies
+          have prepare : XE phased copies := by
+            exact ⟨phasePrepare_frame (·.entH) (fun _ _ _ => rfl) _ _,
+              phasePrepare_frame (·.entJ) (fun _ _ _ => rfl) _ _,
+              congrFun (phasePrepare_frame (·.ext) (fun _ _ _ => rfl) _ _) _⟩
           have phase : XE s.g phased := by
             exact ⟨rfl, rfl, rfl⟩
-          have night : HK phased changed := by
+          have night : HK copies changed := by
             simp only [changed, dnEnter, isUntap, ite_true]
             refine ⟨rfl, rfl, ?_⟩
             rw [dnTf_ext_other _ _ _ _ (show KwSneak.sneakTgtTag ≠ StickerTrace.tag by decide)]
@@ -43,7 +48,7 @@ theorem entW_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (hT : TbaHK R) (p : TurnP
           have untap : XE changed (untapPermanents p.active changed) := by
             refine ⟨rfl, rfl, ?_⟩
             simp [untapPermanents, show KwSneak.sneakTgtTag ≠ exertTag by decide]
-          exact (phase.hk.trans night).trans untap.hk
+          exact ((phase.hk.trans prepare.hk).trans night).trans untap.hk
         · apply XE.hk
           unfold enter
           split <;> first | exact ⟨rfl, rfl, rfl⟩ | (unfold drawG; split <;> first | exact ⟨rfl, rfl, rfl⟩ | (unfold drawEvG; split <;> exact ⟨rfl, rfl, rfl⟩))

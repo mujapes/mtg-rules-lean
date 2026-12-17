@@ -521,10 +521,64 @@ any other step: nothing. R37: with a new timestamp and the face data (dnTf) -/
 def dnEnter (X : RCtx) (p : TurnPos) (g : Game) : Game :=
   if p.step = .untap then dnTf X (X.dnFlipL X.dnNow g) g else g
 
+def prepareSpellProfile (g : Game) (o : GO) : Option SB.Perm :=
+  let (layout, profile) := CR.CovW1_K11.insetNow g o
+  if layout == Lay.prepare then profile else none
+
+/-- 723.3c: check the objects recorded as phased out before the untap.
+Only those that returned and still have prepared can create a copy. -/
+def phasePrepare (returning : List (Nat × Bool)) (g : Game) : Game :=
+  returning.foldl (fun state entry => PrepareOne.ensureCopy prepareSpellProfile state entry.1) g
+
+theorem phasePrepare_frame {α : Type} (read : Game → α)
+    (append : ∀ (g : Game) (o : GO) (fresh : Nat),
+      read { g with objs := g.objs ++ [o], fresh } = read g)
+    (returning : List (Nat × Bool)) (g : Game) :
+    read (phasePrepare returning g) = read g := by
+  induction returning generalizing g with
+  | nil => rfl
+  | cons entry rest ih =>
+    change read (phasePrepare rest (PrepareOne.ensureCopy prepareSpellProfile g entry.1)) = read g
+    rw [ih]
+    rcases PrepareOne.ensureCopy_cases prepareSpellProfile g entry.1 with same | ⟨_, _, _, same⟩
+    · rw [same]
+    · rw [same, append]
+
+private theorem phasePrepare_one_ok (id : Nat) (c : CS) (h : Inv c)
+    (h6 : Valid₆ c.ps.s) :
+    let copied := setGame (PrepareOne.ensureCopy prepareSpellProfile c.ps.s.g id) c
+    Inv copied ∧ Valid₆ copied.ps.s := by
+  let effect := EffI.prepareCopy id prepareSpellProfile
+  change Inv (setGame (effect.run c.ps.s.g) c) ∧ Valid₆ (setGame (effect.run c.ps.s.g) c).ps.s
+  refine ⟨⟨effect.valid _ h.1, ⟨?_, CR.GameValidStack.EffI.valid5 effect _ h.2.1.2.1, h.2.1.2.2⟩, ?_⟩, ?_⟩
+  · intro entry present spell
+    obtain ⟨source, member, identity, zone⟩ := h.2.1.1 entry present spell
+    exact ⟨source, PrepareOne.ensureCopy_mem _ _ _ _ member, identity, zone⟩
+  · intro o member token
+    rcases PrepareOne.ensureCopy_cases prepareSpellProfile c.ps.s.g id with same | ⟨source, inset, _, same⟩
+    · exact h.2.2 o (by simpa only [effect, setGame, EffI.run, same] using member) token
+    · simp only [effect, setGame, EffI.run, same, List.mem_append, List.mem_singleton] at member
+      rcases member with old | rfl
+      · exact h.2.2 o old token
+      · simp [PrepareOne.copyObject] at token
+  · exact v6_of_back c.ps.s _ (CR.GameValidStack.EffI.back effect _) (fun _ present _ => present) h6
+
+theorem phasePrepare_ok (returning : List (Nat × Bool)) (c : CS) (h : Inv c)
+    (h6 : Valid₆ c.ps.s) :
+    let copied := setGame (phasePrepare returning c.ps.s.g) c
+    Inv copied ∧ Valid₆ copied.ps.s := by
+  induction returning generalizing c with
+  | nil => exact ⟨h, h6⟩
+  | cons entry rest ih =>
+    let copied := setGame (PrepareOne.ensureCopy prepareSpellProfile c.ps.s.g entry.1) c
+    have first := phasePrepare_one_ok entry.1 c h h6
+    exact ih copied first.1 first.2
+
 /-- 502.1–3: phase, apply the current day/night designation, then
 untap. Untap eligibility therefore sees the active face. -/
 def enterPDN (X : RCtx) (p : TurnPos) (g : Game) : Game :=
-  if p.step = .untap then untapPermanents p.active (dnEnter X p (phStep p.active g))
+  if p.step = .untap then
+    untapPermanents p.active (dnEnter X p (phasePrepare g.out (phStep p.active g)))
   else enter p g
 
 theorem enterPDN_other (X : RCtx) (p : TurnPos) (g : Game) (other : p.step ≠ .untap) :
@@ -652,8 +706,10 @@ theorem enterPDN_ok (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆
   split
   · let phased := setGame (phStep p.active c.ps.s.g) c
     have first := phStep_ok p.active c h h6
-    let face := setGame (dnEnter X p phased.ps.s.g) phased
-    have second := dnEnter_ok X p phased first.1 first.2
+    let copied := setGame (phasePrepare c.ps.s.g.out phased.ps.s.g) phased
+    have copies := phasePrepare_ok c.ps.s.g.out phased first.1 first.2
+    let face := setGame (dnEnter X p copied.ps.s.g) copied
+    have second := dnEnter_ok X p copied copies.1 copies.2
     exact untapPermanents_ok p.active face second.1 second.2
   · exact enter_ok p c h h6
 

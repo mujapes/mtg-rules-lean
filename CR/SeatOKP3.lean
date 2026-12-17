@@ -60,6 +60,14 @@ theorem tbaG_seats {n : Nat} (R : Rules) (p : TurnPos) (g : Game) (h : Seats n g
     rw [((R.tba).hh p.active g o).2.2.2.1, ((R.tba).hh p.active g o).2.2.2.2]; exact h o hm
   · exact h
 
+theorem phasePrepare_seats {n : Nat} (returning : List (Nat × Bool)) (g : Game)
+    (h : Seats n g) : Seats n (phasePrepare returning g) := by
+  induction returning generalizing g with
+  | nil => exact h
+  | cons entry rest ih =>
+    apply ih
+    exact EffI.run_seats (.prepareCopy entry.1 _) g trivial h
+
 theorem entW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : TurnPos) (s : WG) (h : Seats n s.g) :
     Seats n (entW R X p s).g := by
   show Seats n (entW0 R X p s).g
@@ -74,7 +82,7 @@ theorem entW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : TurnP
       · rename_i isUntap
         apply untapPermanents_seats
         simp only [dnEnter, isUntap, ite_true]
-        exact dnTf_seats X _ _ (phStep_seats _ _ h)
+        exact dnTf_seats X _ _ (phasePrepare_seats _ _ (phStep_seats _ _ h))
       · exact enter_seats p s.g h
 
 

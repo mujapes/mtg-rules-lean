@@ -278,11 +278,11 @@ theorem has_prepare_always (g : Game) (o : GO) (k : Nat) (hl : o.lay = Lay.prepa
 /-- 723.2a: select the inset characteristics independently of the
 characteristics currently displayed by the preparation card. -/
 def prepareProfile (g : Game) (o : GO) : Option SB.Perm :=
-  insetProfile Lay.prepare g o
+  prepareSpellProfile g o
 
 theorem prepareProfile_faceUp (g : Game) (o : GO) (layout : (CR.CovW1_K11.insetNow g o).1 = Lay.prepare) :
     prepareProfile g o = (CR.CovW1_K11.insetNow g o).2 := by
-  simp [prepareProfile, insetProfile, layout]
+  simp [prepareProfile, prepareSpellProfile, layout]
 
 def preparedDesignation : SB.Desig := CR.PrepareOne.designation
 

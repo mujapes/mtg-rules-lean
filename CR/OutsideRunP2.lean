@@ -115,7 +115,8 @@ theorem entW_or (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : OR s (entW R X p
       rw [show (tbaG R p (loreG p (enterPDN X p s.g))).outside = (loreG p (enterPDN X p s.g)).outside by unfold tbaG; split <;> rfl]
       rw [show (loreG p (enterPDN X p s.g)).outside = (enterPDN X p s.g).outside by unfold loreG; split <;> rfl]
       unfold enterPDN; split
-      · unfold dnEnter; split <;> rfl
+      · unfold dnEnter
+        split <;> simp only [untapPermanents, dnTf, phasePrepare_frame (·.outside) (fun _ _ _ => rfl)] <;> rfl
       · show (enter p s.g).outside = s.g.outside; unfold enter; split <;> first | rfl | (simp only [drawG]; split <;> rfl)
 
 
