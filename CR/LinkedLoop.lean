@@ -33,6 +33,69 @@ def useChosen (o : Nat) (p : Linked.Pair) (k : Nat → EffI) : EffI :=
   .look (fun g => (refsG o p g).length) (fun n => if n = 0 then .prims 0 [] else
     .look (fun g => ((refsG o p g).getLast?).getD 0) k)
 
+def linkedBattlefieldArrival (card start : Nat) (g : Game) : Option Nat :=
+  (g.evs.drop start).findSome? fun
+    | .zone old arrived _ .battlefield =>
+      if old == card && (findBf g arrived).isSome then some arrived else none
+    | _ => none
+
+private def recordSourceLinks (source slot : Nat) (ids : List Nat) (g : Game) : Game :=
+  { g with links := ids.foldl (fun links id => Linked.record links id (.printed slot) source) g.links }
+
+private def withSourceLinks (source slot : Nat) (cursor : Game → Nat)
+    (arrivals : Nat → Game → List Nat) (effect : EffI) : EffI :=
+  .look cursor fun start => .seq effect
+    (.book (fun g => recordSourceLinks source slot (arrivals start g) g)
+      (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
+
+/-- 607.1d: a permanent put onto the battlefield by a linked ability
+records the source's identity in its designated printed pair. -/
+def moveWithSourceLink (card source slot : Nat) : EffI :=
+  withSourceLinks source slot (fun g => g.evs.length)
+    (fun start g => (linkedBattlefieldArrival card start g).toList) (.move card .battlefield)
+
+private def linkedTokenArrivals (start : Nat) (g : Game) : List Nat :=
+  (g.evs.drop start).filterMap fun
+    | .created id => if (findBf g id).any (·.token) then some id else none
+    | _ => none
+
+/-- Every token actually created by the instruction, including tokens
+added by a replacement, receives the link to its source. -/
+def tokenWithSourceLinks (source slot : Nat) (profile : SB.Perm) : EffI :=
+  withSourceLinks source slot (fun g => g.evs.length) linkedTokenArrivals (.token profile)
+
+private def linkedEmblemArrival (player id : Nat) (g : Game) : List Nat :=
+  if id < g.fresh && (objById g id).any (fun o => o.emblem && o.zone == .command && o.owner == player)
+  then [id] else []
+
+def emblemWithSourceLink (source slot player : Nat) : EffI :=
+  withSourceLinks source slot Game.fresh (linkedEmblemArrival player) (.emblem player)
+
+/-- The entrant's linked ability reads the configured pair of the
+specific source that created it or put it onto the battlefield. -/
+def useSourceChoice (entrant linkSlot : Nat) (sourcePair : Linked.Pair) (use : Nat → EffI) : EffI :=
+  useChosen entrant (.printed linkSlot) fun source => useChosen source sourcePair use
+
+theorem moveWithSourceLink_redirected (card source slot : Nat) (g : Game)
+    (noArrival : linkedBattlefieldArrival card g.evs.length
+      ((ReplGame.replT (.move card .battlefield)).run g) = none) :
+    (ReplGame.replT (moveWithSourceLink card source slot)).run g =
+      (ReplGame.replT (.move card .battlefield)).run g := by
+  let after := (ReplGame.replT (.move card .battlefield)).run g
+  change recordSourceLinks source slot (linkedBattlefieldArrival card g.evs.length after).toList after = after
+  rw [noArrival]
+  rfl
+
+theorem moveWithSourceLink_arrived (card source slot entered : Nat) (g : Game)
+    (arrival : linkedBattlefieldArrival card g.evs.length
+      ((ReplGame.replT (.move card .battlefield)).run g) = some entered) :
+    (ReplGame.replT (moveWithSourceLink card source slot)).run g =
+      (record entered (.printed slot) source).run (ReplGame.replT (.move card .battlefield) |>.run g) := by
+  let after := (ReplGame.replT (.move card .battlefield)).run g
+  change recordSourceLinks source slot (linkedBattlefieldArrival card g.evs.length after).toList after = _
+  rw [arrival]
+  rfl
+
 /-- 607.2e: read a piece of information once, during the first linked
 ability's resolution, and record it for its partner. -/
 def note (o : Nat) (p : Linked.Pair) (read : Game → Nat) : EffI :=
@@ -197,6 +260,24 @@ private def linkedEntryFixture : Game :=
     objs := anchorEntryExample.objs ++ [{ zone := .graveyard, p := p }]
     fresh := 2 }
 
+#guard
+  let p : SB.Perm :=
+    { id := 1, ctrl := 0, name := 2, tough := 2, damage := 0,
+      dt := false, legend := false, creatureOrBattle := true }
+  let g := (record 1 (.printed 4) 5).run linkedEntryFixture
+  let move := (ReplGame.replT (moveWithSourceLink 0 1 3)).run g
+  let token := (ReplGame.replT (tokenWithSourceLinks 1 3 p)).run g
+  let emblem := (ReplGame.replT (emblemWithSourceLink 1 3 0)).run g
+  let denied := { g with ext := fun tag => if tag == ReplGame.rTag then
+    [[-1, 0, 6, 0, ReplGame.zc .hand, ReplGame.zc .battlefield, 11, 0, 0, -1, 0]]
+    else [] }
+  let blocked := (ReplGame.replT (moveWithSourceLink 0 1 3)).run denied
+  let use := useSourceChoice 2 3 (.printed 4) fun amount => .prims 1 [.life 0 (Int.ofNat amount)]
+  refsG 2 (.printed 3) move == [1] && refsG 2 (.printed 3) token == [1] &&
+    refsG 2 (.printed 3) emblem == [1] && (refsG 2 (.printed 3) blocked).isEmpty &&
+    [(use.run move).pls[0]?.map (·.life), (use.run token).pls[0]?.map (·.life),
+      (use.run emblem).pls[0]?.map (·.life)] == [some 25, some 25, some 25]
+
 private def graveyardEntryCard (card : GO) : Bool := card.zone == .graveyard
 
 theorem entry_replacement_exile_link :
@@ -299,6 +380,45 @@ theorem refers_after_record (o : Nat) (p : Linked.Pair) (v : Nat) (g : Game) :
     refsG o p ((record o p v).run g) = refsG o p g ++ [v] := Linked.refs_record _ _ _ _
 
 /-- 607.1/607.4: a record of another pair of the same object is not seen -/
+private theorem recordSourceLinks_refs (source slot recipient : Nat) (ids : List Nat) (g : Game) :
+    refsG recipient (.printed slot) (recordSourceLinks source slot ids g) =
+      refsG recipient (.printed slot) g ++ ((ids.filter (· == recipient)).map fun _ => source) := by
+  induction ids generalizing g with
+  | nil => simp [recordSourceLinks]
+  | cons id rest ih =>
+    change refsG recipient (.printed slot)
+      (recordSourceLinks source slot rest ((record id (.printed slot) source).run g)) = _
+    rw [ih]
+    by_cases same : id = recipient
+    · subst id
+      simp [refers_after_record, List.append_assoc]
+    · have other : refsG recipient (.printed slot) ((record id (.printed slot) source).run g) =
+          refsG recipient (.printed slot) g := Linked.other_object g.links recipient id _ _ _ same
+      simp [same, other]
+
+theorem tokenWithSourceLinks_refs (source slot recipient : Nat) (profile : SB.Perm) (g : Game) :
+    let after := (ReplGame.replT (.token profile)).run g
+    refsG recipient (.printed slot) ((ReplGame.replT (tokenWithSourceLinks source slot profile)).run g) =
+      refsG recipient (.printed slot) after ++
+        (((linkedTokenArrivals g.evs.length after).filter (· == recipient)).map fun _ => source) :=
+  recordSourceLinks_refs source slot recipient _ _
+
+theorem emblemWithSourceLink_refs (source slot player : Nat) (g : Game)
+    (unused : objById g g.fresh = none) :
+    refsG g.fresh (.printed slot) ((ReplGame.replT (emblemWithSourceLink source slot player)).run g) =
+      refsG g.fresh (.printed slot) g ++ [source] := by
+  have found : objById (emblemG g player) g.fresh = some (emblemNew player g.fresh) := by
+    simp [objById, emblemG, emblemNew, List.find?_append, show
+      (g.objs.find? fun o => o.p.id == g.fresh) = none from unused]
+  change refsG g.fresh (.printed slot)
+    (recordSourceLinks source slot (linkedEmblemArrival player g.fresh (emblemG g player))
+      (emblemG g player)) = _
+  have fresh : g.fresh < (emblemG g player).fresh := Nat.lt_succ_self _
+  have arrived : linkedEmblemArrival player g.fresh (emblemG g player) = [g.fresh] := by
+    simp [linkedEmblemArrival, fresh, found, emblemNew]
+  rw [recordSourceLinks_refs, arrived]
+  simp [emblemG, refsG]
+
 theorem other_pair_unseen (o : Nat) (p q : Linked.Pair) (v : Nat) (h : q ≠ p) (g : Game) :
     refsG o q ((record o p v).run g) = refsG o q g := Linked.other_ability g.links o q p v (Ne.symm h)
 
@@ -315,6 +435,13 @@ theorem undefined_nothing (o : Nat) (p : Linked.Pair) (k : Nat → EffI) (g : Ga
 theorem uses_latest (o : Nat) (p : Linked.Pair) (v : Nat) (k : Nat → EffI) (g : Game) :
     (useChosen o p k).run ((record o p v).run g) = (k v).run ((record o p v).run g) := by
   simp [useChosen, EffI.run, refers_after_record]
+
+theorem useSourceChoice_after_record (entrant source linkSlot : Nat)
+    (sourcePair : Linked.Pair) (use : Nat → EffI) (g : Game) :
+    let linked := (record entrant (.printed linkSlot) source).run g
+    (useSourceChoice entrant linkSlot sourcePair use).run linked =
+      (useChosen source sourcePair use).run linked :=
+  uses_latest entrant (.printed linkSlot) source (fun origin => useChosen origin sourcePair use) g
 
 theorem uses_note (o : Nat) (p : Linked.Pair) (read : Game → Nat) (use : Nat → EffI) (g : Game) :
     (useChosen o p use).run ((note o p read).run g) =

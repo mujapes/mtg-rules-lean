@@ -148,19 +148,29 @@ def lastTurnCasts (g : Game) (player : Nat) : List Nat :=
     | .cast id _ caster => if caster == player then some id else none
     | _ => none
 
+def turnEventStart (g : Game) : Nat :=
+  match g.ext turnResolutionStartTag with
+  | [[offset]] => offset.toNat
+  | _ => 0
+
+def turnBegan (g : Game) (active : Nat) : Bool :=
+  (g.evs.drop (turnEventStart g)).any fun
+    | .begin _ player => player == active
+    | _ => false
+
+/-- Seats whose completed-turn history expires at this boundary. -/
+def turnHistoryExpirations (g : Game) (n active : Nat) (missed : List Nat) : List Nat :=
+  missed ++
+    (if teamTurns g then (List.range n).filter (fun seat =>
+      teamOf g seat == teamOf g active && (g.pls[seat]?).any (·.lost)) else [])
+
 private def closedTurnHistory (g : Game) (n : Nat) (previous next : TurnPos)
     (missed : List Nat) : List (List Int) :=
-  let start := match g.ext turnResolutionStartTag with
-    | [[offset]] => offset.toNat
-    | _ => 0
+  let start := turnEventStart g
   let finish := g.evs.length
-  let wasPlayed := (g.evs.drop start).any fun
-    | .begin _ player => player == previous.active
-    | _ => false
-  let completing := if wasPlayed then (List.range n).filter (seatAllowed g previous.active) else []
-  let expired := missed ++
-    (if teamTurns g then (List.range n).filter (fun seat =>
-      teamOf g seat == teamOf g next.active && (g.pls[seat]?).any (·.lost)) else [])
+  let completing := if turnBegan g previous.active then
+    (List.range n).filter (seatAllowed g previous.active) else []
+  let expired := turnHistoryExpirations g n next.active missed
   let fresh := (completing.filter (fun seat => !expired.contains seat)).map fun seat =>
     [Int.ofNat seat, Int.ofNat start, Int.ofNat finish]
   let replaced := (completing ++ expired).map Int.ofNat
@@ -220,6 +230,50 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
     landSeats := if newTurn then [] else s.g.landSeats }
   { s with g := g }
 
+private theorem findCompletedTurn (events : List Event) (player start finish : Nat)
+    (seats : List Nat) (member : player ∈ seats) :
+    (seats.map fun seat => [Int.ofNat seat, Int.ofNat start, Int.ofNat finish]).findSome?
+      (completedTurnSlice events player) = some ((events.drop start).take (finish - start)) := by
+  induction seats with
+  | nil => contradiction
+  | cons seat rest ih =>
+    by_cases same : seat = player
+    · subst seat
+      simp [completedTurnSlice]
+    · have inRest : player ∈ rest := (List.mem_cons.mp member).resolve_left (Ne.symm same)
+      simpa [List.map_cons, List.findSome?_cons, completedTurnSlice, same] using ih inRest
+
+/-- A completed turn records its event interval for the seats that
+shared the turn and whose history is still available. -/
+theorem lastCompletedTurn_records (queue : List TurnPos) (n player : Nat) (next : TurnPos) (fs : FS)
+    (newTurn : next.turn ≠ fs.pos.turn) (played : turnBegan fs.ps.s.g fs.pos.active = true)
+    (seated : player < n) (allowed : seatAllowed fs.ps.s.g fs.pos.active player = true)
+    (available : player ∉ turnHistoryExpirations fs.ps.s.g n next.active
+      (crossedDepartures fs.ps.s.g n fs.pos next)) :
+    lastCompletedTurn (withXqT queue n next fs).g player =
+      fs.ps.s.g.evs.drop (turnEventStart fs.ps.s.g) := by
+  let g := fs.ps.s.g
+  let expired := turnHistoryExpirations g n next.active (crossedDepartures g n fs.pos next)
+  let seats := ((List.range n).filter (seatAllowed g fs.pos.active)).filter (fun seat => !expired.contains seat)
+  have member : player ∈ seats := by
+    simp [seats, seated, allowed, available, expired, g]
+  have found := findCompletedTurn g.evs player (turnEventStart g) g.evs.length seats member
+  have rows : (withXqT queue n next fs).g.ext lastTurnHistoryTag =
+      closedTurnHistory g n fs.pos next (crossedDepartures g n fs.pos next) := by
+    simp [withXqT, newTurn, detainTag, discardReceiptTag, turnResolutionStartTag, g]
+  unfold lastCompletedTurn
+  rw [rows]
+  unfold closedTurnHistory
+  have begun : turnBegan g fs.pos.active = true := played
+  simp only [begun, ite_true, List.findSome?_append]
+  change ((seats.map fun seat =>
+      [Int.ofNat seat, Int.ofNat (turnEventStart g), Int.ofNat g.evs.length]).findSome?
+      (completedTurnSlice g.evs player) |>.or _).getD [] = _
+  rw [show g.evs.length - turnEventStart g = (g.evs.drop (turnEventStart g)).length by simp] at found
+  simp only [List.take_length] at found
+  rw [found]
+  rfl
+
 theorem lastCompletedTurn_sameTurn (queue : List TurnPos) (n player : Nat)
     (next : TurnPos) (fs : FS) (sameTurn : next.turn = fs.pos.turn) :
     lastCompletedTurn (withXqT queue n next fs).g player = lastCompletedTurn fs.ps.s.g player := by
@@ -237,7 +291,7 @@ theorem lastCompletedTurn_expire (queue : List TurnPos) (n player : Nat) (next :
   have absent : ∀ row ∈ closedTurnHistory g n fs.pos next expired,
       row.head? ≠ some (Int.ofNat player) := by
     intro row member exactRow
-    unfold closedTurnHistory at member
+    unfold closedTurnHistory turnHistoryExpirations at member
     rcases List.mem_append.mp member with h | h
     · obtain ⟨seat, hseat, rfl⟩ := List.mem_map.mp h
       have same : seat = player := Int.ofNat.inj (Option.some.inj exactRow)

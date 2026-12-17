@@ -260,6 +260,20 @@ theorem transformWithComponents_ids (can face) (g : Game) (id : Nat) (converted 
     obtain ⟨identity, zone, _, _, _⟩ := mergedTurnObject_kept id converted g o
     simp [identity, zone]
 
+private theorem transformWithComponents_links (can face) (g : Game) (id : Nat)
+    (converted : Bool) : ((transformWithComponents can face id converted).run g).links = g.links := by
+  cases merged : hasTransformComponents g id
+  · rw [transformWithComponents_single can face g id converted merged, tfF_run can face id g converted]
+    unfold tfG
+    split
+    · unfold tfRequest tfApply turnOverG
+      simp only [Bool.not_true, Bool.false_eq_true, ite_false]
+      split <;> rfl
+    · rfl
+  · rw [transformWithComponents_merged can face g id converted merged]
+    simp [transformMergedF, EffI.run, genRun, mergedTurnBook, StickerClock.renew]
+    split <;> rfl
+
 theorem transformWithComponents_down (can face) (g : Game) (id : Nat) (converted : Bool) :
     ((transformWithComponents can face id converted).run g).down = g.down := by
   cases merged : hasTransformComponents g id
@@ -336,6 +350,28 @@ def physicalFaceTurn (can : Game → Nat → Bool) (face : Nat → Bool → Opti
         if merged = 1 then transformWithComponents physicalTurnAllowed face id converted
         else transformPhysicalSingle id converted
     else .prims 0 []
+
+/-- 607.1b: turning a double-faced permanent keeps its printed links
+available under the same identity, regardless of the resulting face. -/
+theorem physicalFaceTurn_printedLinks (can face) (g : Game) (id slot : Nat)
+    (converted : Bool) :
+    Linked.refs ((physicalFaceTurn can face id converted).run g).links id (.printed slot) =
+      Linked.refs g.links id (.printed slot) := by
+  have same : ((physicalFaceTurn can face id converted).run g).links = g.links := by
+    by_cases allowed : (can g id && !(g.out.any (·.1 == id))) = true
+    · cases merged : hasTransformComponents g id
+      · simp only [physicalFaceTurn, allowed, ite_true, EffI.run, merged, Bool.false_eq_true,
+          ite_false, Nat.reduceEqDiff, transformPhysicalSingle, genRun]
+        unfold physicalSingleBook
+        split
+        · unfold StickerClock.renew turnOverG
+          simp only [Bool.not_true, Bool.false_eq_true, ite_false]
+          split <;> rfl
+        · rfl
+      · simpa [physicalFaceTurn, allowed, EffI.run, merged] using
+          transformWithComponents_links physicalTurnAllowed face g id converted
+    · simp [physicalFaceTurn, allowed, EffI.run, runPrims]
+  rw [same]
 
 /-- 712.7: an ordinary card copying a double-faced card cannot turn over.
 The same restriction applies when the instruction says convert. -/
