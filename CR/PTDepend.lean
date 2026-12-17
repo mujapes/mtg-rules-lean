@@ -34,6 +34,7 @@ open CR CR.Gm CR.PTStatic CR.PTLayered CR.PTLock
 abbrev Res := GO → Int × Int
 abbrev Out := List (Nat × Layer × (Int × Int → Int × Int))
 
+deriving instance DecidableEq for CopiedInset
 deriving instance DecidableEq for GO
 
 /-- the table of `r` on the game's objects (data, computed once) -/
