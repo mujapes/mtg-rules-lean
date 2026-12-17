@@ -522,6 +522,15 @@ def commandSetup (c : Cfg) (g : Game) : Game :=
     down := g.down ++ hidden.map (fun o => fdRow o.p.id)
     dlook := g.dlook ++ hidden.map (fun o => (o.owner, o.p.id)) }
 
+/-- 314.5: a selected scheme starts in the command zone owned and
+controlled by the player whose supplementary deck contains it. -/
+theorem commandSetup_scheme_owner (c : Cfg) (g : Game) (o : GO)
+    (present : o ∈ g.objs) (scheme : o.p.ctype.testBit SB.CT.scheme = true)
+    (selected : o.p.id ∈ c.schemes o.owner) (notDungeon : o.p.ctype.testBit SB.CT.dungeon = false) :
+    { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } } ∈ (commandSetup c g).objs := by
+  apply List.mem_map.mpr
+  exact ⟨o, present, by simp [startsInCommand, supplementaryInCommand, scheme, selected, notDungeon]⟩
+
 /-- Move the selected commander from the library to command face up and retain or establish its designation. -/
 def setupCommander (g : Game) (id : Nat) : Game :=
   let moved := moveFirst (fun o => o.p.id == id && o.zone == .library) .command g

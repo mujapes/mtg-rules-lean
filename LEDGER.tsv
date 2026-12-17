@@ -756,7 +756,7 @@ rule	class	status	theorem	needs	note
 311.2	behaviour	proved	HubR111.nontrad_stays	R101 (c) needs plane cards fixed in command zone	R111 hub: would-leave -> stays on EffI.move/first (nontrad_fixed: plane/phenomenon/scheme/vanguard/conspiracy bits); not in view: CommandCards.cmd_not_in_view
 311.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 311.4	behaviour	partial	CR.CovW2c_K23.command_activation; CR.CovW2c_K23.command_activation_hidden; CovW4_K34.up_functions	B3	Face-up command-zone sources can activate supported abilities through the normal activation path. Trigger collection recognizes command-zone sources. Static effect coverage and additional command-zone costs remain open.
-311.5	behaviour	open		B3	
+311.5	behaviour	partial	CZDeck.planarController_active; CZDeck.planarController_next; CZDeck.faceUpPlanarObject_controller; CZDeck.communalPlanarObject_owner	B3	The Planechase transition assigns the face-up plane to the current planar controller. The live active seat normally controls it, and the next live seat can take over after departure. Ordering inside turn transitions and team-specific cases remain open.
 311.6	behaviour	partial	CZDeck.renewPlanarAt_run; CZDeck.planeswalkingEffect_run; CZDeck.phenomenonWalk_ok	B3	Both resolved planeswalking and automatic phenomenon departure give the plane a new command-zone identity before it goes to the bottom of its planar deck. Other planeswalk entry points still use the unchanged deck helper.
 311.7	behaviour	partial	CovW4_K34.pd_chaos; CovW4_K34.chaosInstruction_fires; CovW4_K34.chaosInstruction_revealed; CovW4_K34.chaos_configured	B3	Chaos rolls and resolving instructions use the configured row, including for a named revealed plane. Active-player loss hands the trigger controller to the next live seat. Team-primary handoff remains open.
 312.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
@@ -777,7 +777,7 @@ rule	class	status	theorem	needs	note
 314.2	behaviour	proved	HubR111.nontrad_stays	R101 (c) PARTIAL: generic command-zone theorem (313.2); no scheme kind	R111 hub: would-leave -> stays on EffI.move/first (nontrad_fixed: plane/phenomenon/scheme/vanguard/conspiracy bits); not in view: CommandCards.cmd_not_in_view
 314.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 314.4	behaviour	partial	CR.CovW2c_K23.command_activation; CR.CovW2c_K23.command_activation_hidden; CovW4_K34.up_functions	B3	Face-up command-zone sources can activate supported abilities through the normal activation path. Trigger collection recognizes command-zone sources. Static effect coverage and additional command-zone costs remain open.
-314.5	behaviour	open		B3	
+314.5	behaviour	proved-guarded	PregameV.commandSetup_scheme_owner; CZDeck.scheme_turnUp_owner_controller	B3	A selected scheme starts in command under its owner’s control. Turning it face up preserves that owner and controller.
 314.6	behaviour	proved-guarded	CZDeck.clearSchemesFor_order; CZDeck.schemePriority_waits; CZDeck.archenemyRun_ok	R101 (c) helper only	The Archenemy runner waits for all scheme triggers and, before returning priority, puts the eligible face-down cards on the bottom of their owner’s scheme deck.
 314.7	behaviour	partial	CovW4_K34.setMotion_uses_this_scheme; CovW4_K34.motion_configured	B3	Set-in-motion effects receive the command-zone source ID from the registered trigger key. Other scheme abilities still need source-reference coverage.
 315.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
@@ -788,7 +788,7 @@ rule	class	status	theorem	needs	note
 315.5a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 315.5b	behaviour	open		B3	
 315.6	behaviour	proved-guarded	CovW4_K36.conspiracy_owner_controls; CovW4_K36.command_control_stable	B3	Eligible conspiracies enter command under their supplying owner’s control. Layer-two recalculation preserves objects in the command zone.
-315.7	behaviour	open		B3	
+315.7	behaviour	proved-guarded	Visibility.face_down_conspiracy_controller; Visibility.face_down_conspiracy_hidden	B3	The controller can inspect a face-down conspiracy in command without a setup-time look record. The ordinary opponent view stays hidden without an independent visibility permission.
 400.1	none	open	Zones.Zone	S400-General	Models the seven ordinary zones and the optional ante zone.
 400.2	behaviour	partial	Visibility.library_card_requires_permission; Visibility.opponent_hand_card_requires_permission; Visibility.private_look_visible	S400-General	The card-face observation reads public, private-look, and face-down permissions. Full player-information noninterference remains open.
 400.3	behaviour	proved	ZoneOwner.sba_death_owner		
@@ -2990,7 +2990,7 @@ rule	class	status	theorem	needs	note
 807.4h	behaviour	proved-guarded	CovB2_Range.frozen_range_seating; GameValidAll.withXqT_combat_range_rows	Configured Grand Melee range snapshot	A departure does not bring the seats on either side into range until the next marked turn starts.
 807.4i	behaviour	partial	GrandMelee.extra_turn_after_removal; GrandMelee.begun_marker_has_untap	Extra turns requested within a marked window	A request stays with its originating turn until handoff. Marker spacing determines whether it begins, waits, or is queued before the recipient’s next turn.
 807.4j	behaviour	partial	GrandMelee.extra_turn_without_marker; GrandMelee.begun_marker_has_untap	Requests for a player without the current marker	Deferred requests are taken before the player’s next ordinary turn after receiving a marker.
-807.5	behaviour	open		B2	
+807.5	behaviour	proved-guarded	GrandMelee.applyStackPass_keeps_other_stacks	B2	Each turn marker holds its own stack. Passing on one marker can change the shared game and preserves the entries and order on all the other markers’ stacks.
 807.5a	behaviour	partial	GrandMelee.nearby_entry_allows_stack; GrandMelee.pass_stack_outside	Individual marker stack windows	An eligible window skips seats outside its influence during passes and resolves its own top entry against the shared game, including ordinary ward payment and target rechecking. Marker handoffs and explicit announcements use separate transitions. Other inputs still need routing.
 807.5b	behaviour	partial	GrandMelee.legal_stack_choice; GrandMelee.conflicting_stack_requirements; GrandMelee.selected_stack_matches_origin; GrandMelee.selected_stack_matches_target; GrandMelee.permitted_cast_origin	Routed stack destinations	Explicit-target cast and activation inputs route to one legal stack before ordinary announcement and payment. Cast permissions created during resolution record the source stack. Triggers collected from a resolving entry go on that entry’s stack. Trigger routing unrelated to that stack remains open.
 808.1	behaviour	proved	TeamR104.team_over	B2	

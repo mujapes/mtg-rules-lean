@@ -16,12 +16,14 @@ theorem newly_revealed_forecast (g : Game) (o : GO) (hand : o.zone = .hand) :
     forecastVisible (revealForecast g o.p.id) o = true := by
   simp [forecastVisible, revealForecast, hand]
 
-/-- A player may look at the face-down spells and permanents they control.
-The out record distinguishes phasing from the component storage zone. -/
+/-- A player may look at the face-down spells, permanents, and
+conspiracies they control. The out record distinguishes phasing from
+the component storage zone. -/
 def controlledFaceDownVisible (g : Game) (viewer : Nat) (o : GO) : Bool :=
   downNow g o.p.id && o.p.ctrl == viewer &&
     (o.zone == .stack || o.zone == .battlefield ||
-      (o.zone == .phased && (g.out.any (·.1 == o.p.id))))
+      (o.zone == .phased && (g.out.any (·.1 == o.p.id))) ||
+      (o.zone == .command && o.p.ctype.testBit SB.CT.conspiracy))
 
 def faceVisible (g : Game) (viewer : Nat) (o : GO) : Bool :=
   g.rvl.contains (o.p.id, none) || g.rvl.contains (o.p.id, some viewer) ||
@@ -124,6 +126,22 @@ theorem face_down_look_controlled (g : Game) (viewer : Nat) (o : GO)
     (visible : controlledFaceDownVisible g viewer o = true) : o.p.ctrl = viewer := by
   simp only [controlledFaceDownVisible, Bool.and_eq_true, beq_iff_eq] at visible
   exact visible.1.2
+
+/-- 315.7: a controlled conspiracy in command can be inspected
+while face down. This right does not depend on a setup-time look record. -/
+theorem face_down_conspiracy_controller (g : Game) (o : GO)
+    (zone : o.zone = .command) (conspiracy : o.p.ctype.testBit SB.CT.conspiracy = true)
+    (down : downNow g o.p.id = true) : faceName g o.p.ctrl o = some o.p.name := by
+  apply controller_sees_face_down
+  simp [controlledFaceDownVisible, zone, conspiracy, down]
+
+theorem face_down_conspiracy_hidden (g : Game) (viewer : Nat) (o : GO)
+    (zone : o.zone = .command) (opponent : o.p.ctrl ≠ viewer)
+    (down : downNow g o.p.id = true) (reveal : (o.p.id, none) ∉ g.rvl)
+    (look : (o.p.id, some viewer) ∉ g.rvl) (permission : (viewer, o.p.id) ∉ g.dlook)
+    (topHidden : topVisible g viewer o = false) : faceName g viewer o = none := by
+  simp [faceName, faceVisible, forecastVisible, controlledFaceDownVisible, zone, opponent, down,
+    reveal, look, permission, topHidden]
 
 theorem library_card_requires_permission (g : Game) (viewer : Nat) (o : GO)
     (zone : o.zone = .library)

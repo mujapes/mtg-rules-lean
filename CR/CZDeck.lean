@@ -145,6 +145,17 @@ theorem turnUp_timestamp (k pl id : Nat) (g : Game) (r : List Nat) (o : GO)
     exact List.mem_map.mpr ⟨o, mem, by simp [turnUpH, top, stampReveal, kindTest, same, zone]⟩
   · simp [turnUp, top, kindTest]
 
+/-- Turning a scheme face up preserves its setup owner and controller. -/
+theorem scheme_turnUp_owner_controller (g : Game) (player : Nat) (o : GO)
+    (present : o ∈ g.objs) (controlled : o.p.ctrl = o.owner) :
+    ∃ face ∈ (turnUp kScheme player g).objs, face.p.id = o.p.id ∧
+      face.owner = o.owner ∧ face.p.ctrl = face.owner := by
+  refine ⟨turnUpH kScheme player g o, ?_, ?_⟩
+  · rw [turnUp_objs]
+    exact List.mem_map_of_mem present
+  · obtain ⟨id, _, _, owner, controller⟩ := turnUpH_kept kScheme player g o
+    exact ⟨id, owner, controller.trans (controlled.trans owner.symm)⟩
+
 /-- turn every face-up card of pl's of kind k face down and put them on the bottom of pl's k-deck,
 in order (701.31b, 701.33b, 904.10) -/
 def bottomAll (k pl : Nat) (g : Game) : Game :=

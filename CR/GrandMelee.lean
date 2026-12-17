@@ -449,6 +449,52 @@ def passCanonicalStack (rules : Rules) (ctr cpy : (Nat × Nat) → Option Nat)
       let announced := GameLeaveAll.annFC rules ctr cpy dest tgt legal context next.state
       storeWindow state marker { next with state := announced }
 
+/-- The contents of the other turn markers' stacks, in marker order. -/
+def otherMarkerStacks (state : ConcurrentGame) (selected : Nat) :
+    List (Nat × List (Nat × Nat)) :=
+  state.windows.filterMap fun w =>
+    if w.marker.number = selected then none else some (w.marker.number, w.state.cc.c.ps.s.stack)
+
+private theorem storeWindow_keeps_other_stacks (state : ConcurrentGame) (marker : Nat)
+    (window : StackWindow) (same : window.marker.number = marker) :
+    otherMarkerStacks (storeWindow state marker window) marker = otherMarkerStacks state marker := by
+  unfold otherMarkerStacks storeWindow
+  simp only [List.filterMap_map]
+  congr 1
+  funext w
+  by_cases selected : w.marker.number = marker <;> simp [selected, same]
+
+private theorem passStack_keeps_marker (table : Table) (abil : GO → List GPat)
+    (resolve : (Nat × Nat) → WG → WG) (g : Game) (player : Nat) (window next : StackWindow)
+    (returned : passStack table abil resolve g player window = some next) :
+    next.marker.number = window.marker.number := by
+  unfold passStack at returned
+  dsimp only at returned
+  split at returned
+  · contradiction
+  · split at returned
+    · cases returned
+      rfl
+    · split at returned <;> cases returned <;> rfl
+
+/-- 807.5: passing on one marker's priority window cannot pop, add,
+or reorder entries on the other markers' stacks. -/
+theorem applyStackPass_keeps_other_stacks (table : Table) (abil : GO → List GPat)
+    (resolve : (Nat × Nat) → WG → WG) (marker player : Nat) (state : ConcurrentGame) :
+    otherMarkerStacks (applyStackPass table abil resolve marker player state) marker =
+      otherMarkerStacks state marker := by
+  unfold applyStackPass
+  cases found : state.windows.find? (fun window => window.marker.number == marker) with
+  | none => rfl
+  | some window =>
+    have same : window.marker.number = marker := by simpa using List.find?_some found
+    simp only [Option.bind_some]
+    cases result : passStack table abil resolve state.game player (loadWindow state window) id with
+    | none => rfl
+    | some next =>
+      exact storeWindow_keeps_other_stacks state marker next
+        ((passStack_keeps_marker table abil resolve state.game player (loadWindow state window) next result).trans same)
+
 theorem apply_stack_pass_missing (table : Table) (abil : GO → List GPat)
     (resolve : (Nat × Nat) → WG → WG) (marker player : Nat) (state : ConcurrentGame)
     (absent : state.windows.find? (·.marker.number == marker) = none) :
