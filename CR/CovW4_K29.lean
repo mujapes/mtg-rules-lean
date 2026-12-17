@@ -96,7 +96,7 @@ in the main-game command zone -/
 theorem sub_decks (g : Game) (k pl : Nat) : deck (subG g) k pl = deck g k pl ∧ ups (subG g) k pl = [] := by
   constructor
   · simp [deck, getL, subG]
-  · simp [ups, getL, subG, upTag, deckTag]
+  · simp [ups, getL, subG, upTag, Gm.faceUpCommandTag, deckTag]
 
 /-- THEOREM (730.4, 730.2): every other main-game object, and every card outside the main game, is
 outside the subgame -/

@@ -1102,7 +1102,7 @@ theorem initialPlane_skipped_stamps (pl id : Nat) (g : Game) (rest : List Nat)
   unfold initialPlane
   dsimp only
   rw [top]
-  simp [prepareOpeningPlane, CZDeck.turnUp, deck, getL_setL, setL, openingPhenomenonTag, upTag, deckTag]
+  simp [prepareOpeningPlane, CZDeck.turnUp, deck, getL_setL, setL, openingPhenomenonTag, upTag, Gm.faceUpCommandTag, deckTag]
 
 theorem initialPlane_timestamp (pl id : Nat) (g : Game) (rest : List Nat) (o : GO)
     (top : (planarDeckFor g pl).dropWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) =
