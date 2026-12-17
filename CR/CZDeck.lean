@@ -29,7 +29,7 @@ def kAttr : Nat := 2
 
 /-- extension tags (ext-tags.md 70-73) -/
 def deckTag : Nat := 85   -- R8: was 70 (collided with the replacement rows ReplGame.rTag)
-def upTag : Nat := 71
+def upTag : Nat := Gm.faceUpCommandTag
 def evTag : Nat := 72      -- Event.ext 72 [kind, player, id]: id was turned face up off the top of a deck (planeswalked to / set in motion / opened)
 def chaosTag : Nat := 73   -- Event.ext 73 [player]: chaos ensued for that player (311.7, 901.9b)
 def pwTag : Nat := 74      -- Event.ext 74 [player]: the planar die came up {PW} (901.9c)
@@ -202,7 +202,7 @@ def expirePlanarLayers (g : Game) : Game :=
 
 @[simp] theorem expirePlanarLayers_ups (g : Game) (kind owner : Nat) :
     ups (expirePlanarLayers g) kind owner = ups g kind owner := by
-  simp [ups, getL, expirePlanarLayers, upTag, lsTag]
+  simp [ups, getL, expirePlanarLayers, upTag, Gm.faceUpCommandTag, lsTag]
 
 @[simp] theorem expirePlanarLayers_events (g : Game) : (expirePlanarLayers g).evs = g.evs := rfl
 
@@ -233,7 +233,7 @@ theorem turnPlanarUp_expires (pl slot : Nat) (g : Game) (id : Nat) (rest : List 
     (top : deck g kPlanar slot = id :: rest) :
     (turnPlanarUp pl slot g).ext lsTag =
       (g.ext lsTag).filter (fun row => !expiresOnPlaneswalk row) := by
-  simp [turnPlanarUp, turnUp, top, expirePlanarLayers, setL, lsTag, deckTag, upTag]
+  simp [turnPlanarUp, turnUp, top, expirePlanarLayers, setL, lsTag, deckTag, upTag, Gm.faceUpCommandTag]
 
 def hasFaceUpPlane (g : Game) : Bool :=
   (List.range g.pls.length).any fun owner =>
@@ -264,7 +264,7 @@ theorem planeswalk_expires_layers (pl : Nat) (g : Game)
     | nil => rfl
     | cons owner seats ih =>
       simp only [List.foldl_cons, ih]
-      simp [bottomAll, setL, lsTag, deckTag, upTag]
+      simp [bottomAll, setL, lsTag, deckTag, upTag, Gm.faceUpCommandTag]
   cases cards : deck (planarBottomed pl g) kPlanar (planarDeckSlot g pl) with
   | nil => simp [cards] at top
   | cons id rest =>

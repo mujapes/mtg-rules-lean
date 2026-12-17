@@ -99,6 +99,18 @@ def planarTriggerExempt (g : Game) (source : GO) : Bool :=
     source.zone == .command &&
     (source.p.hasType SB.CT.plane || source.p.hasType SB.CT.phenomenon)
 
+/-- Command-zone record shared by the supplementary decks. -/
+abbrev faceUpCommandTag : Nat := 71
+
+/-- Only a face-up plane or phenomenon supplies command-zone static
+abilities. Deck cards remain inactive even if their printed face is known. -/
+def faceUpPlanarSource (g : Game) (source : GO) : Bool :=
+  source.zone == .command && !downNow g source.p.id &&
+    (source.p.hasType SB.CT.plane || source.p.hasType SB.CT.phenomenon) &&
+    (g.ext faceUpCommandTag).any fun
+      | 0 :: _ :: ids => ids.contains (Int.ofNat source.p.id)
+      | _ => false
+
 /-- 801.7/801.7a: inspect the participants in each supported event in the
 observation chosen by 603.10. A combined block event includes both creatures. -/
 def triggerEventInRange (g : Game) (source : GO) (event : Event) : Bool :=

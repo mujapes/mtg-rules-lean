@@ -261,31 +261,41 @@ def attachedRecipient (g : Game) (source target : Nat) : Bool :=
   (g.objs.find? (fun o => o.p.id == source && onBf o)).any
     (fun o => o.p.attached == some target)
 
+/-- 801.18: face-up planar sources ignore influence unless the current
+game is Grand Melee. Ordinary sources use the live layer controller. -/
+def staticPlanarSource (g : Game) (source : Nat) : Bool :=
+  (objById g source).any (faceUpPlanarSource g)
+
+def staticSourceInRange (g : Game) (values : M PV) (source target : Nat) : Bool :=
+  combatSeatInRange g (values source).1.ctrl (values target).1.ctrl ||
+    (objById g source).any (fun o => faceUpPlanarSource g o && planarTriggerExempt g o)
+
 /-- 801.11: static power and toughness counts use the ability source's
 controller from the current layer pass. -/
 def staticCountIds (ids : List Nat) (g : Game) (values : M PV) (source : Nat) : List Nat :=
-  let controller := (values source).1.ctrl
-  match combatRange g controller with
-  | none => ids
-  | some range =>
-    let ring := combatRangeRing g.pls.length g
-    ids.filter fun id => inRange ring range controller (values id).1.ctrl
+  if (combatRange g (values source).1.ctrl).isNone then ids
+  else ids.filter (staticSourceInRange g values source)
 
 theorem mem_staticCountIds (ids : List Nat) (g : Game) (values : M PV) (source id : Nat) :
-    id ∈ staticCountIds ids g values source ↔
-      id ∈ ids ∧ combatSeatInRange g (values source).1.ctrl (values id).1.ctrl = true := by
+    id ∈ staticCountIds ids g values source ↔ id ∈ ids ∧ staticSourceInRange g values source id = true := by
   cases range : combatRange g (values source).1.ctrl <;>
-    simp [staticCountIds, combatSeatInRange, range]
+    simp [staticCountIds, staticSourceInRange, combatSeatInRange, range]
+
+theorem planar_static_unrestricted (g : Game) (values : M PV) (source target : Nat) (plane : GO)
+    (found : objById g source = some plane)
+    (up : faceUpPlanarSource g plane = true) (exempt : planarTriggerExempt g plane = true) :
+    staticSourceInRange g values source target = true := by
+  simp [staticSourceInRange, found, up, exempt]
 
 def abRow (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (a : PAb) : PRow :=
   let monarchOp := a.monarchOp.bind fun op => (titleHolder g.ext g.pls g.apl monarchTag).map op
   ⟨a.sub, if a.self then (j : Int) else -1, tsOf g j, a.sub == .ptCDA, false,
    fun m => if a.fromLock then ids.any (fun i => (m i).2.lk.contains (j, nm, a.grp))
             else (a.monarchOp.isNone || monarchOp.isSome) &&
-                 hasI ptab (m j).1 nm k && (a.sub == .ptCDA || (m j).1.bf) &&
+                 hasI ptab (m j).1 nm k && (a.sub == .ptCDA || (m j).1.bf || staticPlanarSource g j) &&
                  (!a.requiresSolved || solvedSource g j) && levelBandOn g j a.levelBand,
    fun m i => if a.fromLock then (m i).2.lk.contains (j, nm, a.grp) else (!a.other || i != j) &&
-     combatSeatInRange g (m j).1.ctrl (m i).1.ctrl &&
+     staticSourceInRange g m j i &&
      (!a.attachedOnly || (attachedRecipient g j i && (m i).1.bf)) &&
      (match a.ws with | some s => s.ok (m j).1 (m i).1 | none => a.sel (m j).1 (m i).1),
    fun m pt => (monarchOp.getD a.op).ap (staticCountIds ids g m j) m j pt, if a.stamp then some (j, nm, a.grp) else none⟩
@@ -412,6 +422,31 @@ def ptA (base : Nat → Int × Int) (ptab : Nat → List PAb) : Game → GO → 
   ptA (fun _ => (2, 2)) table limited nearby == (4, 4) &&
     ptA (fun _ => (2, 2)) table limited distant == (2, 2) &&
     ptA (fun _ => (2, 2)) table board nearby == (6, 6)
+
+#guard
+  let seat : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let creature : SB.Perm :=
+    { id := 2, name := 2, ctrl := 2, tough := 2, damage := 0, dt := false, legend := false,
+      creatureOrBattle := true, ctype := 2 ^ SB.CT.creature }
+  let distant : GO := { zone := .battlefield, p := creature, owner := 2 }
+  let localCreature : GO := { zone := .battlefield, p := { creature with id := 1, ctrl := 0 } }
+  let planarFace : SB.Perm :=
+    { creature with id := 3, name := 3, ctrl := 0, creatureOrBattle := false, ctype := 2 ^ SB.CT.plane }
+  let plane : GO := { zone := .command, p := planarFace }
+  let bonus : PAb :=
+    let count := PE.cnt (fun _ target => target.bf && target.ty.cre) true
+    { sub := .ptMod, self := false, other := false,
+      sel := fun _ target => target.bf && target.ty.cre, op := .mod count count }
+  let board := withCombatRanges
+    { objs := [plane, localCreature, distant], pls := List.replicate 4 seat, fresh := 4,
+      tbase := fun name => if name == 3 then ⟨2 ^ SB.CT.plane, false, []⟩ else ⟨2 ^ SB.CT.creature, true, []⟩,
+      ext := fun tag => if tag == planeswalkingRowTag then [[0]]
+        else if tag == faceUpCommandTag then [[0, 0, 3]] else [] } (fun _ => some 1)
+  let pt := ptA (fun _ => (2, 2)) (fun name => if name == 3 then [bonus] else [])
+  let hidden := { board with down := [(3, ((0, 0), 0))] }
+  let melee := setGrandMelee board
+  pt board distant == (4, 4) && pt melee distant == (2, 2) && pt melee localCreature == (3, 3) &&
+    pt hidden distant == (2, 2) && pt hidden localCreature == (2, 2)
 
 theorem ptA_dep (base ptab) (q) (g : Game) (o : GO) :
     ptA base ptab (Gm.setPT q g) (Gm.upd q g o) = ptA base ptab g o := by
@@ -597,11 +632,13 @@ theorem uPT_one (ids : List Nat) (base : M PV) (r : PRow) : uPT ids [r] base = r
 
 /-! ## Static P/T abilities in the pass: existence read on the layer-6 result (613.1 order, 611.3b, 604.2) -/
 
-/-- THEOREM (611.3b + 604.2 on the pass): a static P/T ability (not a CDA) of an object that is not on the
-battlefield IN THE PASS (its current value) does nothing -/
+/-- A non-CDA static P/T ability outside the battlefield needs a
+face-up planar source. -/
 theorem abRow_off (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (a : PAb) (m : M PV) (hfl : a.fromLock = false)
-    (hc : (a.sub == .ptCDA) = false) (hb : (m j).1.bf = false) : (abRow ptab ids g j nm k a).g m = m := by
-  funext i; simp [PRow.g, abRow, hc, hb, hfl]
+    (hc : (a.sub == .ptCDA) = false) (hb : (m j).1.bf = false) (notPlanar : staticPlanarSource g j = false) :
+    (abRow ptab ids g j nm k a).g m = m := by
+  funext i
+  simp [PRow.g, abRow, hc, hb, hfl, notPlanar]
 
 /-- THEOREM (613.1 layer order: layer 6 before layer 7): an instance the object's layer-1..6 value no longer has
 (lost all abilities, lost this one, 305.7 land-type change, face down) applies no layer-7 effect, whatever its
@@ -650,7 +687,7 @@ object value), the source excluded for "other" -/
 theorem abRow_hits (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (a : PAb) (m : M PV) (hfl : a.fromLock = false)
     (hs : a.self = false) (hn : a.ws = none) (unrestricted : a.attachedOnly = false) (i : Nat) :
     (abRow ptab ids g j nm k a).hits m i =
-      ((!a.other || i != j) && combatSeatInRange g (m j).1.ctrl (m i).1.ctrl && a.sel (m j).1 (m i).1) := by
+      ((!a.other || i != j) && staticSourceInRange g m j i && a.sel (m j).1 (m i).1) := by
   simp [PRow.hits, abRow, hs, hfl, hn, unrestricted]
 
 /-- A bonus for the currently equipped or enchanted creature. It
@@ -663,7 +700,7 @@ theorem attachedBonus_target (ptab : Nat → List PAb) (ids : List Nat) (g : Gam
     (source nm k target : Nat) (power toughness : Int) (m : M PV)
     (distinct : target ≠ source) :
     (abRow ptab ids g source nm k (attachedBonus power toughness)).hits m target =
-      (combatSeatInRange g (m source).1.ctrl (m target).1.ctrl &&
+      (staticSourceInRange g m source target &&
         attachedRecipient g source target && (m target).1.bf && (m target).1.ty.cre) := by
   simp [attachedBonus, PRow.hits, abRow, distinct, Bool.and_assoc]
 

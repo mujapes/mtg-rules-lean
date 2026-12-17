@@ -2926,7 +2926,7 @@ rule	class	status	theorem	needs	note
 801.15	behaviour	proved	CovB2_Range.drawR_spec	B2	drawR = drawE record + lose for controller and in-range players; others untouched
 801.16	behaviour	proved	CovB2_Range.loopR_spec	B2	loop draw for loop controllers and players in range of any; inLoop is an input
 801.17	behaviour	proved-guarded	RestartSub.restartG_ignores_ranges; RestartSub.restartG_participation	Whole-game restart operation	Restarting includes every remaining player and collects the same cards regardless of configured influence.
-801.18	behaviour	partial	Gm.planar_trigger_events_unrestricted; GameValidAll.replaceLoopEffect_without_range; Gm.isGrandMelee_set	Configured multiplayer Planechase and Grand Melee	Planar triggers and resolving effects ignore influence in multiplayer Planechase unless the game uses Grand Melee. Continuous planar effects still need the same exemption.
+801.18	behaviour	partial	Gm.planar_trigger_events_unrestricted; GameValidAll.replaceLoopEffect_without_range; Gm.isGrandMelee_set; UNowPT.planar_static_unrestricted	Configured multiplayer Planechase and Grand Melee	Planar triggers and resolving effects ignore influence in multiplayer Planechase unless the game uses Grand Melee. Face-up planar power and toughness effects also ignore that limit. Other continuous-effect readers remain open.
 802.1	behaviour	proved	TeamR105.multi_attack_ok	B2	
 802.2	behaviour	proved	TeamR105.opp_defending	B2	
 802.2a	behaviour	partial	Choice.mem_defendingPlayersFor; Choice.choosePlayerRef_member; Choice.withDefendingPlayer_run	B2	For the supplied attackers, resolution selects one relevant current or recorded defender. Effects must supply the attacker references, and intra-effect removal still needs coverage.
