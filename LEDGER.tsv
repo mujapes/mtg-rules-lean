@@ -562,7 +562,7 @@ rule	class	status	theorem	needs	note
 205.3	heading	restated	CardTypesP3.hostOK_r		proof just unfolds a definition
 205.3a	none	open		S205-TypeLine	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 205.3b	none	open		S205-TypeLine	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-205.3c	behaviour	open		S205-TypeLine	SWEEP: needs subtype-to-card-type correlation per object: WG.tyOf is one global map subtype -> card type; for a multi-type card nothing checks or uses that each of its subtypes belongs to one of its own card types
+205.3c	behaviour	proved-guarded	Gm.lay_subtype_correlated; SubtypeType.subtypesFor_unique_type	Configured subtype correlations	The layered object exposes each known subtype under its corresponding card type. The same subtype cannot be returned under a different card type.
 205.3d	behaviour	proved	GameWin.setTY_subsOK		
 205.3e	behaviour	proved-guarded	LinkedLoop.subtypeChoice_selected_known; LinkedLoop.linkedSubtypeChoice_run	Configured subtype choices	A resolving choice offers only existing catalog entries of the requested card type, and the linked instruction records exactly one chosen subtype. Other effect-specific readers must use this chooser.
 205.3f	none	open			

@@ -30,6 +30,18 @@ theorem lay_subsOK (typeOf ty pt) (g : Game) (o : GO) (h : o ∈ (lay typeOf ty 
   have e := hasType_congr (upd pt (setTY typeOf ty g) x).p x.p (by simp [upd]) (by simp [upd]) (by simp [upd]) (by simp [upd]) (by simp [upd])
   simp only [SubtypeType.subsOK, SubtypeType.fits_congr _ _ e] at this ⊢; simpa [upd] using this
 
+/-- Every known subtype on the layered object is returned by the
+reader for its own card type, even when the object has other card types. -/
+theorem lay_subtype_correlated (typeOf ty pt) (g : Game) (o : GO) (subtype cardType : Nat)
+    (object : o ∈ (lay typeOf ty pt g).objs) (present : subtype ∈ o.p.subs)
+    (correlation : typeOf subtype = some cardType) :
+    subtype ∈ SubtypeType.subtypesFor typeOf o.p cardType := by
+  have typed := lay_subsOK typeOf ty pt g o object
+  unfold SubtypeType.subsOK at typed
+  have fits := List.all_eq_true.mp typed subtype present
+  rw [correlation] at fits
+  exact (SubtypeType.subtypesFor_mem typeOf o.p cardType subtype).mpr ⟨fits, present, correlation⟩
+
 /-- with no type-changing effects (and subtypes already legal) layer 4 is the identity -/
 theorem setTY_none (typeOf) (g : Game) (h : ∀ o ∈ g.objs, SubtypeType.subsOK typeOf o.p = true) :
     setTY typeOf tyNone g = g := by

@@ -48,4 +48,22 @@ theorem clean_contains (typeOf : Nat → Option Nat) (h : CR.SB.Perm) (st : Nat)
   simp only [clean, List.contains_iff_mem, List.mem_filter] at hs
   exact hs.2
 
+/-- 205.3c: a card with more than one card type can expose the
+subtypes associated with each of its types independently. -/
+def subtypesFor (typeOf : Nat → Option Nat) (h : CR.SB.Perm) (cardType : Nat) : List Nat :=
+  if h.hasType cardType then h.subs.filter (fun subtype => typeOf subtype == some cardType)
+  else []
+
+theorem subtypesFor_mem (typeOf : Nat → Option Nat) (h : CR.SB.Perm) (cardType subtype : Nat) :
+    subtype ∈ subtypesFor typeOf h cardType ↔
+      h.hasType cardType = true ∧ subtype ∈ h.subs ∧ typeOf subtype = some cardType := by
+  cases typed : h.hasType cardType <;> simp [subtypesFor, typed, List.mem_filter]
+
+theorem subtypesFor_unique_type (typeOf : Nat → Option Nat) (h : CR.SB.Perm)
+    (subtype first second : Nat) (left : subtype ∈ subtypesFor typeOf h first)
+    (right : subtype ∈ subtypesFor typeOf h second) : first = second := by
+  have l := ((subtypesFor_mem typeOf h first subtype).mp left).2.2
+  have r := ((subtypesFor_mem typeOf h second subtype).mp right).2.2
+  exact Option.some.inj (l.symm.trans r)
+
 end SubtypeType
