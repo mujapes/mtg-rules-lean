@@ -219,11 +219,13 @@ theorem world_range_uses_permanent (g : Game) (first second : SB.Perm) :
 
 /-- The battlefield objects observable by an effect from the given seat. -/
 def rangedBattlefield (g : Game) (controller : Nat) : List GO :=
-  g.objs.filter fun o => onBf o && combatSeatInRange g controller o.p.ctrl
+  g.objs.filter fun o =>
+    onBf o && battlefieldPermanentInRange g controller { o.p with ctrl := ctlLive g o }
 
 theorem mem_rangedBattlefield (g : Game) (controller : Nat) (o : GO) :
     o ∈ rangedBattlefield g controller ↔
-      o ∈ g.objs ∧ onBf o = true ∧ combatSeatInRange g controller o.p.ctrl = true := by
+      o ∈ g.objs ∧ onBf o = true ∧
+        battlefieldPermanentInRange g controller { o.p with ctrl := ctlLive g o } = true := by
   simp [rangedBattlefield, Bool.and_eq_true]
 
 /-- 801.11: an effect reads a count from its controller's observable
@@ -241,6 +243,16 @@ theorem look_ranged_battlefield_count (g : Game) (controller : Nat) (includeObje
   let gain (count : Nat) : EffI := .prims 10 [.life 0 (count : Int)]
   let resolved := (lookRangedBattlefieldCount 0 (fun o => o.p.isCreature) gain).run observerBoard
   (resolved.pls[0]?).map (·.life) == some 22
+
+#guard
+  let battle := { triggerObserver 12 2 with
+    p.ctype := 2 ^ SB.CT.battle, p.siege := true, p.defense := 5 }
+  let inherited := { observerBoard with objs := [triggerObserver 10 0, triggerObserver 11 1, battle] }
+  let withProtector := setBattleProtector inherited 12 1
+  let count := lookRangedBattlefieldCount 0 (fun o => o.p.hasType SB.CT.battle)
+    (fun n => .prims 0 [.life 0 (Int.ofNat n)])
+  ((count.run inherited).pls[0]?).map (·.life) == some 20 &&
+    ((count.run withProtector).pls[0]?).map (·.life) == some 21
 
 /-- 801.13a: check the output of a primitive replacement against the
 original effect controller's range. Applying a replacement still writes back

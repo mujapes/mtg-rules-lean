@@ -276,7 +276,11 @@ def staticCommandSource (g : Game) (source : Nat) : Bool :=
 /-- 801.18: face-up planar sources ignore influence unless the current
 game is Grand Melee. Ordinary sources use the live layer controller. -/
 def staticSourceInRange (g : Game) (values : M PV) (source target : Nat) : Bool :=
-  combatSeatInRange g (values source).1.ctrl (values target).1.ctrl ||
+  let controller := (values source).1.ctrl
+  let targetController := (values target).1.ctrl
+  combatSeatInRange g controller targetController ||
+    ((values target).1.bf && (objById g target).any (fun o =>
+      battlefieldPermanentInRange g controller { o.p with ctrl := targetController })) ||
     (objById g source).any (fun o => faceUpPlanarSource g o && planarTriggerExempt g o)
 
 /-- 801.11: static power and toughness counts use the ability source's
@@ -289,6 +293,14 @@ theorem mem_staticCountIds (ids : List Nat) (g : Game) (values : M PV) (source i
     id ∈ staticCountIds ids g values source ↔ id ∈ ids ∧ staticSourceInRange g values source id = true := by
   cases range : combatRange g (values source).1.ctrl <;>
     simp [staticCountIds, staticSourceInRange, combatSeatInRange, range]
+
+theorem static_battle_recipient_in_range (g : Game) (values : M PV) (source target : Nat) (battle : GO)
+    (onBattlefield : (values target).1.bf = true)
+    (found : objById g target = some battle)
+    (inRange : battlefieldPermanentInRange g (values source).1.ctrl
+      { battle.p with ctrl := (values target).1.ctrl } = true) :
+    staticSourceInRange g values source target = true := by
+  simp [staticSourceInRange, onBattlefield, found, inRange]
 
 theorem planar_static_unrestricted (g : Game) (values : M PV) (source target : Nat) (plane : GO)
     (found : objById g source = some plane)
