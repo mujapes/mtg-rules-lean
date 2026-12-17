@@ -12,11 +12,24 @@ def scopedTag : Nat := 193
 def controlRow (player controller : Nat) (active : Bool) (policy : Option Nat) : List Int :=
   [(player : Int), (controller : Int), if active then 1 else 0] ++ policy.toList.map Int.ofNat
 
-/-- The grant waits for the affected seat's next turn. An optional
-policy identifies the restrictions or required actions of this grant. -/
+/-- Shared turns turn a grant to one affected seat into a grant to
+each live member of that seat's team. -/
+def controlSeats (g : Game) (controller player : Nat) : List Nat :=
+  player :: if controller == player then []
+    else (List.range g.pls.length).filter (fun seat => seat != player && seatAllowed g player seat)
+
+def grantControlRows (key controller player : Nat) (active : Bool) (policy : Option Nat) (g : Game) : Game :=
+  let rows := (controlSeats g controller player).map fun seat => controlRow seat controller active policy
+  { g with ext := fun t => if t = key then g.ext t ++ rows else g.ext t }
+
+private theorem grantControlRows_book (key controller player : Nat) (active : Bool) (policy : Option Nat) :
+    BookOnly (grantControlRows key controller player active policy) :=
+  fun g => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+
+/-- The grant waits for the affected seat or team's next turn. -/
 def controlNextTurn (controller player : Nat) (policy : Option Nat := none) : EffI :=
-  .book (fun g => Ext.put g tag (controlRow player controller false policy))
-    (Ext.put_book tag (fun _ => controlRow player controller false policy))
+  .book (grantControlRows tag controller player false policy)
+    (grantControlRows_book tag controller player false policy)
 
 private def pending : List Int → Option (Nat × Nat × Option Nat)
   | [player, controller, 0] => some (player.toNat, controller.toNat, none)
@@ -56,16 +69,16 @@ private def activeGrant (g : Game) (player : Nat) : List Int → Option (Nat × 
 private def activeRows (g : Game) : List (List Int) :=
   (g.ext scopedTag).reverse ++ g.ext tag
 
-private def popScopedGrant (g : Game) : Game :=
-  { g with ext := fun key =>
-      if key = scopedTag then (g.ext scopedTag).reverse.tail.reverse else g.ext key }
+private def restoreScopedGrants (saved : Nat) (g : Game) : Game :=
+  { g with ext := fun key => if key = scopedTag then (g.ext scopedTag).take saved else g.ext key }
 
 /-- A limited-duration grant applies while its enclosed effect
-resolves. Nested grants restore the enclosing grant as each ends. -/
+resolves. Nested grants restore the enclosing grants as each ends. -/
 def withScopedControl (controller player : Nat) (policy : Option Nat) (effect : EffI) : EffI :=
-  let row := controlRow player controller true policy
-  .seq (.book (fun g => Ext.put g scopedTag row) (Ext.put_book scopedTag (fun _ => row)))
-    (.seq effect (.book popScopedGrant (fun g => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)))
+  .look (fun g => (g.ext scopedTag).length) fun saved =>
+    .seq (.book (grantControlRows scopedTag controller player true policy)
+      (grantControlRows_book scopedTag controller player true policy))
+      (.seq effect (.book (restoreScopedGrants saved) (fun g => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)))
 
 /-- An active grant changes who decides, while the acting seat is preserved. -/
 def choiceController (g : Game) (player : Nat) : Nat :=
@@ -113,8 +126,17 @@ theorem self_grant (g : Game) (player : Nat) (rows : List (List Int))
 
 theorem later_control_grant_appends (g : Game) (controller player : Nat) :
     ((controlNextTurn controller player).run g).ext tag =
-      g.ext tag ++ [[Int.ofNat player, Int.ofNat controller, 0]] := by
-  simp [controlNextTurn, controlRow, EffI.run, Ext.put]
+      g.ext tag ++ (controlSeats g controller player).map (fun seat => controlRow seat controller false none) := by
+  simp [controlNextTurn, grantControlRows, EffI.run]
+
+theorem next_turn_team_grant (g : Game) (controller player seat : Nat) (policy : Option Nat)
+    (other : controller ≠ player) (seated : seat < g.pls.length) (teammate : seatAllowed g player seat = true) :
+    controlRow seat controller false policy ∈ ((controlNextTurn controller player policy).run g).ext tag := by
+  have member : seat ∈ controlSeats g controller player := by
+    unfold controlSeats
+    by_cases same : seat = player <;> simp [same, other, seated, teammate]
+  simp only [controlNextTurn, EffI.run, grantControlRows, ite_true]
+  exact List.mem_append_right _ (List.mem_map_of_mem member)
 
 theorem control_grant_keeps_objects (g : Game) (controller player : Nat) :
     ((controlNextTurn controller player).run g).objs = g.objs := rfl
@@ -143,5 +165,25 @@ theorem scoped_control_chooses_and_restores :
     let after := (withScopedControl 1 0 none effect).run game
     after.evs = [.ext 0 [1]] ∧ choiceController after 0 = 0 ∧ after.ext scopedTag = [] := by
   decide
+
+#guard
+  let seat : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let game : Game :=
+    { objs := [], fresh := 0, pls := List.replicate 4 seat,
+      team := some (· / 2), sharedTurnOption := true, picks := fun query => query.1 }
+  let pending := (controlNextTurn 2 0 (some 7)).run game
+  let started := { pending with ext := fun key => if key = tag then advanceControl pending 0 else pending.ext key }
+  let choose := chooseControlled 1 0 false 0 4 (fun _ _ => true) fun option =>
+    .book (fun g => Ext.emit g 0 [option]) (Ext.emit_book 0 (fun _ => [option]))
+  let selfQueued := (controlNextTurn 0 0).run game
+  let selfStarted := { selfQueued with ext := fun key => if key = tag then advanceControl selfQueued 0 else selfQueued.ext key }
+  let controlled := (withScopedControl 2 0 none
+    (.seq (withScopedControl 3 1 none choose) choose)).run game
+  choiceController started 0 == 2 && choiceController started 1 == 2 &&
+    choicePolicy started 1 == some 7 && choiceController started 3 == 3 &&
+    choiceController selfStarted 1 == 1 &&
+    controlled.evs == [.ext 0 [3], .ext 0 [2]] &&
+    choiceController controlled 0 == 0 && choiceController controlled 1 == 1 &&
+    controlled.ext scopedTag == []
 
 end CR.PlayerControl
