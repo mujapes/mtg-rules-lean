@@ -56,6 +56,7 @@ theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.s
   | .leave t z, _ => by unfold EffI.mask; split <;> trivial
   | .token _, he => he
   | .tokenOf _, he => he
+  | .prepareCopy _ _, he => he
   | .emblem _, he => he
   | .first _ _, _ => trivial
   | .move t z, _ => by unfold EffI.mask; split <;> trivial
@@ -389,6 +390,7 @@ theorem payE_seatOK {n pl : Nat} {e : EffI} (h : PayE pl e) : e.seatOK n := by
     · unfold ReplGame.entE ReplGame.entX
       repeat' first | constructor | split | trivial
     · trivial
+  | unprepare _ => trivial
   | discardReveal _ _ _ valid => exact fun _ => ⟨valid, trivial⟩
   | _ => trivial
 

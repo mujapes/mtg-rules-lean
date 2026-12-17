@@ -216,8 +216,9 @@ def wardDiscardPayment (g : Game) (id : Nat) (body : EffI) : EffI :=
   | none => body
   | some destination => wardDiscardReveal id destination body
 
-/-- The effects a payment may run. Replacement write-back changes only the
-replacement store. The material effects retain the payer and chosen object. -/
+/-- Effects committed with costs and cast-side designations. Replacement
+write-back changes only the replacement store. The material effects retain
+the payer and chosen object. -/
 inductive PayE (pl : Nat) : EffI → Prop
   | mana : PayE pl (.prims 0 [])
   | life (d : Int) : PayE pl (.prims 0 [.life pl d])
@@ -230,6 +231,7 @@ inductive PayE (pl : Nat) : EffI → Prop
   | returnPermanent (i : Nat) (z : Zone) : PayE pl (.leave i z)
   | writeBack (tr : List (Nat × Nat × Nat)) :
       PayE pl (.book (ReplGame.wbG tr) (ReplGame.wbG_book tr))
+  | unprepare (source : Nat) : PayE pl (.desig source CR.Gm.preparedDesignation false)
   | recordMadness (before : Game) (i : Nat) :
       PayE pl (ReplGame.recordDiscardMadnessEffect before i)
   | seq {a b : EffI} : PayE pl a → PayE pl b → PayE pl (.seq a b)

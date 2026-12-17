@@ -389,6 +389,7 @@ def EffI.run : EffI → Game → Game
   | .sacrifice t rz, g => sacZ g t rz
   | .look r k, g => (k (r g)).run g
   | .lookToken r k, g => (k (r g)).run g
+  | .prepareCopy source profile, g => PrepareOne.ensureCopy profile g source
   | .emblem pl, g => emblemG g pl
   | .bottom pl q, g => commitReorder g (fun o => isZ .library pl o && q o) (botObjs g pl q)
   | .arrange pl q tp k depth, g =>
@@ -545,6 +546,18 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .choose pl k imp d n f o, g, h => EffI.valid (o (pickC g pl k imp d n f)) g h
   | .look r k, g, h => EffI.valid (k (r g)) g h
   | .lookToken r k, g, h => EffI.valid (k (r g)) g h
+  | .prepareCopy source profile, g, h => by
+      rcases PrepareOne.ensureCopy_cases profile g source with same | ⟨original, inset, _, same⟩
+      · simpa only [EffI.run, same] using h
+      · simp only [EffI.run, same]
+        have untouched : g.objs.filter (fun o => o.p.id != g.fresh) = g.objs := by
+          rw [List.filter_eq_self]
+          intro o member
+          have := h.1 o member
+          simp
+          omega
+        have issued := freshMove g.objs g.fresh g.fresh (PrepareOne.copyObject g original inset) rfl h.1 h.2
+        rwa [untouched] at issued
   | .emblem pl, g, h => by
       have hf : g.objs.filter (fun x => x.p.id != g.fresh) = g.objs := by
         rw [List.filter_eq_self]; intro o ho; have := h.1 o ho; simp; omega

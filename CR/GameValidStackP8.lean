@@ -377,6 +377,7 @@ theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .primsK _ _ => rfl
   | .token _ => rfl
   | .tokenOf _ => rfl
+  | .prepareCopy _ _ => rfl
   | .emblem _ => rfl
   | .tap _ _ => rfl
   | .control _ _ => rfl

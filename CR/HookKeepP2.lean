@@ -136,7 +136,7 @@ theorem mask_HKD (ok okP : Nat → Bool) : ∀ (e : EffI), HKD e → HKD (e.mask
   | .leave t z, _ => by simp only [EffI.mask]; split <;> trivial
   | .token _, _ => trivial
   | .tokenOf _, _ => trivial
-  | .emblem _, _ => trivial
+  | .prepareCopy _ _, _ | .emblem _, _ => trivial
   | .first _ _, _ => trivial
   | .move t z, _ => by simp only [EffI.mask]; split <;> trivial
   | .tap _ _, _ => by simp only [EffI.mask]; split <;> trivial

@@ -185,6 +185,9 @@ theorem run_hk : ∀ (e : EffI) (g : Game), HKD e → HK g (e.run g)
       · exact (moveBf_xe g t z).hk.trans (renewMoved_hk g _)
   | .token p, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
   | .tokenOf pk, g, _ => by simp only [EffI.run]; split <;> exact XE.hk ⟨rfl, rfl, rfl⟩
+  | .prepareCopy source profile, g, _ => by
+      rcases PrepareOne.ensureCopy_cases profile g source with same | ⟨_, _, _, same⟩ <;>
+        simp only [EffI.run, same] <;> exact XE.hk ⟨rfl, rfl, rfl⟩
   | .emblem _, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
   | .draw _, g, _ => by
       simp only [EffI.run, drawEvG]; split

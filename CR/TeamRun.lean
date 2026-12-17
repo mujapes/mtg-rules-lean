@@ -118,6 +118,9 @@ theorem run_tk : ∀ (e : EffI) (g : Game), Game.tk (e.run g) = Game.tk g
   | .leave t z, g => by simp only [EffI.run]; split; rfl; exact moveBf_tk _ _ _
   | .token p, g => rfl
   | .tokenOf pk, g => by simp only [EffI.run]; split <;> rfl
+  | .prepareCopy source profile, g => by
+      rcases PrepareOne.ensureCopy_cases profile g source with same | ⟨_, _, _, same⟩ <;>
+        simp only [EffI.run, same]
   | .emblem _, g => rfl
   | .first q z, g => by simp only [EffI.run, StickerClock.renewSelected]; split; rfl; exact (entZ_tk _ _ _).trans (moveFirst_tk _ _ _)
   | .move t z, g => by simp only [EffI.run]; split; rfl; exact (entZ_tk _ _ _).trans (moveFirst_tk _ _ _)

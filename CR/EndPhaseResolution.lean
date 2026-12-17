@@ -77,7 +77,7 @@ private theorem stopOnEnding_seatOK {n : Nat} (combat : Bool) :
   | .joinAtk .., safe | .desig .., safe | .book .., safe | .gen .., safe
   | .lose .., safe | .delay .., safe | .attach .., safe | .attachP .., safe
   | .putOnto .., safe | .putOntoC .., safe | .destroy .., safe | .sacrifice .., safe
-  | .bottom .., safe | .arrange .., safe | .emblem .., safe | .draw .., safe => safe
+  | .bottom .., safe | .arrange .., safe | .emblem .., safe | .prepareCopy .., safe | .draw .., safe => safe
 
 /-- Update the resolving ability's target and controller data just as at
 normal resolution. Leave its spell object on the stack for the exile. -/

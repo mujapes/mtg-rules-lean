@@ -1,6 +1,7 @@
 import CR.Casting
 import CR.GamePass
 import CR.StickerClock
+import CR.PrepareOne
 /-!
 # Casting a spell on the combined game (601.2, 117.1a, 117.3c, 307.1, 734)
 
@@ -80,10 +81,17 @@ def adventureFor (g : Game) (player card : Nat) : Bool :=
 def adventureFront (o : GO) : Bool :=
   o.lay == Lay.adventure && o.nrm.isSome && !o.altUp && !o.copy && !o.token
 
+/-- The current controller of the linked permanent may cast its prepared copy. -/
+def preparedFor (g : Game) (player card : Nat) : Bool :=
+  ((objById g card).bind (PrepareOne.controllerOf g)) == some player
+
 def findLast (g : Game) (pl i : Nat) : Option GO :=
   let alternate := lastFor g pl i && laterOK g i
-  if alternate || adventureFor g pl i then
-    g.objs.find? fun o => o.p.id == i && o.zone == .exile && (alternate || adventureFront o)
+  let prepared := preparedFor g pl i
+  if alternate || adventureFor g pl i || prepared then
+    g.objs.find? fun o => o.p.id == i && o.zone == .exile &&
+      (alternate || (adventureFor g pl i && adventureFront o) ||
+        (prepared && PrepareOne.controllerOf g o == some pl))
   else none
 
 /-- 601.3 (R35, GAPS 344): a card's own static ability lets its owner cast it from their graveyard
@@ -321,10 +329,11 @@ theorem findCast_of_hand (g : Game) (pl i : Nat) (o : GO) (h : findHand g pl i =
 
 /-- without a free or lasting permission, casting finds exactly the hand card -/
 theorem findCast_hand (g : Game) (pl i : Nat) (h : g.fcast = []) (hl : g.lcast = [])
-    (he : g.ext 10 = []) (adventure : adventureFor g pl i = false) :
+    (he : g.ext 10 = []) (adventure : adventureFor g pl i = false)
+    (prepared : preparedFor g pl i = false) :
     findCast g pl i = findHand g pl i := by
   simp only [findCast, findFree, freeFor, findLast, lastFor, findGyc, gycFor, h, hl, he,
-    adventure, List.any_nil, Bool.false_and, Bool.or_self, Bool.and_false,
+    adventure, prepared, List.any_nil, Bool.false_and, Bool.or_self, Bool.and_false,
     Bool.false_eq_true, if_false]
   cases findHand g pl i <;> simp
 

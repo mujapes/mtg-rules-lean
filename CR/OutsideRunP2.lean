@@ -46,6 +46,7 @@ theorem payE_outside (pl : Nat) (e : EffI) (g : Game) (he : PayE pl e) :
       simp [wardDiscardEnter, discardEffect, ReplGame.entE, ReplGame.entX, ReplGame.copyF, BringsIn]
       intro entrant entered
       repeat' split <;> simp_all [BringsIn]
+    | unprepare _ => trivial
     | discardReveal _ _ _ valid => simpa [wardDiscardReveal, BringsIn] using valid
     | _ => exact id
   exact run_outside_eq e g hp

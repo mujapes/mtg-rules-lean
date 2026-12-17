@@ -133,8 +133,9 @@ theorem cast_offered_copy_is_spell (cost : Nat → Cost) (sorc : Nat → Bool) (
   exact ⟨rfl, stackCard c.ps.s.g o (some player), by simp [toStack], rfl, rfl, copy, owner, rfl⟩
 
 /-- THEOREM (601.3): without any permission waiting, casting is exactly casting from the hand -/
-theorem cast_no_free (c : CS) (pl i : Nat) (h : c.ps.s.g.fcast = []) (hl : c.ps.s.g.lcast = []) (he : c.ps.s.g.ext 10 = []) (ha : adventureFor c.ps.s.g pl i = false) :
-    findCast c.ps.s.g pl i = findHand c.ps.s.g pl i := findCast_hand _ _ _ h hl he ha
+theorem cast_no_free (c : CS) (pl i : Nat) (h : c.ps.s.g.fcast = []) (hl : c.ps.s.g.lcast = []) (he : c.ps.s.g.ext 10 = []) (ha : adventureFor c.ps.s.g pl i = false)
+    (hp : preparedFor c.ps.s.g pl i = false) :
+    findCast c.ps.s.g pl i = findHand c.ps.s.g pl i := findCast_hand _ _ _ h hl he ha hp
 
 /-- a permitted object is never on the stack or the battlefield -/
 theorem free_zone (g : Game) (pl i : Nat) (o : GO) (h : findCast g pl i = some o) :

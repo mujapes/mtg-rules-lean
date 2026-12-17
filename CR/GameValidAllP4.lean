@@ -1209,7 +1209,9 @@ def actBlocked (R : Rules) (s : FC) : Move → Bool
     (match findBf s.cc.c.ps.s.g src with   -- W2b: the ability's own timing window / condition (506.8g, 702.142a)
     | some o => !R.actWhen o k s.pos s.cc.c.ps.s.g
     | none => false)
-  | .cast _ _ => ssOn s.cc.c.ps.s.g
+  | .cast _ card =>
+    ssOn s.cc.c.ps.s.g ||
+      (objById s.cc.c.ps.s.g card).any (fun o => o.prepareSource.isSome)
   | _ => false
 
 /-- 602.2b -> 601.2c: an activation whose chosen targets (tgt) fail the loop's target rule, source
@@ -1725,12 +1727,15 @@ def jumpStartSpellOK (g : Game) (spell : Nat) : Bool :=
 inductive GraveCastPayment where
   | discard (land : Bool)
   | beam
+  | prepared (source : Nat)
 
-/-- The printed Beam me up permission wins the default matching slot
-or is picked explicitly. Other graveyard permissions keep their costs. -/
+/-- A prepared copy clears its source designation when the cast commits.
+The printed Beam me up permission wins the default matching graveyard slot
+or is picked explicitly. -/
 def graveCastRequired (R : Rules) (g : Game) (pl card name : Nat)
     (alt : Option Nat) : Option GraveCastPayment :=
-  if alt.isSome && R.beam name == alt && R.gyc name == some (alt, true) &&
+  if let some source := (objById g card).bind GO.prepareSource then some (.prepared source)
+  else if alt.isSome && R.beam name == alt && R.gyc name == some (alt, true) &&
       gyUse R g pl card &&
       (graveCastChoice g pl card).all (· == [Int.ofNat pl, Int.ofNat card, -2]) then
     some .beam
@@ -1754,11 +1759,14 @@ def graveCastPaymentChoice (g : Game) (pl card : Nat) : Option GraveCastPayment 
       | [.ofNat player, .ofNat spell, .ofNat creature] =>
         if player == pl && spell == card then some creature else none
       | _ => none
+  | some (.prepared source) => some source
   | _ => graveDiscardChoice g pl card
 
 def graveCastSpellOK (g : Game) (spell : Nat) : GraveCastPayment → Bool
   | .discard land => land || jumpStartSpellOK g spell
   | .beam => jumpStartSpellOK g spell
+  | .prepared source =>
+    (findStack g spell).any (fun o => o.copy && o.preparedLink.any (fun link => link.1 == source))
 
 /-- Check the current creature and controller before resolving the
 replacement step for the return cost. -/
@@ -1770,6 +1778,7 @@ def beamReturnOK (R : Rules) (g : Game) (pl id : Nat) : Bool :=
 
 def graveCastPayment (R : Rules) (g : Game) (pl id : Nat) : GraveCastPayment → Option EffI
   | .discard land => graveDiscardPayment R g pl id land
+  | .prepared source => some (.desig source CR.Gm.preparedDesignation false)
   | .beam =>
     if beamReturnOK R g pl id then
       resolveWardPart g (.move id .battlefield .hand {}) (.leave id .hand) (returnPart id)
@@ -1783,6 +1792,10 @@ theorem graveCastPayment_legal (R : Rules) (g : Game) (pl id : Nat)
     cases land
     · exact discardPayment_payE _ _ _ _ paid
     · exact qualifiedDiscardPayment_payE _ _ _ _ _ paid
+  | prepared source =>
+    simp only [graveCastPayment, Option.some.injEq] at paid
+    subst effect
+    exact .unprepare source
   | beam =>
     by_cases allowed : beamReturnOK R g pl id = true
     · simp only [graveCastPayment, allowed, if_true] at paid

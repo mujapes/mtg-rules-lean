@@ -468,6 +468,7 @@ inductive EffI where
   | arrange (pl : Nat) (q : Game → GO → Bool) (top : Bool) (key : Game → Nat → Nat)
       (depth : Nat := 0)   -- order selected library cards at the bottom or after depth unselected library cards
   | choose (pl k : Nat) (imp : Bool) (d n : Nat) (feas : Game → Nat → Bool) (opts : Nat → EffI)   -- 608.2d: pl chooses one of n options (choice key k) while the effect resolves; feas = possible now; imp = may pick an impossible one (701.55b); d = option when none is possible
+  | prepareCopy (source : Nat) (profile : Game → GO → Option SB.Perm)
   | emblem (pl : Nat)   -- 114.1 (R19): pl gets an emblem (emblemG: a new command-zone object, no event)
   | look (r : Game → Nat) (k : Nat → EffI)   -- R13: read a number from the game as the effect resolves and go on with k: 706 a die result (Game.dieO), 705 a flip (Game.coinO), 607.2 the linked-ability ledger (Game.links)
   | lookToken (r : Game → Option SB.Perm) (k : Option SB.Perm → EffI)

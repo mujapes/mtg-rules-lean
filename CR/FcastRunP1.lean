@@ -58,6 +58,10 @@ theorem run_fc {P : Pm → Prop} : ∀ (e : EffI) (g : Game), NG P e → ∀ x �
       refine .inl ?_; revert hx; simp only [EffI.run, StickerClock.renewMoved]; split; exact id; rw [moveBf_fc]; exact id
   | .token p, g, _, x, hx => .inl hx
   | .tokenOf pk, g, _, x, hx => by refine .inl ?_; revert hx; simp only [EffI.run]; split <;> exact id
+  | .prepareCopy source profile, g, _, x, hx => by
+      left
+      rcases PrepareOne.ensureCopy_cases profile g source with same | ⟨_, _, _, same⟩ <;>
+        simpa only [EffI.run, same] using hx
   | .emblem _, g, _, x, hx => .inl hx
   | .draw _, g, _, x, hx => by
       refine .inl ?_; revert hx; simp only [EffI.run, drawEvG]; split; exact id; split; rw [moveFirst_fc]; exact id; exact id
@@ -113,7 +117,7 @@ theorem mask_NG {P : Pm → Prop} (ok okP : Nat → Bool) : ∀ (e : EffI), NG P
   | .leave t z, _ => by simp only [EffI.mask]; split <;> trivial
   | .token _, _ => trivial
   | .tokenOf _, _ => trivial
-  | .emblem _, _ => trivial
+  | .prepareCopy _ _, _ | .emblem _, _ => trivial
   | .first _ _, _ => trivial
   | .move t z, _ => by simp only [EffI.mask]; split <;> trivial
   | .tap _ _, _ => by simp only [EffI.mask]; split <;> trivial

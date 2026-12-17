@@ -41,6 +41,9 @@ theorem run_ctl_sub : ∀ (e : EffI) (g : Game), ∀ x ∈ g.ctleffs, x ∈ (e.r
   | .leave t z, g, x, h => by simp only [EffI.run, StickerClock.renewMoved]; split; exact h; rw [moveBf_ctl]; exact h
   | .token p, g, x, h => h
   | .tokenOf pk, g, x, h => by revert h; simp only [EffI.run]; split <;> exact id
+  | .prepareCopy source profile, g, x, h => by
+      rcases PrepareOne.ensureCopy_cases profile g source with same | ⟨_, _, _, same⟩ <;>
+        simpa only [EffI.run, same] using h
   | .emblem _, g, x, h => h
   | .first q z, g, x, h => by simp only [EffI.run, StickerClock.renewSelected]; split; exact h; rw [entZ_ctleffs, moveFirst_ctl]; exact h
   | .move t z, g, x, h => by simp only [EffI.run, StickerClock.renewMoved]; split; exact h; rw [entZ_ctleffs, moveFirst_ctl]; exact h
@@ -95,6 +98,9 @@ theorem run_ctl_eq : ∀ (e : EffI) (g : Game), ¬ HasCtl e → (e.run g).ctleff
   | .leave t z, g, _ => by simp only [EffI.run]; split; rfl; exact moveBf_ctl _ _ _
   | .token p, g, _ => rfl
   | .tokenOf pk, g, _ => by simp only [EffI.run]; split <;> rfl
+  | .prepareCopy source profile, g, _ => by
+      rcases PrepareOne.ensureCopy_cases profile g source with same | ⟨_, _, _, same⟩ <;>
+        simp only [EffI.run, same]
   | .emblem _, g, _ => rfl
   | .first q z, g, _ => by simp only [EffI.run, StickerClock.renewSelected]; split; rfl; exact (entZ_ctleffs _ _ _).trans (moveFirst_ctl _ _ _)
   | .move t z, g, _ => by simp only [EffI.run]; split; rfl; exact (entZ_ctleffs _ _ _).trans (moveFirst_ctl _ _ _)

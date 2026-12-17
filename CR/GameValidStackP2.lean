@@ -35,6 +35,14 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
       · exact h
       · rename_i hz
         exact moveBf_valid5 g t z hz h
+  | .prepareCopy source profile, g, h => by
+      rcases PrepareOne.ensureCopy_cases profile g source with same | ⟨original, inset, _, same⟩
+      · simpa only [EffI.run, same] using h
+      · intro o member
+        simp only [EffI.run, same, List.mem_append, List.mem_singleton] at member
+        rcases member with old | rfl
+        · exact h o old
+        · simp [PrepareOne.copyObject]
   | .emblem pl, g, h => by
       intro o ho
       simp only [EffI.run, emblemG, List.mem_append, List.mem_singleton] at ho

@@ -180,6 +180,9 @@ theorem run_outside_eq : ∀ (e : EffI) (g : Game), ¬ BringsIn e → (e.run g).
   | .leave t z, g, _ => by simp only [EffI.run]; split; rfl; exact moveBf_out _ _ _
   | .token p, g, _ => rfl
   | .tokenOf pk, g, _ => by simp only [EffI.run]; split <;> rfl
+  | .prepareCopy source profile, g, _ => by
+      rcases PrepareOne.ensureCopy_cases profile g source with same | ⟨_, _, _, same⟩ <;>
+        simp only [EffI.run, same]
   | .emblem _, g, _ => rfl
   | .first q z, g, _ => by simp only [EffI.run, StickerClock.renewSelected]; split; rfl; exact (entZ_outside _ _ _).trans (moveFirst_out _ _ _)
   | .move t z, g, _ => by simp only [EffI.run]; split; rfl; exact (entZ_outside _ _ _).trans (moveFirst_out _ _ _)
@@ -223,6 +226,9 @@ theorem run_outside_sub : ∀ (e : EffI) (g : Game), (e.run g).outside.Sublist g
   | .leave t z, g => by rw [run_outside_eq (.leave t z) g (fun h => h)]; exact .refl _
   | .token p, g => by rw [run_outside_eq (.token p) g (fun h => h)]; exact .refl _
   | .tokenOf pk, g => by rw [run_outside_eq (.tokenOf pk) g (fun h => h)]; exact .refl _
+  | .prepareCopy source profile, g => by
+      rw [run_outside_eq (.prepareCopy source profile) g (fun h => h)]
+      exact .refl _
   | .emblem pl, g => by rw [run_outside_eq (.emblem pl) g (fun h => h)]; exact .refl _
   | .first q z, g => by rw [run_outside_eq (.first q z) g (fun h => h)]; exact .refl _
   | .move t z, g => by rw [run_outside_eq (.move t z) g (fun h => h)]; exact .refl _

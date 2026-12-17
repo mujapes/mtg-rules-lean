@@ -128,9 +128,12 @@ theorem controllerOf_new_identity (g : Game) (o : GO) (source original : Nat)
     if o.p.id == 1 then { o with p.ctrl := 1 } else o }
   let unprepared := { issued with objs := issued.objs.map fun o =>
     if o.p.id == 1 then { o with p.des := [] } else o }
+  let phased := { issued with objs := issued.objs.map fun o =>
+    if o.p.id == 1 then { o with zone := .phased } else o }
   issued.fresh == 3 && repeated.fresh == 3 &&
     (objById stillPrepared 2).any (fun o => o.p.name == 11 && controllerOf issued o == some 0) &&
     (objById controlChanged 2).any (fun o => controllerOf controlChanged o == some 1) &&
-    (objById (Gm.step unprepared) 2).isNone
+    (objById (Gm.step unprepared) 2).isNone &&
+    (objById (Gm.step phased) 2).isNone
 
 end CR.PrepareOne

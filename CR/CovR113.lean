@@ -174,6 +174,7 @@ example (R0 : Rules) : ∃ o a, findBf wCS.ps.s.g 7 = some o ∧ o.p.ctrl = 0 �
   ⟨wLand, { tapC := true, out := { g := 1 } }, rfl, rfl, by simp only [wR]; rw [Gm.abNow_l1 _ _ _ (by rfl) (by rfl) (by rfl) (fun t ht => absurd ht (by rw [show rowsT wCS.ps.s.g = [] from rfl]; simp))]; rfl, rfl, by decide, by decide⟩
 
 example : findCast wCS.ps.s.g 0 7 = none ∧ payS wCS 0 { colored := { u := 1 }, generic := 0 } = none := by
-  refine ⟨?_, by decide⟩; simp [findCast, findHand, wCS, wLand, findFree, freeFor, findLast, lastFor, findGyc, gycFor]
+  refine ⟨?_, by decide⟩; simp [findCast, findHand, wCS, wLand, findFree, freeFor, findLast, lastFor, findGyc, gycFor, preparedFor, objById,
+    PrepareOne.controllerOf, GO.prepareSource]
 
 end CR.CovR113

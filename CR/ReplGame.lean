@@ -1147,7 +1147,7 @@ def guardEffectRange (protector : Game → Nat → Option Nat) (controller : Nat
   | .primsK source parts => guardPrimitives protector controller source true parts
   | effect@(.leave id _) | effect@(.move id _) | effect@(.tap id _) | effect@(.animate id)
   | effect@(.typeC id _ _ _ _ _ _ _) | effect@(.joinAtk id _ _) | effect@(.desig id _ _)
-  | effect@(.destroy id _) | effect@(.sacrifice id _) | effect@(.putOntoC id) =>
+  | effect@(.prepareCopy id _) | effect@(.destroy id _) | effect@(.sacrifice id _) | effect@(.putOntoC id) =>
     guardInstruction (fun g => primitiveObjectInRange g (protector g) controller id) effect
   | effect@(.draw player) | effect@(.emblem player) | effect@(.bottom player _)
   | effect@(.arrange player _ _ _ _) | effect@(.fromOut player _ _) =>

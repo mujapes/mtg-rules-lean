@@ -779,6 +779,14 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
           rcases ho with ⟨ho, _⟩ | rfl
           · exact ⟨o, ho, rfl, hoz⟩
           · exact absurd hoz (fun e => hz0 (.inl e))
+  | .prepareCopy source profile, g => by
+      intro o member zone
+      rcases PrepareOne.ensureCopy_cases profile g source with same | ⟨original, inset, _, same⟩
+      · exact ⟨o, by simpa only [EffI.run, same] using member, rfl, zone⟩
+      · simp only [EffI.run, same, List.mem_append, List.mem_singleton] at member
+        rcases member with old | rfl
+        · exact ⟨o, old, rfl, zone⟩
+        · cases zone
   | .emblem pl, g => by
       intro o ho hoz
       simp only [EffI.run, emblemG, List.mem_append, List.mem_singleton] at ho

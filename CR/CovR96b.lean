@@ -284,7 +284,7 @@ theorem prepareProfile_faceUp (g : Game) (o : GO) (layout : (CR.CovW1_K11.insetN
     prepareProfile g o = (CR.CovW1_K11.insetNow g o).2 := by
   simp [prepareProfile, insetProfile, layout]
 
-def preparedDesignation : SB.Desig := .other 7233
+def preparedDesignation : SB.Desig := CR.PrepareOne.designation
 
 def isPrepared (g : Game) (id : Nat) : Bool :=
   (findBf g id).any (fun o => o.p.des.contains preparedDesignation)
@@ -293,11 +293,16 @@ def canPrepare (g : Game) (id : Nat) : Bool :=
   (findBf g id).any (fun o =>
     (prepareProfile g o).isSome && !o.p.des.contains preparedDesignation)
 
-/-- The designation step of 723.3a. Its follow-up must create the
-temporary copy from the inset face. -/
+/-- 723.3a and 723.3c: mark the permanent and create its inset copy. -/
 def gainPreparedDesignation (id : Nat) : EffI :=
   .look (fun g => if canPrepare g id then 1 else 0) fun allowed =>
-    if allowed = 1 then .desig id preparedDesignation true else .prims 0 []
+    if allowed = 1 then .seq (.desig id preparedDesignation true) (.prepareCopy id prepareProfile)
+    else .prims 0 []
+
+/-- An effect can put a card onto the battlefield prepared. The designation
+and the copy attach to the object created by that move. -/
+def putCardPrepared (id : Nat) : EffI :=
+  .bind (.move id .battlefield) gainPreparedDesignation
 
 def losePreparedDesignation (id : Nat) : EffI := .desig id preparedDesignation false
 
@@ -311,7 +316,7 @@ theorem gainPreparedDesignation_marks (g : Game) (id : Nat)
   let changeObject (o : GO) := { o with p := desF preparedDesignation true o.p }
   have kept (o : GO) : (changeObject o).p.id = o.p.id ∧ (changeObject o).zone = o.zone :=
     ⟨desF_id _ _ _, rfl⟩
-  simp only [gainPreparedDesignation, eligible, ite_true, EffI.run]
+  simp only [gainPreparedDesignation, eligible, ite_true, EffI.run, isPrepared, PrepareOne.ensureCopy_findBf]
   change (CR.CovW0_K25.objAt (onObj g id changeObject) id).any
     (fun o => o.p.des.contains preparedDesignation) = true
   rw [CR.CovW0_K25.objAt_onObj _ _ _ kept]
@@ -340,5 +345,32 @@ theorem losePreparedDesignation_clears (g : Game) (id : Nat) :
     (fun o => o.p.des.contains preparedDesignation) = false
   rw [CR.CovW0_K25.objAt_onObj _ _ _ kept]
   cases CR.CovW0_K25.objAt g id <;> simp [changeObject, desF]
+
+#guard
+  let body : SB.Perm :=
+    { id := 1, name := 10, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false }
+  let inset := { body with name := 11, ctype := 2 ^ SB.CT.sorcery }
+  let permanent : GO :=
+    { zone := .battlefield, p := body, lay := Lay.prepare, nrm := some body, alt := [inset] }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let board : Game := { objs := [permanent], pls := [player, player], fresh := 2 }
+  let entered := (putCardPrepared 1).run { board with objs := [{ permanent with zone := .hand }] }
+  let prepared := (gainPreparedDesignation 1).run board
+  let priority : PS := { s := { g := prepared }, active := 0, holder := 0, passes := 0 }
+  let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps := priority, pools := [{ c := 1 }, {}] } } }
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
+      cost := fun _ => { colored := {}, generic := 1 }, sorc := fun _ => true
+      ab := fun _ => [], mab := fun _ => [], main := true }
+  let cast := fcstepF rules (fun _ => none) (fun _ => none)
+    (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) {} false
+  let unpaid := cast { start with cc.c.pools := [{}, {}] } (.castC 2 0 0 [])
+  let paid := cast start (.castC 2 0 0 [])
+  let legacy := cast start (.m (.cast 0 2))
+  isPrepared entered 2 && (objById entered 3).any (fun o => o.prepareSource == some 2) &&
+    isPrepared legacy.cc.c.ps.s.g 1 && legacy.cc.c.ps.s.stack.isEmpty &&
+    isPrepared unpaid.cc.c.ps.s.g 1 && unpaid.cc.c.ps.s.stack.isEmpty &&
+    paid.cc.c.ps.s.stack == [(3, 0)] && !isPrepared paid.cc.c.ps.s.g 1 &&
+    (objById paid.cc.c.ps.s.g 3).any (fun o => o.copy && o.p.name == 11)
 
 end CR.CovR96b
