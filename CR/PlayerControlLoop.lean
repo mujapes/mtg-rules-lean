@@ -1,6 +1,7 @@
 import CR.GameLeaveAll
 import CR.PlayerControl
 import CR.Visibility
+import CR.DeclGate
 
 /-! # 724: player control at the input and visibility boundaries -/
 
@@ -17,7 +18,8 @@ def decidingSeat (R : Rules) (s : FC) : FIn → Option Nat
   | .order player _ _ _ | .protect player _ _ | .up player _ | .exileSA player _ _
   | .sa player _ | .concede player => some player
   | .attack _ | .band _ | .discard _ => some s.pos.active
-  | .block _ => some ((s.pos.active + 1) % R.table.n)
+  | .block _ => (DeclGate.blockerDeclarationOrder R.table.n s).head?.or
+      (some ((s.pos.active + 1) % R.table.n))
   | .fight _ => none
 
 def maySubmit (R : Rules) (s : FC) (speaker : Nat) : FIn → Bool
@@ -87,5 +89,63 @@ theorem required_action_blocks_pass (R ctr cpy dest tgt legal X attacked)
     controlledStep R ctr cpy dest tgt legal X attacked s speaker (.m .pass none) policyAllows = s := by
   apply control_policy_refuses_move
   simp [controlInputAllowed, decidingSeat, active, refused]
+
+/-- Shared announcements authenticate the player responsible for each
+group. The group stays attributed to their seat for ordinary combat rules. -/
+def maySubmitDeclaration (R : Rules) (s : FC) (speaker : Nat) : DeclGate.DeclarationInput → Bool
+  | .blockers defender _ => speaker == choiceController s.cc.c.ps.s.g defender
+  | .damage player _ => speaker == choiceController s.cc.c.ps.s.g player
+  | .game (.fight assignments) => assignments.isEmpty && inGame s.cc.c.ps.s.g speaker
+  | .game input => maySubmit R s speaker input
+
+private def declarationPolicyAllows (policyAllows : Nat → Game → Nat → FIn → Bool)
+    (R : Rules) (s : FC) : DeclGate.DeclarationInput → Bool
+  | .blockers defender blocks =>
+    (choicePolicy s.cc.c.ps.s.g defender).all fun policy => policyAllows policy s.cc.c.ps.s.g defender (.block blocks)
+  | .damage player assignments =>
+    (choicePolicy s.cc.c.ps.s.g player).all fun policy => policyAllows policy s.cc.c.ps.s.g player (.fight assignments)
+  | .game input => controlInputAllowed policyAllows R s input
+
+/-- Authenticate each contribution before submitting it to the ordinary
+declaration collector. Only the collector can commit the combined action. -/
+def controlledDeclarationStep (D : DeclGate.DRules) (R : Rules)
+    (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (attacked : Bool)
+    (state : DeclGate.DeclarationState) (speaker : Nat) (input : DeclGate.DeclarationInput)
+    (policyAllows : Nat → Game → Nat → FIn → Bool := fun _ _ _ _ => true) : DeclGate.DeclarationState :=
+  if maySubmitDeclaration R state.game speaker input &&
+      declarationPolicyAllows policyAllows R state.game input then
+    DeclGate.declarationStep D R ctr cpy dest tgt legal X attacked state input
+  else state
+
+theorem damage_group_decision_maker (R : Rules) (s : FC) (speaker player : Nat)
+    (assignments : DeclGate.DamageDecl) :
+    maySubmitDeclaration R s speaker (.damage player assignments) = true ↔
+      speaker = choiceController s.cc.c.ps.s.g player := by
+  simp [maySubmitDeclaration]
+
+theorem controlled_damage_group_keeps_seat (D R ctr cpy dest tgt legal X attacked)
+    (state : DeclGate.DeclarationState) (speaker player : Nat) (assignments : DeclGate.DamageDecl)
+    (allowed : speaker = choiceController state.game.cc.c.ps.s.g player) :
+    controlledDeclarationStep D R ctr cpy dest tgt legal X attacked state speaker (.damage player assignments) =
+      DeclGate.declarationStep D R ctr cpy dest tgt legal X attacked state (.damage player assignments) := by
+  have noRestrictions : (choicePolicy state.game.cc.c.ps.s.g player).all (fun _ => true) = true := by
+    cases choicePolicy state.game.cc.c.ps.s.g player <;> rfl
+  simp [controlledDeclarationStep, maySubmitDeclaration, declarationPolicyAllows, allowed, noRestrictions]
+
+theorem controlled_block_group_keeps_defender (D R ctr cpy dest tgt legal X attacked)
+    (state : DeclGate.DeclarationState) (speaker defender : Nat) (blocks : DeclGate.BDecl)
+    (allowed : speaker = choiceController state.game.cc.c.ps.s.g defender) :
+    controlledDeclarationStep D R ctr cpy dest tgt legal X attacked state speaker (.blockers defender blocks) =
+      DeclGate.declarationStep D R ctr cpy dest tgt legal X attacked state (.blockers defender blocks) := by
+  have noRestrictions : (choicePolicy state.game.cc.c.ps.s.g defender).all (fun _ => true) = true := by
+    cases choicePolicy state.game.cc.c.ps.s.g defender <;> rfl
+  simp [controlledDeclarationStep, maySubmitDeclaration, declarationPolicyAllows, allowed, noRestrictions]
+
+theorem damage_group_rejects_unauthorized (D R ctr cpy dest tgt legal X attacked)
+    (state : DeclGate.DeclarationState) (speaker player : Nat) (assignments : DeclGate.DamageDecl)
+    (denied : speaker ≠ choiceController state.game.cc.c.ps.s.g player) :
+    controlledDeclarationStep D R ctr cpy dest tgt legal X attacked state speaker (.damage player assignments) = state := by
+  simp [controlledDeclarationStep, maySubmitDeclaration, denied]
 
 end CR.PlayerControlLoop
