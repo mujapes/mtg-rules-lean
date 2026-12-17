@@ -120,7 +120,7 @@ theorem run_tk : ∀ (e : EffI) (g : Game), Game.tk (e.run g) = Game.tk g
   | .tokenOf pk, g => by simp only [EffI.run]; split <;> rfl
   | .prepareCopy source profile, g => by
       rcases PrepareOne.ensureCopy_cases profile g source with same | ⟨_, _, _, same⟩ <;>
-        simp only [EffI.run, same]
+        simp only [EffI.run, same, Game.tk]
   | .emblem _, g => rfl
   | .first q z, g => by simp only [EffI.run, StickerClock.renewSelected]; split; rfl; exact (entZ_tk _ _ _).trans (moveFirst_tk _ _ _)
   | .move t z, g => by simp only [EffI.run]; split; rfl; exact (entZ_tk _ _ _).trans (moveFirst_tk _ _ _)
