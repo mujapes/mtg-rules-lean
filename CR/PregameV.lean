@@ -75,6 +75,11 @@ def MatchStart.chooser : MatchStart → Nat
   | .afterLoss loser => loser
   | .afterDraw previousChooser => previousChooser
 
+structure AgendaChoice where
+  slot : Nat
+  double : Bool
+  names : List Nat
+
 structure Cfg where
   ante : Bool := false              -- 407.2: use the first card of each supplied random deck order as ante
   anteOnly : GO → Bool := fun _ => false -- 407.3: printed ante-only cards
@@ -89,6 +94,8 @@ structure Cfg where
   cmdrs : List Nat := []            -- 103.2c: ids of the commanders (in the deck)
   side : List Nat := []             -- 103.2a: ids set aside as sideboard (outside the game)
   consp : List (Nat × Bool) := []   -- 103.2e: (id, hidden agenda?) conspiracies from the sideboard to the command zone
+  agendaChoice : Nat → Option AgendaChoice := fun _ => none -- secret selection by conspiracy id
+  legalAgendaName : Nat → Bool := fun _ => true -- card-name catalogue
   vang : List Nat := []             -- 902.4: each player's vanguard card, face up in the command zone
   plan : Nat → List Nat := fun _ => []     -- 103.3a: each seat's planar deck, shuffled order (top first)
   schemes : Nat → List Nat := fun _ => []  -- 103.3a: scheme decks
@@ -511,16 +518,117 @@ theorem companionAction_taken (R ctr cpy dest tgt legal X active) (s : FC) (pl k
   unfold SpecialLater.saRes
   rw [hr, if_pos hok]
 
+@[simp] def agendaTag : Nat := 226
+
+/-- 702.106a/f: each configured name must be in the card catalogue
+and a double agenda supplies two different names. -/
+def agendaChoiceLegal (c : Cfg) (choice : AgendaChoice) : Bool :=
+  choice.names.length == (if choice.double then 2 else 1) &&
+    decide choice.names.Nodup && choice.names.all c.legalAgendaName
+
+theorem doubleAgenda_distinct (c : Cfg) (choice : AgendaChoice)
+    (double : choice.double = true) (legal : agendaChoiceLegal c choice = true) :
+    choice.names.length = 2 ∧ choice.names.Nodup := by
+  simp [agendaChoiceLegal, double, Bool.and_eq_true] at legal
+  exact legal.1
+
+private def pregameAgendaChoices (c : Cfg) (hidden : List GO) : List (GO × AgendaChoice) :=
+  hidden.filterMap fun card => do
+    let choice ← c.agendaChoice card.p.id
+    if startsInCommand c card && agendaChoiceLegal c choice then some (card, choice) else none
+
+private def storeAgenda (links : Linked.Ledger) (entry : GO × AgendaChoice) : Linked.Ledger :=
+  let (card, choice) := entry
+  let pair := Linked.Pair.printed choice.slot
+  let other := links.filter (fun row => !(row.obj == card.p.id && row.pair == pair))
+  choice.names.foldl (fun acc name => Linked.record acc card.p.id pair name) other
+
 /-- Put selected variant cards into command. Hidden agendas
 receive face-down records only when the chosen card is present. -/
 def commandSetup (c : Cfg) (g : Game) : Game :=
   let hidden := g.objs.filter (fun o =>
     conspiracyFromSideboard c o && c.consp.any (fun pick => pick.1 == o.p.id && pick.2))
+  let agendas := pregameAgendaChoices c hidden
   { g with
     objs := g.objs.map (fun o => if startsInCommand c o then
       { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } } else o)
     down := g.down ++ hidden.map (fun o => fdRow o.p.id)
-    dlook := g.dlook ++ hidden.map (fun o => (o.owner, o.p.id)) }
+    dlook := g.dlook ++ hidden.map (fun o => (o.owner, o.p.id))
+    links := agendas.foldl storeAgenda g.links
+    ext := fun tag => if tag == agendaTag then
+      (agendas.map fun (card, choice) =>
+        [Int.ofNat card.p.id, Int.ofNat card.owner, Int.ofNat card.p.name, Int.ofNat choice.slot]) ++
+        (g.ext tag).filter (fun row => !(agendas.any fun entry => row.head? == some (Int.ofNat entry.1.p.id)))
+      else g.ext tag }
+
+private def agendaRecord (g : Game) (id : Nat) : Option (Nat × Nat × Nat) :=
+  (g.ext agendaTag).findSome? fun
+    | [.ofNat card, .ofNat player, .ofNat face, .ofNat slot] =>
+      if card == id then some (player, face, slot) else none
+    | _ => none
+
+theorem commandSetup_agenda_single (c : Cfg) (g : Game) (card : GO) (choice : AgendaChoice)
+    (hidden : g.objs.filter (fun o =>
+      conspiracyFromSideboard c o && c.consp.any (fun pick => pick.1 == o.p.id && pick.2)) = [card])
+    (enters : startsInCommand c card = true)
+    (selected : c.agendaChoice card.p.id = some choice) (legal : agendaChoiceLegal c choice = true) :
+    agendaRecord (commandSetup c g) card.p.id = some (card.owner, card.p.name, choice.slot) := by
+  simp [agendaRecord, commandSetup, hidden, pregameAgendaChoices, enters, selected, legal]
+
+/-- 607.2d / 702.106d: read the printed pair on this conspiracy. -/
+def agendaNames (g : Game) (id : Nat) : List Nat :=
+  ((agendaRecord g id).map (fun entry => Linked.refs g.links id (.printed entry.2.2))).getD []
+
+theorem agendaNames_recorded (g : Game) (id controller face slot : Nat)
+    (record : agendaRecord g id = some (controller, face, slot)) :
+    agendaNames g id = Linked.refs g.links id (.printed slot) := by
+  simp [agendaNames, record]
+
+/-- 702.106c/e/f: a viewer can see a hidden agenda they control.
+The name and all choices become public when it turns face up, its
+controller leaves, or the game reaches a terminal state. -/
+def visibleAgenda (viewer id : Nat) (state : FC) : Option (Nat × List Nat) := do
+  let g := state.cc.c.ps.s.g
+  let (originalController, face, slot) ← agendaRecord g id
+  let card := (objById g id).filter (·.zone == .command)
+  let controller := (card.map (ctlLive g)).getD originalController
+  if gameOver g.pls.length state || !liveP g controller || viewer == controller ||
+      (card.isSome && !downNow g id) then
+    some (face, Linked.refs g.links id (.printed slot))
+  else none
+
+/-- Enumerate the agenda disclosures available to a viewer, including
+those whose cards have already left the game. -/
+def visibleAgendas (viewer : Nat) (state : FC) : List (Nat × Nat × List Nat) :=
+  (state.cc.c.ps.s.g.ext agendaTag).filterMap fun row => do
+    let .ofNat id ← row.head? | none
+    let (face, names) ← visibleAgenda viewer id state
+    some (id, face, names)
+
+theorem visibleAgenda_faceUp (viewer id controller face slot : Nat) (state : FC) (card : GO)
+    (record : agendaRecord state.cc.c.ps.s.g id = some (controller, face, slot))
+    (present : objById state.cc.c.ps.s.g id = some card)
+    (zone : card.zone = .command) (faceUp : downNow state.cc.c.ps.s.g id = false) :
+    visibleAgenda viewer id state = some (face, Linked.refs state.cc.c.ps.s.g.links id (.printed slot)) := by
+  simp [visibleAgenda, record, present, zone, faceUp]
+
+theorem visibleAgenda_hidden (viewer id controller face slot : Nat) (state : FC) (card : GO)
+    (record : agendaRecord state.cc.c.ps.s.g id = some (controller, face, slot))
+    (present : objById state.cc.c.ps.s.g id = some card)
+    (zone : card.zone = .command) (faceDown : downNow state.cc.c.ps.s.g id = true)
+    (playing : gameOver state.cc.c.ps.s.g.pls.length state = false)
+    (live : liveP state.cc.c.ps.s.g (ctlLive state.cc.c.ps.s.g card) = true)
+    (other : viewer ≠ ctlLive state.cc.c.ps.s.g card) :
+    visibleAgenda viewer id state = none := by
+  simp [visibleAgenda, record, present, Option.filter, zone, faceDown, playing, live, other]
+
+theorem visibleAgenda_ended (viewer id originalController face slot : Nat) (state : FC)
+    (ended : gameOver state.cc.c.ps.s.g.pls.length state = true)
+    (record : agendaRecord state.cc.c.ps.s.g id = some (originalController, face, slot)) :
+    visibleAgenda viewer id state =
+      some (face, Linked.refs state.cc.c.ps.s.g.links id (.printed slot)) := by
+  simp [visibleAgenda, ended, record]
+
 
 /-- 314.5: a selected scheme starts in the command zone owned and
 controlled by the player whose supplementary deck contains it. -/
@@ -530,6 +638,14 @@ theorem commandSetup_scheme_owner (c : Cfg) (g : Game) (o : GO)
     { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } } ∈ (commandSetup c g).objs := by
   apply List.mem_map.mpr
   exact ⟨o, present, by simp [startsInCommand, supplementaryInCommand, scheme, selected, notDungeon]⟩
+
+theorem visibleAgenda_departed (viewer id controller face slot : Nat) (state : FC)
+    (record : agendaRecord state.cc.c.ps.s.g id = some (controller, face, slot))
+    (gone : objById state.cc.c.ps.s.g id = none)
+    (left : liveP state.cc.c.ps.s.g controller = false) :
+    visibleAgenda viewer id state =
+      some (face, Linked.refs state.cc.c.ps.s.g.links id (.printed slot)) := by
+  simp [visibleAgenda, record, gone, left]
 
 /-- Move the selected commander from the library to command face up and retain or establish its designation. -/
 def setupCommander (g : Game) (id : Nat) : Game :=
@@ -1375,5 +1491,34 @@ def consUp (i : Nat) : SAct where
   dn := fun _ g => g.down.filter (·.1 != i)
   ev := fun _ _ => [Event.ext consTag [(i : Int)]]
   stamps := fun _ _ => 1
+
+#guard
+  let player (lost : Bool) : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost }
+  let conspiracy (id : Nat) : GO :=
+    { zone := .outside, owner := 0, p :=
+      { id, ctrl := 0, name := 20 + id, tough := 0, damage := 0, dt := false, legend := false,
+        ctype := 1 <<< SB.CT.conspiracy } }
+  let setup : Cfg :=
+    { consp := [(1, true), (2, true), (3, true)], agendaChoice := fun id => match id with
+      | 1 => some ⟨6, false, [11]⟩
+      | 2 => some ⟨6, true, [12, 13]⟩
+      | 3 => some ⟨6, true, [11, 11]⟩
+      | _ => none }
+  let g := commandSetup setup
+    { objs := [conspiracy 1, conspiracy 2, conspiracy 3], pls := [player false, player false, player false], fresh := 4 }
+  let state (g : Game) : FC :=
+    let ps : PS := { s := { g }, active := 0, holder := 0, passes := 0 }
+    { pos := ⟨1, 0, .main1⟩, cc := { c := { ps, pools := [{}, {}, {}] } } }
+  let flipped := (consUp 2).run 0 g
+  let purge := CR.GameLeaveAll.purge 0 { g := { g with pls := [player true, player false, player false] } }
+  let terminal := { g with pls := [player false, player true, player true] }
+  (visibleAgenda 1 1 (state g)).isNone && (visibleAgenda 1 2 (state g)).isNone &&
+    visibleAgenda 0 1 (state g) == some (21, [11]) &&
+    visibleAgenda 0 2 (state g) == some (22, [12, 13]) &&
+    (agendaNames g 3).isEmpty && visibleAgenda 1 2 (state flipped) == some (22, [12, 13]) &&
+    (visibleAgenda 1 1 (state flipped)).isNone &&
+    visibleAgenda 1 1 (state purge.g) == some (21, [11]) &&
+    visibleAgendas 1 (state g) == [] &&
+    visibleAgendas 1 (state terminal) == [(1, 21, [11]), (2, 22, [12, 13])]
 
 end CR.PregameV

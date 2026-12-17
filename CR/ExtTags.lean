@@ -94,6 +94,7 @@ def tags : List Nat := [
   CR.CZDeck.litTag,
   CR.CZDeck.visitTag,
   CR.PregameV.consTag,
+  CR.PregameV.agendaTag,
   80,   -- Sticker.sTag (module not registered)
   81,   -- Sticker.accTag
   CR.CZDeck.deckTag,

@@ -2118,12 +2118,12 @@ rule	class	status	theorem	needs	note
 702.105a	behaviour	proved	CovW3_K21.dethrone_iff	BK/702.105-Dethrone	cited only in module header KwRecords11 | W3: attacks player with most life -> +1/+1 counter (dethrone_iff, dethrone_eff)
 702.105b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.106	heading	open			cited only in module header KwRecords11
-702.106a	behaviour	open		BK/702.106-HiddenAgenda	
+702.106a	behaviour	proved-guarded	CovW4_K36.hidden_conspiracy; PregameV.commandSetup_agenda_single	BK/702.106-HiddenAgenda	Pregame sets an eligible Hidden Agenda conspiracy face down in command and records its configured secret choice under the card's printed link. The configuration supplies the legal card-name catalogue.
 702.106b	none	open		BK/702.106-HiddenAgenda	R109: cross-reference / physical procedure, no machine behaviour
-702.106c	behaviour	open		BK/702.106-HiddenAgenda	cited only in module header KwStatus
-702.106d	behaviour	open		BK/702.106-HiddenAgenda	
-702.106e	behaviour	open		BK/702.106-HiddenAgenda	
-702.106f	behaviour	open		BK/702.106-HiddenAgenda	
+702.106c	behaviour	proved-guarded	CovW4_K35.consUp_taken; CovW4_K35.consUp_needs; PregameV.visibleAgenda_faceUp	BK/702.106-HiddenAgenda	The controller can turn the conspiracy face up through the priority special action, after which its linked choices are visible to all players.
+702.106d	behaviour	proved-guarded	PregameV.agendaNames_recorded	BK/702.106-HiddenAgenda	The agenda reader uses the printed pair for the exact conspiracy object recorded during setup.
+702.106e	behaviour	proved-guarded	PregameV.visibleAgenda_departed; PregameV.visibleAgenda_ended	BK/702.106-HiddenAgenda	The public agenda reader exposes recorded names after the controller leaves with the conspiracy, and exposes every recorded agenda once the game ends.
+702.106f	behaviour	proved-guarded	PregameV.doubleAgenda_distinct; PregameV.visibleAgenda_hidden	BK/702.106-HiddenAgenda	A configured Double Agenda choice requires two distinct legal names. The visibility reader withholds both the choices and their count from other players until disclosure.
 702.107	heading	open			cited only in module header KwCtrLoop
 702.107a	behaviour	proved	KwCtrLoop.outlast_run		
 702.108	heading	open			cited only in module header GameCastEv
