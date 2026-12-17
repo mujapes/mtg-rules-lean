@@ -38,7 +38,7 @@ theorem payE_ctleffs (pl : Nat) (e : EffI) (g : Game) (he : PayE pl e) :
       simp [wardDiscardEnter, discardEffect, ReplGame.entE, ReplGame.entX, ReplGame.copyF, HasCtl]
       intro entrant entered
       repeat' split <;> simp_all [HasCtl]
-    | unprepare _ => trivial
+    | unprepare _ => simp [HasCtl]
     | discardReveal _ _ _ valid => simpa [wardDiscardReveal, HasCtl] using valid
     | _ => exact id
   exact run_ctl_eq e g hp
