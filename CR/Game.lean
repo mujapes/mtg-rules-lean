@@ -429,11 +429,38 @@ theorem GO.castNormal_other (o : GO) (layout : o.lay ≠ Lay.fuse) :
   · rfl
   · split <;> rfl
 
+/-- 719.5: the prototype inset sets power, toughness, and color. Its
+identifier selects the alternate mana cost. Other printed values come
+from the normal profile. -/
+def prototypePrinted (normal inset : Perm) : Perm :=
+  { normal with name := inset.name, color := inset.color
+                power := inset.power, tough := inset.tough
+                cpt := some (inset.cpt.getD ((inset.power : Int), inset.tough)) }
+
+def GO.castAlternate (o : GO) (alternate : Perm) : Perm :=
+  if o.lay == Lay.prototype then
+    (o.nrm.map (fun normal => prototypePrinted normal alternate)).getD alternate
+  else alternate
+
+@[simp] theorem GO.castAlternate_name (o : GO) (alternate : Perm) :
+    (o.castAlternate alternate).name = alternate.name := by
+  unfold GO.castAlternate
+  split
+  · cases o.nrm <;> rfl
+  · rfl
+
+/-- Return the normal profile for a prototype currently using its inset
+key. The key itself remains available for mana costs and mana value. -/
+def GO.prototypeBase (o : GO) : Option Perm := do
+  let normal ← o.nrm
+  if o.lay == Lay.prototype && o.alt[0]?.any (fun inset => inset.name == o.p.name)
+    then some normal else none
+
 /-- 709.3/712.8b/716.3/719.3/721.3: o with its k-th alternative set of characteristics in use (k = 0,
 or no such set: its normal set) -/
 def GO.showAlt (k : Nat) (o : GO) : GO :=
   match k, o.alt[k - 1]? with
-  | k' + 1, some f => { o with p := wear f o.p }
+  | k' + 1, some f => { o with p := wear (o.castAlternate f) o.p }
   | _, _ => { o with p := o.castNormal }
 
 
@@ -1316,7 +1343,8 @@ def combinedSplitTypes (base : Nat → TyV) (o : GO) : Option TyV := do
 /-- printed types (Perm.tyP, else by name), 702.151b reconfigure, plus 702.122a crew's "becomes a creature until end of turn" (Flag.eotCre, set
 by EffI.animate and cleared at cleanup) so layer 4 never undoes a crew -/
 def start (base : Nat → TyV) (o : GO) : TyV :=
-  let b := (combinedSplitTypes base o).getD (printedTypes base o.p)
+  let normal := (o.prototypeBase.map (printedTypes base)).getD (printedTypes base o.p)
+  let b := (combinedSplitTypes base o).getD normal
   -- 702.151b: an attached reconfigure permanent isn't a creature
   let cre := b.cre && !(o.p.reconf && o.p.attached.isSome)
   ⟨b.ctype, cre || o.p.kw.testBit Flag.eotCre, b.subs⟩
@@ -2468,7 +2496,7 @@ def splitAbilityNames (g : Game) (o : GO) : Option (List Nat) := do
       (fun (door, face) => if o.p.des.contains door then some face.name else none))
   else if (o.lay == Lay.split || o.lay == Lay.fuse) && o.p.name == normal.name then
     some ((o.alt.take 2).map (·.name))
-  else none
+  else o.prototypeBase.map (fun base => [base.name])
 
 open UNow in
 def abOfObject {β : Type} (tab : Nat → List β) (g : Game) (o : GO) (v : CV) : List (Nat × Nat × β) :=

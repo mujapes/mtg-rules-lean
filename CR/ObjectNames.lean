@@ -99,8 +99,16 @@ def names (g : Game) (o : GO) : List Nat :=
     else if o.lay == Lay.split && onBf o then namesOfRoom o
     else if (o.lay == Lay.split || o.lay == Lay.fuse) && !halves.isEmpty &&
         (o.zone != .stack || (o.lay == Lay.fuse && name == combined)) then halves
-    else [name]
+    else [(o.prototypeBase.map (·.name)).getD name]
   ((nameSetting g o.p.id).getD active).filter (· != 0)
+
+theorem prototype_keeps_printed_name (g : Game) (o : GO) (normal inset : CR.SB.Perm)
+    (layout : o.lay = Lay.prototype) (base : o.nrm = some normal) (alt : o.alt = [inset])
+    (usingInset : o.p.name = inset.name) (faceUp : downNow g o.p.id = false)
+    (native : l1Hit g o.p.id = false) (unchanged : nameSetting g o.p.id = none)
+    (named : normal.name ≠ 0) : names g o = [normal.name] := by
+  simp [names, GO.prototypeBase, layout, base, alt, usingInset, faceUp,
+    native, unchanged, named, Lay.prototype, Lay.split, Lay.fuse]
 
 def named (g : Game) (o : GO) (name : Nat) : Bool :=
   (names g o).any (fun candidate => namesMatch g candidate name)

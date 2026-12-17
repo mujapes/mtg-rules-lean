@@ -72,8 +72,17 @@ theorem land_refused (R ctr cpy dest tgt legal X a) (s : FC) (j : Nat) (o : GO) 
 /-! ## the state the cast is looked at in -/
 
 /-- the k-th alternative set in use: every printed characteristic is that set's -/
-theorem showAlt_alt (o : GO) (k : Nat) (f : SB.Perm) (h : o.alt[k]? = some f) : (o.showAlt (k + 1)).p = wear f o.p := by
+theorem showAlt_alt (o : GO) (k : Nat) (f : SB.Perm) (h : o.alt[k]? = some f) :
+    (o.showAlt (k + 1)).p = wear (o.castAlternate f) o.p := by
   simp [GO.showAlt, h]
+
+theorem showAlt_alt_fields (o : GO) (k : Nat) (f : SB.Perm) (h : o.alt[k]? = some f)
+    (layout : o.lay ≠ Lay.prototype) : (o.showAlt (k + 1)).p = wear f o.p := by
+  simp [showAlt_alt o k f h, GO.castAlternate, layout]
+
+theorem showAlt_alt_name (o : GO) (k : Nat) (f : SB.Perm) (h : o.alt[k]? = some f) :
+    (o.showAlt (k + 1)).p.name = f.name := by
+  simpa [wear] using congrArg SB.Perm.name (showAlt_alt o k f h)
 
 /-- the normal set in use -/
 theorem showAlt_zero (o : GO) (n : SB.Perm) (h : o.nrm = some n)
@@ -100,9 +109,9 @@ theorem fused_stack_printed_types (base : Nat → TyV) (o : GO) (normal left rig
 /-- 712.6: the two printed profiles are applied independently. -/
 theorem double_face_profiles (o : GO) (front back : SB.Perm)
     (normal : o.nrm = some front) (alternate : o.alt[0]? = some back)
-    (layout : o.lay ≠ Lay.fuse) :
+    (layout : o.lay ≠ Lay.fuse) (nonprototype : o.lay ≠ Lay.prototype) :
     (o.showAlt 0).p = wear front o.p ∧ (o.showAlt 1).p = wear back o.p :=
-  ⟨showAlt_zero o front normal layout, showAlt_alt o 0 back alternate⟩
+  ⟨showAlt_zero o front normal layout, showAlt_alt_fields o 0 back alternate nonprototype⟩
 
 /-- the choice changes nothing but the set in use: the card data stays -/
 theorem showAlt_data (o : GO) (k : Nat) : (o.showAlt k).nrm = o.nrm ∧ (o.showAlt k).alt = o.alt ∧ (o.showAlt k).lay = o.lay ∧
@@ -228,7 +237,7 @@ theorem chosen_evaluated (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) 
       rw [(showAlt_data o (k + 1)).2.2.2.2.2]
       have hp := List.find?_some hh
       simp only [Bool.and_eq_true, beq_iff_eq] at hp; exact hp.1.1
-    have hnm : (o.showAlt (k + 1)).p.name = f.name := by rw [showAlt_alt o k f hf]; rfl
+    have hnm : (o.showAlt (k + 1)).p.name = f.name := showAlt_alt_name o k f hf
     rw [castC_illegal R ctr cpy dest tgt legal X a (faceIn s j (k + 1)) j md x tg (o.showAlt (k + 1)) hd
       (by rw [castPl_faceIn]; exact cast_faceIn s j (k + 1) _ o hh) (by rw [hid, hnm]; exact hc)]
     simp [faceBack, faceIn_fresh]
@@ -240,7 +249,7 @@ theorem chosen_evaluated (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) 
 puts on the stack for a card with its k-th alternative set chosen has that set's characteristics
 and no other (every printed value of the new object is the set's, f), as a new object (400.7). -/
 theorem spell_has_chosen (g : Game) (o : GO) (k : Nat) (f : SB.Perm) (hf : o.alt[k]? = some f) :
-    (({ o.showAlt (k + 1) with zone := Zone.stack, p := ({ (wear f o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt (k + 1)) }).reborn } : GO)) ∈ (toStack g (o.showAlt (k + 1))).objs := by
+    (({ o.showAlt (k + 1) with zone := Zone.stack, p := ({ (wear (o.castAlternate f) o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt (k + 1)) }).reborn } : GO)) ∈ (toStack g (o.showAlt (k + 1))).objs := by
   have h := (CR.Zones4.toStack_new g (o.showAlt (k + 1))).1
   rw [showAlt_alt o k f hf] at h; exact h
 
@@ -549,10 +558,10 @@ theorem double_faced_cast_face_down (R ctr cpy dest tgt legal X a) (s : FC)
 
 /-- THEOREM (712.6e, spell): a modal double-faced spell has only the characteristics of the face
 that is up: cast with its back face chosen, the object on the stack is the back face's set. -/
-theorem mdfc_spell_face_up (g : Game) (o : GO) (b : SB.Perm) (hb : o.alt = [b]) :
+theorem mdfc_spell_face_up (g : Game) (o : GO) (b : SB.Perm) (hb : o.alt = [b]) (hl : o.lay = Lay.mdfc) :
     (({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear b o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs ∧
     (({ (wear b o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn).name = b.name :=
-  ⟨spell_has_chosen g o 0 b (by simp [hb]), by simp [wear]⟩
+  ⟨by simpa [GO.castAlternate, hl, Lay.mdfc, Lay.prototype] using spell_has_chosen g o 0 b (by simp [hb]), by simp [wear]⟩
 
 /-- THEOREM (712.9): a modal double-faced card played as a land: the player chooses the face; the
 other face may be chosen only on such a card, and the loop's land play then looks at the chosen
@@ -579,7 +588,7 @@ theorem mdfc_land_must_be_land (R ctr cpy dest tgt legal X a) (s : FC) (j : Nat)
   rw [(mdfc_land_face R ctr cpy dest tgt legal X a s j o n b hd ho hn hb hk).1 hl]
   have hm : mayLandF R (faceIn s j 1) j = false := by
     have hf := hand_faceIn s j 1 s.pos.active o hh
-    have hnm : (o.showAlt 1).p.name = b.name := by rw [showAlt_alt o 0 b (by simp [hb])]; rfl
+    have hnm : (o.showAlt 1).p.name = b.name := showAlt_alt_name o 0 b (by simp [hb])
     unfold mayLandF
     have ha : landActor R (faceIn s j 1) j = (faceIn s j 1).pos.active := by
       simp [landActor, findPlayableLand, show findHand (faceIn s j 1).cc.c.ps.s.g (faceIn s j 1).pos.active j = some (o.showAlt 1) from hf]

@@ -112,7 +112,7 @@ theorem adventure_choice (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) 
       faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j k) (.castC j md x tg alt adds dv fd)) ∧
     (o.showAlt 0).p = wear n o.p ∧ (o.showAlt 1).p = wear f o.p :=
   ⟨two_choices R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n f k hd ho hn (Or.inl hl) hb hk h1,
-   showAlt_zero o n hn (by simp [hl, Lay.adventure, Lay.fuse]), showAlt_alt o 0 f (by simp [hb])⟩
+   showAlt_zero o n hn (by simp [hl, Lay.adventure, Lay.fuse]), showAlt_alt_fields o 0 f (by simp [hb]) (by simp [hl, Lay.adventure, Lay.prototype])⟩
 
 /-- THEOREM (716.3a): casting an adventurer card as an Adventure, only the alternative
 characteristics are evaluated to see if it can be cast: the announcement check failing for the
@@ -132,10 +132,10 @@ theorem adventure_only_alt_evaluated (R ctr cpy dest tgt legal X a) (s : FC) (j 
 /-- THEOREM (716.3b): while on the stack as an Adventure, the spell has only its alternative
 characteristics: the object the loop's cast puts on the stack carries the Adventure's set (its name
 is the Adventure's, not the card's). -/
-theorem adventure_spell_alt_only (g : Game) (o : GO) (f : SB.Perm) (hb : o.alt = [f]) :
+theorem adventure_spell_alt_only (g : Game) (o : GO) (f : SB.Perm) (hb : o.alt = [f]) (hl : o.lay = Lay.adventure) :
     (((({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear f o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs)) ∧
     (({ (wear f o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn).name = f.name :=
-  ⟨spell_has_chosen g o 0 f (by simp [hb]), by simp [wear]⟩
+  ⟨by simpa [GO.castAlternate, hl, Lay.adventure, Lay.prototype] using spell_has_chosen g o 0 f (by simp [hb]), by simp [wear]⟩
 
 /-- THEOREM (716.3c + 716.2b): if an Adventure spell is copied, the copy is also an Adventure: the
 loop's copy has the alternative characteristics in use (the same name as the spell, not the card's
@@ -166,7 +166,7 @@ theorem omen_choice (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg :
       faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j k) (.castC j md x tg alt adds dv fd)) ∧
     (o.showAlt 0).p = wear n o.p ∧ (o.showAlt 1).p = wear f o.p :=
   ⟨two_choices R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n f k hd ho hn (Or.inr (Or.inl hl)) hb hk h1,
-   showAlt_zero o n hn (by simp [hl, Lay.omen, Lay.fuse]), showAlt_alt o 0 f (by simp [hb])⟩
+   showAlt_zero o n hn (by simp [hl, Lay.omen, Lay.fuse]), showAlt_alt_fields o 0 f (by simp [hb]) (by simp [hl, Lay.omen, Lay.prototype])⟩
 
 /-- THEOREM (721.3a): casting an omen card as an Omen, only the alternative characteristics are
 evaluated to see if it can be cast. -/
@@ -184,10 +184,10 @@ theorem omen_only_alt_evaluated (R ctr cpy dest tgt legal X a) (s : FC) (j md x 
 
 /-- THEOREM (721.3b): while on the stack as an Omen, the spell has only its alternative
 characteristics. -/
-theorem omen_spell_alt_only (g : Game) (o : GO) (f : SB.Perm) (hb : o.alt = [f]) :
+theorem omen_spell_alt_only (g : Game) (o : GO) (f : SB.Perm) (hb : o.alt = [f]) (hl : o.lay = Lay.omen) :
     (((({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear f o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs)) ∧
     (({ (wear f o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn).name = f.name :=
-  ⟨spell_has_chosen g o 0 f (by simp [hb]), by simp [wear]⟩
+  ⟨by simpa [GO.castAlternate, hl, Lay.omen, Lay.prototype] using spell_has_chosen g o 0 f (by simp [hb]), by simp [wear]⟩
 
 /-- THEOREM (721.4): in every zone except the stack, and on the stack when not cast as an Omen, an
 omen card has only its normal characteristics: (a) the Omen spell leaving the stack for any zone but
@@ -236,12 +236,57 @@ still on the object), and the loop's copy of the spell has it too. -/
 theorem prototype_spell_and_permanent (g g' : Game) (t : Nat) (o sp : GO) (f : SB.Perm) (hb : o.alt = [f])
     (hf : g'.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some sp) (hcp : g'.entCp sp = 0) (s : WG) (c : Option Nat)
     (faceUp : downNow s.g sp.p.id = false) :
-    (((({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear f o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs)) ∧
+    (((({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear (o.castAlternate f) o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs)) ∧
     (∃ x ∈ (moveStackObj g' t .battlefield).objs, x.zone = .battlefield ∧ x.p.id = g'.fresh ∧ x.p.name = sp.p.name ∧
       x.nrm = sp.nrm ∧ x.alt = sp.alt ∧ x.lay = sp.lay) ∧
     ((CR.CopySpellLoop.copyObj s c sp).alt = sp.alt ∧ (CR.CopySpellLoop.copyObj s c sp).p.name = sp.p.name) :=
   have values := copy_keeps_sets s c sp faceUp
   ⟨spell_has_chosen g o 0 f (by simp [hb]), onto_bf_keeps g' t sp hf hcp, values.2.1, values.2.2.2.1⟩
+
+/-- 719.2 and 719.5: the displayed stats and color come from the
+prototype inset, and the rest of the printed record comes from the card. -/
+theorem prototype_uses_inset_stats (o : GO) (normal inset : SB.Perm)
+    (layout : o.lay = Lay.prototype) (base : o.nrm = some normal) (alt : o.alt = [inset]) :
+    (o.showAlt 1).p = wear (prototypePrinted normal inset) o.p := by
+  simp [GO.showAlt, GO.castAlternate, layout, base, alt]
+
+#guard
+  let normal : SB.Perm :=
+    { id := 1, name := 30, ctrl := 0, tough := 6, power := 6, damage := 0, dt := false,
+      legend := true, ctype := 2 ^ SB.CT.artifact, creatureOrBattle := true, sup := 4 }
+  let inset : SB.Perm :=
+    { normal with name := 31, power := 2, tough := 3, color := 4, legend := false, sup := 0,
+                  ctype := 0, creatureOrBattle := false }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let card : GO := { zone := .hand, p := normal, nrm := some normal, alt := [inset], lay := Lay.prototype }
+  let tableType (key : Nat) : TyV :=
+    if key == 30 then ⟨2 ^ SB.CT.artifact, true, [7]⟩ else ⟨0, false, []⟩
+  let board : Game := { objs := [card], pls := [player, player], fresh := 2,
+                        faceCh := fun _ => 1, tbase := tableType }
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
+      cost := fun name => { colored := {}, generic := if name == 31 then 2 else 6 },
+      sorc := fun _ => true, ab := fun _ => [], mab := fun _ => [], main := true }
+  let ps : PS := { s := { g := board }, active := 0, holder := 0, passes := 0 }
+  let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps, pools := [{ c := 2 }, {}] } } }
+  let step := fcstepF rules (fun _ => none) (fun _ => none)
+    (fun _ => .battlefield) (fun _ => []) (fun _ _ => true) {} false
+  let after := step start (.castC 1 0 0 [])
+  let failed := step { start with cc.c.ps.s.g.faceCh := fun _ => 0 } (.castC 1 0 0 [])
+  let check (g : Game) (o : GO) : Bool :=
+    let ty := tyGT g o
+    o.p.name == 31 && o.p.legend && o.p.sup == 4 && colNow g o.p == 4 &&
+      ty.ctype == 2 ^ SB.CT.artifact && ty.cre && ty.subs == [7] &&
+      o.p.cpt == some (2, 3) &&
+      (Gm.abNow (fun name => if name == 30 then [1] else [2]) g o.p : List Nat) == [1]
+  let resolved := step (step after (.m .pass)) (.m .pass)
+  let stackGame := after.cc.c.ps.s.g
+  let permanentGame := resolved.cc.c.ps.s.g
+  failed.cc.c.ps.s.g.fresh == 2 &&
+    namesMatch stackGame 31 30 && namesMatch permanentGame 31 30 &&
+    (after.cc.c.pools.head?).any (·.c == 0) &&
+    (objById stackGame 2).any (fun o => o.zone == .stack && check stackGame o) &&
+    (objById permanentGame 3).any (fun o => onBf o && check permanentGame o)
 
 /-! ## 723 preparation cards -/
 

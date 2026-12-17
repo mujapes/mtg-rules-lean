@@ -97,7 +97,7 @@ theorem start_entered (base) (g : Game) (o : GO) (hc : o.p.kw.testBit SB.Flag.eo
   have entry : combinedSplitTypes base (entered g o) = none := by
     simp [combinedSplitTypes, show (entered g o).zone = Zone.battlefield from rfl]
   simp only [start, entry, printed, Option.getD_none]
-  simp [entCopyZ_none _ _ _ _ hcp, printedTypes, entered, entS, entO,
+  simp [entCopyZ_none _ _ _ _ hcp, GO.prototypeBase, printedTypes, entered, entS, entO,
     SB.Perm.reborn, SB.Perm.printed, SB.Perm.setF, SB.Perm.clrF, ha, hc, Nat.testBit_or]
   intro h
   simp [SB.Flag.sick, SB.Flag.eotCre] at h

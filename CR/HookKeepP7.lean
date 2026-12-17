@@ -252,7 +252,8 @@ theorem gstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (eff
     · exact GameValidAll.fcstepF_rel (fun a b => WK a.cc.c.ps.s b.cc.c.ps.s) (fun _ => HK.refl _) (fun h1 h2 => h1.trans h2) R ctr cpy dest tgt legal X a
         (fun s i => fcstep_hk R hR hL X hX hS hT ctr cpy dest tgt legal a s i)
         (fun s j k transformed => saRun_hk (GameValidAll.faceSA j k transformed) 0 _ (by
-          cases transformed <;> simp [GameValidAll.faceSA, EnterTF.mark, EnterTF.etfTag,
+          cases transformed <;> simp [GameValidAll.faceSA, GameValidAll.faceChoiceExt, interchangeableNameTag,
+            EnterTF.mark, EnterTF.etfTag,
             Ext.put, KwSneak.sneakTgtTag, ReplGame.rTag, List.prefix_refl])) s i
 
 end CR.HookKeepP7

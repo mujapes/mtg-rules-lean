@@ -36,12 +36,28 @@ theorem faceH_kept (j k : Nat) : Kept (faceH j k) := by
   · exact showAlt_kept k o
   · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
+/-- Register the prototype cost key as the card's printed name for name
+comparisons, including the legend rule. A failed cast rolls this back. -/
+def prototypeNameAlias (g : Game) (id chosen : Nat) : Option (List Int) := do
+  let card ← objById g id
+  let normal ← card.nrm
+  let inset ← card.alt[0]?
+  if chosen == 1 && card.lay == Lay.prototype && inset.name != normal.name then
+    some [(inset.name : Int), (nameClass g normal.name : Int)]
+  else none
+
+def faceChoiceExt (g : Game) (id chosen : Nat) (transformed : Bool) (tag : Nat) : List (List Int) :=
+  let state := if transformed then EnterTF.mark g g.fresh else g
+  if tag = interchangeableNameTag then
+    (prototypeNameAlias g id chosen).toList ++ state.ext tag
+  else state.ext tag
+
 /-- the choice as an in-place change of objects (the shape of a generic special action, so every
 loop frame proved for those holds for it) -/
 def faceSA (j k : Nat) (transformed : Bool := false) : SAct :=
   { h := fun _ _ => faceH j k
     hh := fun _ _ => faceH_kept j k
-    e := fun _ g => if transformed then (EnterTF.mark g g.fresh).ext else g.ext }
+    e := fun _ g => faceChoiceExt g j k transformed }
 
 /-- the state in which the cast / play is looked at: the chosen set in use on card j -/
 def faceIn (s : FC) (j k : Nat) (transformed : Bool := false) : FC :=

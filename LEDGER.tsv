@@ -2316,7 +2316,7 @@ rule	class	status	theorem	needs	note
 702.159a	behaviour	proved	KwEventsLoop.visit_fires		
 702.159b	behaviour	open		BK/702.159-Visit	cited only in module header KwVisitLoop
 702.160	heading	open			cited only in module header KwAltLoop
-702.160a	behaviour	open		BK/702.160-Prototype	cited only in module header CostCompose | W1b obstacle: prototype casting: cast path (W2) | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
+702.160a	behaviour	partial	CovR96b.prototype_choice; CovR96b.prototype_uses_inset_stats	BK/702.160-Prototype	The normal cast loop can select and pay the prototype cost and carry its stats onto the battlefield. Its interaction with other alternative costs still needs coverage.
 702.161	heading	open			
 702.161a	behaviour	proved	KwLivingMetalLoop.lm_creature_loop_on_turn		Living metal also applies during the controller’s shared team turn.
 702.162	heading	open			cited only in module header KwVisitLoop
@@ -2729,7 +2729,7 @@ rule	class	status	theorem	needs	note
 718.6	behaviour	open		B6	
 718.6a	behaviour	open		B6	
 719.1	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-719.2	behaviour	open		B1	W1 open: needs a face piece not in W1: GO.parts (split halves 709.5x, meld 202.3c), transform/convert restrictions and triggers (701.27/701.28), Adventure/Omen exile destination (716.3d/721.3d), prepared/aftermath/fuse casting paths; W1 hub gave only the off-battlefield normal set (CovW1_K13) | W1b obstacle: as 716.2 (prototype frame) | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
+719.2	behaviour	proved-guarded	CovR96b.prototype_uses_inset_stats; CovR96b.prototype_spell_and_permanent	B1	The casting loop selects the prototype cost key. The inset supplies power and toughness as copiable values and supplies color. The spell and the permanent it becomes keep that profile.
 719.2a	behaviour	proved	SplitR101c.prototype_copy_alt	B1	a
 719.3	behaviour	proved	CovR96b.prototype_choice		
 719.3a	behaviour	proved	CovR96a.chosen_evaluated	sibling theorem CovR96a.chosen_evaluated is this rule's content (general form)	sibling theorem CovR96a.chosen_evaluated is this rule's content (general form) | W1b credit: sibling note (general form)
@@ -2737,7 +2737,7 @@ rule	class	status	theorem	needs	note
 719.3c	behaviour	proved	CovW1b_K11.copy_spell	B1	cited only in module header Prototype | W1b: the copy has the prototyped record (p with the alternative P/T) and the same alternatives
 719.3d	behaviour	proved	CovR96c.copy_reads_set_in_use		
 719.4	behaviour	proved	CovW1_K13.leave_normal	B1	cited only in module header Prototype | W1: as 712.6a (leaveP in moveBf)
-719.5	behaviour	open		B1	W1 open: needs a face piece not in W1: GO.parts (split halves 709.5x, meld 202.3c), transform/convert restrictions and triggers (701.27/701.28), Adventure/Omen exile destination (716.3d/721.3d), prepared/aftermath/fuse casting paths; W1 hub gave only the off-battlefield normal set (CovW1_K13) | W1b obstacle: prototype other characteristics: no partial-wear on cast (FaceStep wears the whole alt set) | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
+719.5	behaviour	partial	CovR96b.prototype_uses_inset_stats; ObjectNames.prototype_keeps_printed_name; GameValidAll.prototypeNameAlias	B1	A prototype cast preserves the normal printed type line, abilities and name. Its cost key compares as the same printed name for the legend rule. The generic copy and announcement paths still rely on card data for some shared rules text.
 720.1	none	open		S720-CaseCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 720.2	none	open		S720-CaseCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 720.3	behaviour	partial	CovW3_K21b.case_eff; KwSolved.solvedManaMoveChecksDesignation; UNowPT.solvedAbRow_off	S720-CaseCards	The loop solves configured Cases and gates triggered and activated abilities on that designation. The P/T layer supports configured Solved effects. General static layers remain open.
