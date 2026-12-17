@@ -872,12 +872,20 @@ theorem effF_adventure_exile (tbl dest) (x : Nat × Nat) (s : WG)
   let entered := (resolve (setup true false)).g
   let unregistered := (resolve (setup false false)).g
   let redirected := (resolve (setup true true)).g
+  let source := { preparation with zone := .battlefield, p := { creature with id := 1 } }
+  let imitator : GO := { zone := .stack, p := { creature with name := 30 } }
+  let copyEntry := (resolve { board with g := { board.g with objs := [source, imitator], ext := fun tag =>
+    if tag == entersPreparedTag then [[10]] else if tag == 91 then [[2, 0, 0, 2]] else [] } }).g
+  let returned := moveBf copyEntry 3 .hand
   let prepared (g : Game) := (findBf g 3).any (fun o => o.p.des.contains PrepareOne.designation)
   prepared entered && (objById entered 4).any (fun o =>
     o.zone == .exile && o.p.name == 20 && PrepareOne.sourceOf o == some 3 &&
       PrepareOne.controllerOf entered o == some 1) &&
     !prepared unregistered && (objById unregistered 4).isNone &&
-    (objById redirected 3).any (·.zone == .hand) && (objById redirected 4).isNone
+    (objById redirected 3).any (·.zone == .hand) && (objById redirected 4).isNone &&
+    prepared copyEntry && (objById copyEntry 4).any (fun o =>
+      o.zone == .exile && o.p.name == 20 && PrepareOne.sourceOf o == some 3) &&
+    (objById returned copyEntry.fresh).any (fun o => o.zone == .hand && o.p.name == 30)
 
 theorem effF_T2 (tbl dest) : ∀ x s, T2 s → T2 (effF tbl dest x s) := by
   intro x s h

@@ -1,4 +1,5 @@
 import CR.AttackTgt
+import CR.CovW1_K11
 import CR.Banding
 import CR.GameStrike
 import CR.TargetMask
@@ -362,13 +363,30 @@ def rememberStackProfile (g : Game) (o : GO) : List GO :=
     g.stackLki
   else o :: g.stackLki
 
+/-- An entering copy carries both the copied inset and the printed
+permanent profile to restore when it changes zones. -/
+def stackEntryCopy (g : Game) (o : GO) (z : Zone) (original : SB.Perm) :
+    Option (SB.Perm × CopiedInset) := do
+  if z != .battlefield || g.entCp o == 0 then none
+  else
+    let source ← objById g (g.entCp o - 1)
+    let (layout, profile) := CR.CovW1_K11.insetNow g source
+    some (original, ⟨g.fresh, layout, profile⟩)
+
 def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
   match g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
   | none => g
   | some o =>
-    let entering := entCopyZ g o z (entS g o z (entO g o z
-      ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn))
-    let card := { o with zone := z, token := o.token || (o.copy && z == .battlefield), p := entering }
+    let original := entS g o z (entO g o z
+      ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn)
+    let entering := entCopyZ g o z original
+    let copyEntry := stackEntryCopy g o z original
+    let card := { o with
+      zone := z
+      token := o.token || (o.copy && z == .battlefield)
+      p := entering
+      cvo := (copyEntry.map Prod.fst).or o.cvo
+      copiedInset := (copyEntry.map Prod.snd).or o.copiedInset }
     let event := Event.zone t g.fresh .stack z
     let events := g.evs ++ stackMoveEvents t g.fresh z o entering
     let moved : Game := { g with
