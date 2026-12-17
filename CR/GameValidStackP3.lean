@@ -373,20 +373,24 @@ def stackEntryCopy (g : Game) (o : GO) (z : Zone) (original : SB.Perm) :
     let (layout, profile) := CR.CovW1_K11.insetNow g source
     some (original, ⟨g.fresh, layout, profile⟩)
 
+/-- The new card or permanent produced by a spell leaving the stack. -/
+abbrev stackMovedCard (g : Game) (o : GO) (z : Zone) : GO :=
+  let original := entS g o z (entO g o z
+    ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn)
+  let copyEntry := stackEntryCopy g o z original
+  { o with
+    zone := z
+    token := o.token || (o.copy && z == .battlefield)
+    p := entCopyZ g o z original
+    cvo := (copyEntry.map Prod.fst).or o.cvo
+    copiedInset := (copyEntry.map Prod.snd).or o.copiedInset }
+
 def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
   match g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
   | none => g
   | some o =>
-    let original := entS g o z (entO g o z
-      ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn)
-    let entering := entCopyZ g o z original
-    let copyEntry := stackEntryCopy g o z original
-    let card := { o with
-      zone := z
-      token := o.token || (o.copy && z == .battlefield)
-      p := entering
-      cvo := (copyEntry.map Prod.fst).or o.cvo
-      copiedInset := (copyEntry.map Prod.snd).or o.copiedInset }
+    let card := stackMovedCard g o z
+    let entering := card.p
     let event := Event.zone t g.fresh .stack z
     let events := g.evs ++ stackMoveEvents t g.fresh z o entering
     let moved : Game := { g with
