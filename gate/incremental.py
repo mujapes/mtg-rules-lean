@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 import time
 
 
@@ -61,27 +62,33 @@ def tool_identity(lean, old):
 def build(lean, module, source_hash, cache, env):
     target = cache / (module + ".olean")
     target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_suffix(".next.olean")
-    temporary.unlink(missing_ok=True)
     log = cache / "logs" / (module.replace("/", "_") + ".log")
     source = ROOT / (module + ".lean")
     start = time.monotonic()
     if digest(source) != source_hash:
         log.write_text("Source changed while the dependency graph was running.\n")
         return module, None, 0.0, log
-    with log.open("wb") as output:
-        code = subprocess.run([lean, module + ".lean", "-o", temporary], cwd=ROOT,
-                              env=env, stdout=output, stderr=subprocess.STDOUT).returncode
-    elapsed = time.monotonic() - start
-    if digest(source) != source_hash:
-        with log.open("a") as output:
-            output.write("Source changed while Lean was checking the module.\n")
-        code = 1
-    if code:
-        temporary.unlink(missing_ok=True)
-        return module, None, elapsed, log
-    temporary.replace(target)
-    return module, signature(target), elapsed, log
+    with tempfile.TemporaryDirectory(prefix=".lean-build-", dir=target.parent) as scratch:
+        temporary = Path(scratch) / target.name
+        with log.open("wb") as output:
+            code = subprocess.run([lean, module + ".lean", "-o", temporary], cwd=ROOT,
+                                  env=env, stdout=output, stderr=subprocess.STDOUT).returncode
+        elapsed = time.monotonic() - start
+        if digest(source) != source_hash:
+            with log.open("a") as output:
+                output.write("Source changed while Lean was checking the module.\n")
+            code = 1
+        if code:
+            return module, None, elapsed, log
+        temporary.replace(target)
+        return module, signature(target), elapsed, log
+
+
+def write_manifest(manifest, tool, modules):
+    temporary = manifest.with_name("manifest.next.json")
+    with temporary.open("w") as file:
+        json.dump({"tool": tool, "modules": modules}, file, separators=(",", ":"))
+    temporary.replace(manifest)
 
 
 def run(args, cache):
@@ -124,6 +131,8 @@ def run(args, cache):
     sorter = TopologicalSorter(graph)
     sorter.prepare()
     active, ready, timings, failures = {}, [], [], set()
+    checkpoint_interval = 15.0
+    next_checkpoint = time.monotonic() + checkpoint_interval
     print(f"Planning {len(graph)} modules in {time.monotonic() - graph_started:.2f}s, "
           f"{len(dirty)} to build", flush=True)
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
@@ -151,12 +160,16 @@ def run(args, cache):
                     else:
                         current[module] = {"key": keys[module], "object": artifact, "seconds": seconds}
                     sorter.done(module)
+                now = time.monotonic()
+                if now >= next_checkpoint:
+                    write_manifest(manifest, tool, current)
+                    print(f"{len(timings)}/{len(dirty)} rebuilds finished, "
+                          f"{len(failures)} failed or blocked", flush=True)
+                    next_checkpoint = now + checkpoint_interval
             elif not sorter.is_active():
                 break
 
-    with (cache / "manifest.next.json").open("w") as file:
-        json.dump({"tool": tool, "modules": current}, file, separators=(",", ":"))
-    (cache / "manifest.next.json").replace(manifest)
+    write_manifest(manifest, tool, current)
     with (cache / "timings.jsonl").open("a") as history:
         history.write(json.dumps({"time": time.time(), "wall": time.monotonic() - graph_started,
                                   "jobs": args.jobs, "fork": args.fork is not None,
