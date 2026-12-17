@@ -162,7 +162,7 @@ theorem lstep_sneak_attacking (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) 
     (hi : out s = true ∨ i = .m .pass none) (hd : s.cc.c.ps.stepDone = false)
     (hb : (actBlocked R s .pass || actTgtBad legal (actTg (tgtC s tgt) none) s.cc.c.ps.s.g .pass
             || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) none) .pass) = false)
-    (hn : ¬ (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps.passes + 1 <
+    (hn : ¬ passesAfterInput R.table.n (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps <
       passLimit R.table.n (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps.s.g)
     (hs : (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps.s.stack = x :: rest) (hx : isSpell x = true)
     (ht : tgtC s tgt x = []) (hdx : dest x.1 = .battlefield)

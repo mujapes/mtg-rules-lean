@@ -128,7 +128,7 @@ theorem part_sac (pl q i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : sacOK 
 the controller of the named spell/ability chooses to pay and every part can be paid, the pool
 and the game become exactly the payment's result and the trigger becomes paid -/
 theorem ward_pay (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat)) (g' : Game) (pm : Mana)
-    (hst : c.ps.s.stack = x :: rest) (hround : ¬ c.ps.passes + 1 < passLimit R.table.n c.ps.s.g) (hw : isWard x = true)
+    (hst : c.ps.s.stack = x :: rest) (hround : ¬ passesAfterInput R.table.n c.ps < passLimit R.table.n c.ps.s.g) (hw : isWard x = true)
     (hu : wardCostOf x ≠ wardN - 1) (hc : R.wpay x = true)
     (live : (wardPayer c.ps.s x).any (liveP c.ps.s.g) = true)
     (hp : wpay ((wardPayer c.ps.s x).getD 0) x.1 (wardParts R c.ps.s.g x ((wardPayer c.ps.s x).getD 0)) c.ps.s.g
@@ -287,7 +287,7 @@ theorem wpay_reads_now (pl src : Nat) (p : WPart) (ps : List WPart) (g : Game) (
 /-- THEOREM (702.1b, 702.21a): in the loop, a ward cost whose first part is "{X}" takes from the
 payer's pool exactly X evaluated in the game at the completed round of passes (payment time) -/
 theorem ward_pays_X_now (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat)) (e : KX) (pm : Mana)
-    (hst : c.ps.s.stack = x :: rest) (hround : ¬ c.ps.passes + 1 < passLimit R.table.n c.ps.s.g) (hw : isWard x = true)
+    (hst : c.ps.s.stack = x :: rest) (hround : ¬ passesAfterInput R.table.n c.ps < passLimit R.table.n c.ps.s.g) (hw : isWard x = true)
     (hu : wardCostOf x ≠ wardN - 1) (hc : R.wpay x = true)
     (live : (wardPayer c.ps.s x).any (liveP c.ps.s.g) = true)
     (hk : R.wcost (wardCostOf x) = [.manaX e])
@@ -301,7 +301,7 @@ theorem ward_pays_X_now (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat 
 
 /-- THEOREM (702.1b, 702.21a): same for "pay X life": the payer loses X as evaluated at payment -/
 theorem ward_pays_lifeX_now (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat)) (e : KX)
-    (hst : c.ps.s.stack = x :: rest) (hround : ¬ c.ps.passes + 1 < passLimit R.table.n c.ps.s.g) (hw : isWard x = true)
+    (hst : c.ps.s.stack = x :: rest) (hround : ¬ passesAfterInput R.table.n c.ps < passLimit R.table.n c.ps.s.g) (hw : isWard x = true)
     (hu : wardCostOf x ≠ wardN - 1) (hc : R.wpay x = true)
     (live : (wardPayer c.ps.s x).any (liveP c.ps.s.g) = true)
     (hk : R.wcost (wardCostOf x) = [.lifeX e])

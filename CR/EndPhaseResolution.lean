@@ -101,7 +101,7 @@ def endOnPass (R : Rules)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx)
     (s : FC) : Option FC := do
   let ps := s.cc.c.ps
-  if ps.stepDone || decide (ps.passes + 1 < passLimit R.table.n ps.s.g) then none else
+  if ps.stepDone || decide (passesAfterInput R.table.n ps < passLimit R.table.n ps.s.g) then none else
     let entry :: rest := ps.s.stack | none
     let result ← beforeExile R tgt legal s entry rest
     let kind ← requestOf (PhaseOrder.isCombat s.pos.step) (result.c.ps.s.g.evs.drop ps.s.g.evs.length)
@@ -598,7 +598,7 @@ theorem run_ok (R ctr cpy dest tgt legal X attacked) (inputs : List FIn)
   exact ⟨flow.1, flow.2.1, flow.2.2, fold_steps_seats R ctr cpy dest tgt legal X attacked inputs _ hR hX started.2.2.2⟩
 
 theorem earlier_pass_cannot_end_phase (R tgt legal X) (s : FC)
-    (more : s.cc.c.ps.passes + 1 < passLimit R.table.n s.cc.c.ps.s.g) :
+    (more : passesAfterInput R.table.n s.cc.c.ps < passLimit R.table.n s.cc.c.ps.s.g) :
     endOnPass R tgt legal X s = none := by
   simp [endOnPass, more]
 

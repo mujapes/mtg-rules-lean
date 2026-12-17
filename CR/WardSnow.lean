@@ -31,7 +31,7 @@ theorem ward_snow_short (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat 
 
 /-- THEOREM (107.4h): a paid ward cost spends its {S} count from the payer's snow record only -/
 theorem ward_snow_record (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat)) (g' : Game) (pm : Mana)
-    (hst : c.ps.s.stack = x :: rest) (hround : ¬ c.ps.passes + 1 < passLimit R.table.n c.ps.s.g) (hw : isWard x = true)
+    (hst : c.ps.s.stack = x :: rest) (hround : ¬ passesAfterInput R.table.n c.ps < passLimit R.table.n c.ps.s.g) (hw : isWard x = true)
     (hu : wardCostOf x ≠ wardN - 1) (hc : R.wpay x = true)
     (live : (wardPayer c.ps.s x).any (liveP c.ps.s.g) = true)
     (hp : wpay ((wardPayer c.ps.s x).getD 0) x.1 (wardParts R c.ps.s.g x ((wardPayer c.ps.s x).getD 0)) c.ps.s.g

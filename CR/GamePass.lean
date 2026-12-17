@@ -84,8 +84,14 @@ theorem resolutionPriority_lt (t : CR.Table) (g : Game) (active : Nat) (bounded 
   · exact passNext_lt t g active
   · exact bounded
 
+/-- A forced handoff from a departed priority holder does not count
+as a pass. The incomplete-roster convention still supports isolated fixtures. -/
+def passesAfterInput (n : Nat) (p : PS) : Nat :=
+  if p.s.g.pls.length == n && !(p.s.g.pls[p.holder]?).any (fun seat => !seat.lost) then p.passes
+  else p.passes + 1
+
 def gpassPrepared (t : CR.Table) (abil : GO → List GPat) (eff : (Nat × Nat) → WG → WG) (p : PS) : PS :=
-  if p.passes + 1 < passLimit t.n p.s.g then { p with holder := passNext t p.s.g p.holder, passes := p.passes + 1 }
+  if passesAfterInput t.n p < passLimit t.n p.s.g then { p with holder := passNext t p.s.g p.holder, passes := passesAfterInput t.n p }
   else match p.s.stack with
     | [] => { p with passes := 0, stepDone := true }
     | _ :: _ =>
@@ -104,23 +110,34 @@ def gact (p : PS) (x : Nat × Nat) : PS := { p with s := { p.s with stack := x :
   let lost := { living with lost := true }
   let game : Game := { objs := [], pls := [lost, living, lost, living], fresh := 1 }
   let t : CR.Table := ⟨4, by decide⟩
-  let waiting : PS := { s := { g := game, stack := [(0, 1)] }, active := 0, holder := 1, passes := 0 }
+  let waiting : PS := { s := { g := game, stack := [(0, 1)] }, active := 0, holder := 0, passes := 0 }
   let resolve (_ : Nat × Nat) (w : WG) := w
-  let passed := gpassPrepared t (fun _ => []) resolve waiting
+  let handedOff := gpassPrepared t (fun _ => []) resolve waiting
+  let passed := gpassPrepared t (fun _ => []) resolve handedOff
   let resolved := gpassPrepared t (fun _ => []) resolve passed
-  passed.holder == 3 && passed.passes == 1 && resolved.s.stack.isEmpty &&
+  handedOff.holder == 1 && handedOff.passes == 0 && handedOff.s.stack.length == 1 &&
+    passed.holder == 3 && passed.passes == 1 && resolved.s.stack.isEmpty &&
     resolved.holder == 1 && resolved.passes == 0
 
 /-! ## Theorems (all game states, all effects) -/
 
-theorem gpass_prepared_rotates (t) (abil) (eff) (p : PS) (h : p.passes + 1 < passLimit t.n p.s.g) :
+theorem gpass_prepared_rotates (t) (abil) (eff) (p : PS) (h : passesAfterInput t.n p < passLimit t.n p.s.g) :
     (gpassPrepared t abil eff p).holder = passNext t p.s.g p.holder ∧ (gpassPrepared t abil eff p).s = p.s := by
   unfold gpassPrepared; rw [if_pos h]; exact ⟨rfl, rfl⟩
+
+/-- A departed holder transfers the unfinished priority window without
+adding a pass from a seat that is no longer in the game. -/
+theorem departed_holder_keeps_pass_count (t : CR.Table) (abil eff) (p : PS)
+    (roster : p.s.g.pls.length = t.n)
+    (departed : (p.s.g.pls[p.holder]?).any (fun seat => !seat.lost) = false)
+    (unfinished : p.passes < passLimit t.n p.s.g) :
+    (gpassPrepared t abil eff p).passes = p.passes := by
+  simp [gpassPrepared, passesAfterInput, roster, departed, unfinished]
 
 /-- 805.5b: a shared team's pass gives priority to a live opposing team
 when there are teams left to pass. -/
 theorem gpass_prepared_opposing (t : CR.Table) (abil eff) (p : PS)
-    (hs : teamTurns p.s.g = true) (hround : p.passes + 1 < passLimit t.n p.s.g)
+    (hs : teamTurns p.s.g = true) (hround : passesAfterInput t.n p < passLimit t.n p.s.g)
     (h : ∃ k, k < t.n ∧ (p.s.g.pls[(p.holder + 1 + k) % t.n]?).any (fun x => !x.lost) = true ∧
       teamOf p.s.g ((p.holder + 1 + k) % t.n) ≠ teamOf p.s.g p.holder) :
     teamOf p.s.g (gpassPrepared t abil eff p).holder ≠ teamOf p.s.g p.holder := by
@@ -130,7 +147,7 @@ theorem gpass_prepared_opposing (t : CR.Table) (abil eff) (p : PS)
 
 /-- 117.4 + 117.3b + 117.5: a completed round on a non-empty stack resolves the top,
 gives the appropriate living seat priority, and the game is ready (no SBA, nothing waiting). -/
-theorem gpass_prepared_resolves (t) (abil) (eff) (p : PS) (h : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack ≠ []) :
+theorem gpass_prepared_resolves (t) (abil) (eff) (p : PS) (h : ¬ passesAfterInput t.n p < passLimit t.n p.s.g) (hs : p.s.stack ≠ []) :
     (gpassPrepared t abil eff p).holder = resolutionPriority t (gpassPrepared t abil eff p).s.g p.active ∧ (gpassPrepared t abil eff p).passes = 0 ∧
     applies (gpassPrepared t abil eff p).s.g = false ∧ (gpassPrepared t abil eff p).s.pend = [] := by
   unfold gpassPrepared; rw [if_neg h]
@@ -142,7 +159,7 @@ theorem gpass_prepared_resolves (t) (abil) (eff) (p : PS) (h : ¬ p.passes + 1 <
 
 /-- 500.2: the step ends only when everyone passed in succession with an empty stack. -/
 theorem gpass_prepared_step_end (t) (abil) (eff) (p : PS) (hd : p.stepDone = false)
-    (he : (gpassPrepared t abil eff p).stepDone = true) : ¬ p.passes + 1 < passLimit t.n p.s.g ∧ p.s.stack = [] := by
+    (he : (gpassPrepared t abil eff p).stepDone = true) : ¬ passesAfterInput t.n p < passLimit t.n p.s.g ∧ p.s.stack = [] := by
   unfold gpassPrepared at he; split at he
   · simp_all
   · rename_i h; refine ⟨h, ?_⟩
@@ -150,25 +167,25 @@ theorem gpass_prepared_step_end (t) (abil) (eff) (p : PS) (hd : p.stepDone = fal
     | nil => rfl
     | cons x rest => rw [hst] at he; simp_all
 
-theorem gpass_rotates (t) (abil) (eff) (p : PS) (h : p.passes + 1 < passLimit t.n p.s.g) :
+theorem gpass_rotates (t) (abil) (eff) (p : PS) (h : passesAfterInput t.n p < passLimit t.n p.s.g) :
     (gpass t abil eff p).holder = passNext t p.s.g p.holder ∧ (gpass t abil eff p).s = p.s :=
   gpass_prepared_rotates t abil _ p h
 
 theorem gpass_opposing (t : CR.Table) (abil eff) (p : PS)
-    (hs : teamTurns p.s.g = true) (hround : p.passes + 1 < passLimit t.n p.s.g)
+    (hs : teamTurns p.s.g = true) (hround : passesAfterInput t.n p < passLimit t.n p.s.g)
     (h : ∃ k, k < t.n ∧ (p.s.g.pls[(p.holder + 1 + k) % t.n]?).any (fun x => !x.lost) = true ∧
       teamOf p.s.g ((p.holder + 1 + k) % t.n) ≠ teamOf p.s.g p.holder) :
     teamOf p.s.g (gpass t abil eff p).holder ≠ teamOf p.s.g p.holder :=
   gpass_prepared_opposing t abil _ p hs hround h
 
 theorem gpass_resolves (t) (abil) (eff) (p : PS)
-    (h : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack ≠ []) :
+    (h : ¬ passesAfterInput t.n p < passLimit t.n p.s.g) (hs : p.s.stack ≠ []) :
     (gpass t abil eff p).holder = resolutionPriority t (gpass t abil eff p).s.g p.active ∧ (gpass t abil eff p).passes = 0 ∧
     applies (gpass t abil eff p).s.g = false ∧ (gpass t abil eff p).s.pend = [] :=
   gpass_prepared_resolves t abil _ p h hs
 
 theorem gpass_step_end (t) (abil) (eff) (p : PS) (hd : p.stepDone = false)
-    (he : (gpass t abil eff p).stepDone = true) : ¬ p.passes + 1 < passLimit t.n p.s.g ∧ p.s.stack = [] :=
+    (he : (gpass t abil eff p).stepDone = true) : ¬ passesAfterInput t.n p < passLimit t.n p.s.g ∧ p.s.stack = [] :=
   gpass_prepared_step_end t abil _ p hd he
 
 /-- 117.3c: acting keeps priority with the same player and resets the pass count. -/

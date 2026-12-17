@@ -103,7 +103,7 @@ permanent spell on top (defender recorded as (k, n)), the new permanent (id = fr
 post-effect game g) is on the battlefield tapped and its 508.4 row (fresh, k, n) is in joinAtk,
 unless a state-based action killed it in the window (hsafe, over any invariant I of the rounds) -/
 theorem gpass_sneak (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (k n : Nat)
-    (hn : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
+    (hn : ¬ passesAfterInput t.n p < passLimit t.n p.s.g) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
     (hd : dest x.1 = .battlefield) (hprep : p.s.g.ext entersPreparedTag = [])
     (h11 : ((sxoRun (effCC tbl x { p.s with stack := rest })).g.ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (sxoRun (effCC tbl x { p.s with stack := rest })).g, r.applies (.move x.1 .stack .battlefield {}) = false)

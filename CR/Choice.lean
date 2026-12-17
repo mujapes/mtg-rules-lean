@@ -59,7 +59,7 @@ theorem pass_resolves_choice (table : CR.Table) (abil : GO → List GPat)
     (p : PS) (entry : Nat × Nat) (rest : List (Nat × Nat))
     (player key fallback count : Nat) (impossible : Bool) (feasible : Game → Nat → Bool)
     (option : Nat → EffI)
-    (top : p.s.stack = entry :: rest) (round : ¬ p.passes + 1 < passLimit table.n p.s.g) :
+    (top : p.s.stack = entry :: rest) (round : ¬ passesAfterInput table.n p < passLimit table.n p.s.g) :
     let chooser := EffI.choose player key impossible fallback count feasible option
     let pick := pickC p.s.g player key impossible fallback count feasible
     let resolved := { p.s with stack := rest, g := (option pick).run p.s.g }
