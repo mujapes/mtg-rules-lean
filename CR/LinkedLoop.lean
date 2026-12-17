@@ -46,6 +46,55 @@ def chooseWord (o slot player key first second : Nat) (rest : List Nat := []) : 
   .choose player key false 0 words.length (fun _ _ => true) fun index =>
     record o (.printed slot) (words.getD index first)
 
+/-- 205.3e: subtype options come from the configured subtype catalog
+and must belong to the requested card type. The effect receives one subtype. -/
+def subtypeChoices (catalog : List Nat) (cardType : Nat) (typeOf : Nat → Option Nat) : List Nat :=
+  (catalog.filter fun subtype => typeOf subtype == some cardType).eraseDups
+
+theorem subtypeChoices_mem (catalog : List Nat) (cardType subtype : Nat)
+    (typeOf : Nat → Option Nat) :
+    subtype ∈ subtypeChoices catalog cardType typeOf ↔
+      subtype ∈ catalog ∧ typeOf subtype = some cardType := by
+  simp [subtypeChoices, List.mem_filter]
+
+def withSubtypeChoice (catalog : List Nat) (cardType : Nat) (typeOf : Nat → Option Nat)
+    (player key : Nat) (next : Nat → EffI) : EffI :=
+  let choices := subtypeChoices catalog cardType typeOf
+  .choose player key false 0 choices.length (fun _ _ => true) fun index =>
+    match choices[index]? with
+    | none => .prims 0 []
+    | some subtype => next subtype
+
+def chooseLinkedSubtype (catalog : List Nat) (cardType : Nat) (typeOf : Nat → Option Nat)
+    (source slot player key : Nat) : EffI :=
+  withSubtypeChoice catalog cardType typeOf player key (record source (.printed slot))
+
+theorem linkedSubtypeChoice_run (catalog : List Nat) (cardType : Nat) (typeOf : Nat → Option Nat)
+    (source slot player key : Nat) (g : Game) :
+    let choices := subtypeChoices catalog cardType typeOf
+    let index := pickC g player key false 0 choices.length (fun _ _ => true)
+    (chooseLinkedSubtype catalog cardType typeOf source slot player key).run g =
+      match choices[index]? with
+      | none => g
+      | some subtype => (record source (.printed slot) subtype).run g := by
+  dsimp only [chooseLinkedSubtype, withSubtypeChoice, EffI.run]
+  split <;> rfl
+
+theorem subtypeChoice_selected_known (catalog : List Nat) (cardType : Nat) (typeOf : Nat → Option Nat)
+    (g : Game) (player key subtype : Nat)
+    (selected : let choices := subtypeChoices catalog cardType typeOf
+      choices[pickC g player key false 0 choices.length (fun _ _ => true)]? = some subtype) :
+    subtype ∈ catalog ∧ typeOf subtype = some cardType := by
+  exact (subtypeChoices_mem catalog cardType subtype typeOf).mp (List.mem_of_getElem? selected)
+
+#guard
+  let g : Game := { objs := [], pls := [], fresh := 1, picks := fun _ => 1 }
+  let typeOf := fun subtype => if subtype == 9 then some SB.CT.land else some SB.CT.creature
+  let choose := chooseLinkedSubtype [9, 4, 5, 4] SB.CT.creature typeOf 0 1 0 0
+  let empty := chooseLinkedSubtype [9] SB.CT.creature typeOf 0 1 0 0
+  Linked.chosen (choose.run g).links 0 (.printed 1) == some 5 &&
+    (Linked.chosen (empty.run g).links 0 (.printed 1)).isNone
+
 /-- 607.2m: when an effect puts a permanent onto the battlefield
 with an anchor choice, record the choice on its new identity. A move
 that is prevented or sent elsewhere creates no anchor choice. -/
