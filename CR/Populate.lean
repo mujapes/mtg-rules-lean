@@ -101,7 +101,29 @@ theorem detainGame_active (target player : Nat) (g : Game)
 
 theorem detain_ends_on_next_turn (steps : List TurnPos) (table : Nat) (pos : TurnPos) (fs : FS)
     (newTurn : pos.turn ≠ fs.pos.turn) :
-    (withXqT steps table pos fs).g.ext detainTag = endDetains fs.ps.s.g pos.active := by
+    (withXqT steps table pos fs).g.ext detainTag =
+      endDetains fs.ps.s.g pos.active (crossedDepartures fs.ps.s.g table fs.pos pos) := by
   simp [withXqT, newTurn]
+
+/-- 800.4m: a departed controller's detain expires at the boundary
+where their turn would have begun. -/
+theorem detain_ends_at_missed_turn (steps : List TurnPos) (table : Nat) (pos : TurnPos) (fs : FS)
+    (newTurn : pos.turn ≠ fs.pos.turn) (target player : Nat)
+    (missed : player ∈ crossedDepartures fs.ps.s.g table fs.pos pos) :
+    [(target : Int), (player : Int)] ∉ (withXqT steps table pos fs).g.ext detainTag := by
+  rw [detain_ends_on_next_turn steps table pos fs newTurn]
+  simp [endDetains, missed]
+
+#guard
+  let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let lost := { live with lost := true }
+  let g : Game :=
+    { objs := [], pls := [live, lost, live], fresh := 4, ext := fun tag =>
+      if tag == detainTag then [[3, 1]] else [] }
+  let previous : FS :=
+    { pos := ⟨1, 0, .cleanup⟩, ps := { s := { g := g }, active := 0, holder := 0, passes := 0 } }
+  let next := (withXqT [] 3 ⟨2, 2, .untap⟩ previous).g
+  let extra := (withXqT [] 3 ⟨2, 2, .untap⟩ { previous with ps.s.g.xturns := [2] }).g
+  detained g 3 && !detained next 3 && detained extra 3
 
 end CR.Pop

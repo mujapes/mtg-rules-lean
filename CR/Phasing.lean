@@ -223,11 +223,15 @@ theorem phUntil_of_active_link (g : Game) (target source count : Nat)
 departed player. The next untap actually taken can phase their objects in. -/
 @[simp] def phaseMissedTurnTag : Nat := 189
 
-def phaseMissedTurnRows (g : Game) (n previous next : Nat) : List (List Int) :=
+/-- Departed seats crossed by an ordinary move to the next turn. -/
+def missedTurnSeats (g : Game) (n previous next : Nat) : List Nat :=
   let span := (next + n - previous) % n
-  let seats := (List.range (if span = 0 then n else span)).filterMap fun offset =>
+  (List.range (if span = 0 then n else span)).filterMap fun offset =>
     let seat := (previous + offset) % n
-    if offset != 0 && (g.pls[seat]?).any (·.lost) then some [(seat : Int)] else none
+    if offset != 0 && (g.pls[seat]?).any (·.lost) then some seat else none
+
+def phaseMissedTurnRows (g : Game) (n previous next : Nat) : List (List Int) :=
+  let seats := (missedTurnSeats g n previous next).map fun seat => [Int.ofNat seat]
   seats ++ (g.ext phaseMissedTurnTag).filter (fun row => !seats.contains row)
 
 def phaseReturnDue (g : Game) (active : Nat) (o : GO) : Bool :=

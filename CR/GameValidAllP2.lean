@@ -80,10 +80,20 @@ def atkKeep (p : TurnPos) (g : Game) : List BattleAttack :=
   if p.step = .attackers ∨ p.step = .blockers ∨ p.step = .damage ∨ p.step = .endCombat then g.atkB else []
 /-- A detain effect expires when its controller's next turn begins,
 including when the new turn's untap step is skipped. -/
-def endDetains (g : Game) (active : Nat) : List (List Int) :=
+def endDetains (g : Game) (active : Nat) (missed : List Nat := []) : List (List Int) :=
   (g.ext detainTag).filter fun
-    | [_, player] => player < 0 || !seatAllowed g active player.toNat
+    | [_, player] => player < 0 || (!seatAllowed g active player.toNat && !missed.contains player.toNat)
     | _ => true
+
+def normalTurnBoundary (g : Game) (n : Nat) (previous next : TurnPos) : Bool :=
+  next.turn != previous.turn && previous.step == .cleanup && next.step == .untap &&
+    !teamTurns g && (xtNext n g).isNone && g.xq.isEmpty &&
+    next.active == nextSeat n g previous.active
+
+/-- Normal turn order crosses the departures between its old and new
+active seats. Inserted turns do not advance that deadline. -/
+def crossedDepartures (g : Game) (n : Nat) (previous next : TurnPos) : List Nat :=
+  if normalTurnBoundary g n previous next then missedTurnSeats g n previous.active next.active else []
 
 /-- A layer-store deadline for effects that last until the combat ends. -/
 def untilEndOfCombat : Int := -3
@@ -117,15 +127,13 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
   let s := fs.ps.s
   let newTurn := p.turn != fs.pos.turn
   let endsCombat := fs.pos.step == .endCombat && p.step != .endCombat
-  let normalTurn := newTurn && fs.pos.step == .cleanup && p.step == .untap &&
-    !teamTurns s.g && (xtNext n s.g).isNone && s.g.xq.isEmpty &&
-    p.active == nextSeat n s.g fs.pos.active
+  let normalTurn := normalTurnBoundary s.g n fs.pos p
   let g := { s.g with
     xq := l
     xturns := if newTurn then xtAfter n p s.g else s.g.xturns
     apl := p.active
     ext := fun tag =>
-      if tag == detainTag && newTurn then endDetains s.g p.active
+      if tag == detainTag && newTurn then endDetains s.g p.active (crossedDepartures s.g n fs.pos p)
       else if tag == discardReceiptTag && newTurn then []
       else if tag == turnResolutionStartTag && newTurn then [[(s.g.evs.length : Int)]]
       else if tag == PlayerControl.tag && newTurn then

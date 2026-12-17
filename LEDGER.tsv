@@ -2893,7 +2893,7 @@ rule	class	status	theorem	needs	note
 800.4i	behaviour	partial	GameLeaveAll.purge_keeps_last_player_info	B2	Departure captures life, poison, hand size and library size once. The query returns live data or the stored snapshot. Other characteristics and general reader integration remain open.
 800.4j	behaviour	open		B2	
 800.4k	behaviour	proved	CovR95a.departed_player_no_turn		
-800.4m	behaviour	open		B2	
+800.4m	behaviour	partial	Pop.detain_ends_at_missed_turn	B2	Detain expires when an ordinary turn transition crosses its departed controller’s seat. An inserted turn preserves that deadline. Other duration families and shared-turn crossings remain open.
 800.4n	behaviour	proved	Gm.leave_ante; GameLeaveAll.purgeAll_keeps_ante		Departure preserves each ante object, including its owner and identity. Objects the departing player owns outside ante are removed.
 800.4p	behaviour	proved-guarded	CZDeck.planarController_next; CZDeck.communal_handoff_before_purge	B2	When the active seat leaves, the planar controller advances to the next live seat, with the configured primary-seat rule. Communal planar cards transfer before departure cleanup and retain their identities.
 800.5	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
