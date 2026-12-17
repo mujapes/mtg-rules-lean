@@ -59,7 +59,7 @@ theorem effChosen_plain (R : Rules) (chs kicks) (k : Nat × Nat) (h : chs.lookup
 theorem copy_marked (s : WG) (t : Nat) (c : Option Nat) (o : GO)
     (hc : stackRestricted s.g t 1 = false) (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
     ∃ x ∈ (copyWG s t c).g.objs, x.copy = true ∧ x.p.id = s.g.fresh ∧ x.zone = .stack := by
-  unfold copyWG; rw [if_neg (by simp [hc]), hf]
+  unfold copyWG; rw [if_neg (by simp [hc]), copySource_live, hf]
   exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, rfl, (by
     have := List.find?_some hf; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.2)⟩
 
