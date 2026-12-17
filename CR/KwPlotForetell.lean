@@ -60,7 +60,9 @@ theorem not_now (t k sorc) (g : Game) (pl : Nat) (o : GO)
   have noAdventure : adventureFor (grantR t k true sorc g) pl t = false := by
     simpa [grantR, hf, adventureFor] using adventure
   have noPrepared : preparedFor (grantR t k true sorc g) pl t = false := by
-    simpa [grantR, hf, preparedFor] using prepared
+    unfold grantR
+    rw [hf]
+    exact prepared
   simp [findLast, this, noAdventure, noPrepared]
 
 /-- THEOREM (702.170d, 702.143a): on a later turn (a cleanup since) the owner's permission finds it

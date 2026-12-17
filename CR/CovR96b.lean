@@ -346,6 +346,16 @@ theorem losePreparedDesignation_clears (g : Game) (id : Nat) :
   rw [CR.CovW0_K25.objAt_onObj _ _ _ kept]
   cases CR.CovW0_K25.objAt g id <;> simp [changeObject, desF]
 
+/-- A cast of the linked exile copy commits the designation change through
+the same checked cast transaction as the move and mana payment. -/
+theorem prepared_cast_followup (R : Rules) (g : Game) (pl card name source : Nat) (alt : Option Nat)
+    (linked : (objById g card).bind GO.prepareSource = some source) :
+    graveCastRequired R g pl card name alt = some (.prepared source) ∧
+      graveCastPaymentChoice g pl card (some (.prepared source)) = some source ∧
+      graveCastPayment R g pl source (.prepared source) = some (losePreparedDesignation source) := by
+  simp [graveCastRequired, linked, graveCastPaymentChoice, graveCastPayment,
+    losePreparedDesignation, preparedDesignation]
+
 #guard
   let body : SB.Perm :=
     { id := 1, name := 10, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false }
