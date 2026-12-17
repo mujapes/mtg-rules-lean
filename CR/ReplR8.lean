@@ -406,13 +406,13 @@ theorem land_enters_as_rows (R : Rules) (c : CS) (pl i : Nat) (o : GO) (hf : fin
     (hl : R.isLand o.p.name = true) (hd : landDest c.ps.s.g o.p.id o.zone = .battlefield) :
     ∃ n ∈ (landC R c pl i).ps.s.g.objs, n.p.id = c.ps.s.g.fresh ∧ n.zone = .battlefield ∧
       ((landMods c.ps.s.g o.p.id o.zone).tap = true → n.p.tapped = true) ∧
-      c.ps.s.g.entP1 { o with p := o.p.setF SB.Flag.sick } + (landMods c.ps.s.g o.p.id o.zone).p1 ≤ n.p.plus := by
+      c.ps.s.g.entP1 (landEntryObject pl o) + (landMods c.ps.s.g o.p.id o.zone).p1 ≤ n.p.plus := by
   simp only [landC, hf, hl, ite_true, hd, ne_eq, not_true_eq_false, ite_false, toBf]
   refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), by simp only [entCopy_id]; rw [GameValidStack.entO_id]; rfl, rfl, fun ht => ?_, ?_⟩
   ·
-    have e := ReplStack.hookG_entT c.ps.s.g o.p.id _ { o with p := o.p.setF SB.Flag.sick } rfl ht; simp only [entCopy_tapped, entO, ↓reduceIte, e, Bool.or_true]
+    have e := ReplStack.hookG_entT c.ps.s.g o.p.id _ (landEntryObject pl o) (landEntryObject_id pl o) ht; simp only [entCopy_tapped, entO, ↓reduceIte, e, Bool.or_true]
   ·
-    have e := ReplStack.hookG_entP1 c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone) { o with p := o.p.setF SB.Flag.sick } rfl; simp only [entCopy_plus, entO, ↓reduceIte, e]; omega
+    have e := ReplStack.hookG_entP1 c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone) (landEntryObject pl o) (landEntryObject_id pl o); simp only [entCopy_plus, entO, ↓reduceIte, e]; omega
 
 end CR.ReplR8
 
@@ -476,7 +476,7 @@ theorem landDest_row (g : Game) (i : Nat) (z : Zone) (h : ReplGame.moveDest g i 
 moves there from the hand (it is still a land played this turn) -/
 theorem land_elsewhere (R : Rules) (c : CS) (pl i : Nat) (o : GO) (hf : findPlayableLand R c.ps.s.g pl i = some o)
     (hl : R.isLand o.p.name = true) (hd : landDest c.ps.s.g o.p.id o.zone ≠ .battlefield) :
-    (landC R c pl i).ps.s.g = { (EffI.first (fun x => x.p.id == o.p.id && isZ o.zone pl x) (landDest c.ps.s.g o.p.id o.zone)).run c.ps.s.g with
+    (landC R c pl i).ps.s.g = { (EffI.first (fun x => x.p.id == o.p.id && isZ o.zone (holderOf o) x) (landDest c.ps.s.g o.p.id o.zone)).run c.ps.s.g with
       tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats } := by
   simp only [landC, hf, hl, ite_true, ne_eq, hd, not_false_eq_true]
 

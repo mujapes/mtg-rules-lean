@@ -164,7 +164,7 @@ theorem landC_fr (R : Rules) (c : CS) (pl i : Nat) : FR P c.ps.s (landC R c pl i
       · simp only [h1, h2, ne_eq, not_true_eq_false, ite_true, ite_false]; fr_rfl
       · simp only [h1, h2, ne_eq, not_false_eq_true, ite_true]
         intro x hx
-        have hx' : x ∈ ((EffI.first (fun x => x.p.id == o.p.id && isZ o.zone pl x)
+        have hx' : x ∈ ((EffI.first (fun x => x.p.id == o.p.id && isZ o.zone (holderOf o) x)
           (landDest c.ps.s.g o.p.id o.zone)).run c.ps.s.g).fcast := hx
         rw [first_fc] at hx'
         exact .inl hx'

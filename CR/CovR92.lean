@@ -54,12 +54,12 @@ theorem play_refused (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) (h : m
 counts one more land played this turn; it does not use the stack and the player keeps priority -/
 theorem play_puts (c : CS) (pl i : Nat) (o : GO) (hf : findPlayableLand R c.ps.s.g pl i = some o)
     (hl : R.isLand o.p.name = true) (hd : landDest c.ps.s.g o.p.id o.zone = .battlefield) :
-    (landC R c pl i).ps.s.g.objs = (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) { o with p := o.p.setF SB.Flag.sick }).objs ∧
+    (landC R c pl i).ps.s.g.objs = (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) (landEntryObject pl o)).objs ∧
     (landC R c pl i).ps.s.g.evs = c.ps.s.g.evs ++ [.zone o.p.id c.ps.s.g.fresh o.zone .battlefield] ∧
     (landC R c pl i).ps.s.g.tlands = c.ps.s.g.tlands + 1 ∧
     (landC R c pl i).ps.s.stack = c.ps.s.stack ∧ (landC R c pl i).ps.holder = c.ps.holder := by
   simp only [landC, hf, hl, ite_true, hd, ne_eq, not_true_eq_false, ite_false]
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | trivial
+  by_cases exile : o.zone = .exile <;> simp [toBf, landEntryObject, exile, ReplStack.hookG]
 
 /-- 701.18a: a land input that is not a land card in that player's hand plays nothing -/
 theorem play_only_land (c : CS) (pl i : Nat)
