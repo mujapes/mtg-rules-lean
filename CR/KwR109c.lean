@@ -93,15 +93,16 @@ new object with a zone event from that zone -/
 theorem exile_from_anywhere (g : Game) (t : Nat) (o : GO) (pre post : List GO) (hs : g.objs = pre ++ o :: post)
     (hpre : ∀ x ∈ pre, x.p.id = t → x.zone = .stack) (ho : o.p.id = t) (hz : o.zone ≠ .stack) (hf : fixd o = false) :
     (EffI.move t .exile).run g = StickerClock.renewMoved g
-      { g with objs := pre ++ ({ o with zone := .exile, p := ({ o.p with id := g.fresh, ctrl := zctl o .exile, ts := g.fresh }).reborn } :: post),
-               fresh := g.fresh + 1, evs := g.evs ++ [.zone t g.fresh o.zone .exile] } := by
+      (finishFirstMove g .exile
+        (pre ++ ({ o with zone := .exile, p := ({ o.p with id := g.fresh, ctrl := zctl o .exile, ts := g.fresh }).reborn } :: post),
+          .zone t g.fresh o.zone .exile)) := by
   simp only [EffI.run, canMoveCardIn_other g .exile _ (by decide), canMoveCard_other .exile _ (by decide)]
   rw [if_neg (by simp), moveFirst_split _ _ g o pre post hs
     (fun x hx => by
       by_cases h : x.p.id = t
       · simp [hpre x hx h]
       · simp [h]) (by simp [ho, hz, nbfx, hf, nbf])]
-  simp [entZ, ho, finishFirstMove]
+  simp [entZ, ho]
 
 /-- THEOREM (701.17c, 610.3): an instruction referring to the milled card ("bind": the rest k gets the
 new object's id) finds it: k runs with the id of the milled card, which is in the graveyard -/

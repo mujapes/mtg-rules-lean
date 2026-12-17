@@ -683,7 +683,21 @@ theorem drawG_eff (ap : Nat) (g : Game) (h : (drawL ap g.fresh g.objs).isSome) :
   simp only [drawG, moveFirst, ← drawL_eq]
   cases hd : drawL ap g.fresh g.objs with
   | none => simp [hd] at h
-  | some r => rfl
+  | some r =>
+    obtain ⟨old, event⟩ := drawL_event ap g.fresh g.objs r hd
+    rcases r with ⟨objects, logged⟩
+    dsimp only at event
+    subst logged
+    change drawEvG ap { g with
+      objs := objects
+      fresh := g.fresh + 1
+      evs := g.evs ++ [.zone old g.fresh .library .hand] } =
+        drawEvG ap { g with
+          objs := objects
+          fresh := g.fresh + 1
+          evs := g.evs ++ [.zone old g.fresh .library .hand]
+          lki := g.lki ++ [] }
+    simp
 
 theorem drawC_facts (X : RCtx) (ap : Nat) (g : Game) (h : Valid12 g) :
     Valid12 (drawC X ap g) ∧ Keeps g (drawC X ap g) ∧ Keeps (drawC X ap g) g ∧
