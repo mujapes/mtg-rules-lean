@@ -1,5 +1,6 @@
 import CR.CtrActs
 import CR.ReplGame
+import CR.PlayerControl
 import CR.GameValidStackP7
 import CR.GameValidAllP1
 /-!
@@ -128,8 +129,14 @@ private theorem bearerChange_kept (player id : Nat) (g : Game) : Kept (bearerCha
 
 def ringChoice (g : Game) (player key : Nat) : Option Nat :=
   let candidates := (CtrA.bolsterCreatures g player).map (·.p.id)
-  let chosen := g.picks (player, key)
+  let chosen := g.picks (PlayerControl.choiceController g player, key)
   if candidates.contains chosen then some chosen else candidates.head?
+
+theorem ringChoice_controlled (g : Game) (player key controller : Nat)
+    (controlled : PlayerControl.choiceController g player = controller)
+    (legal : g.picks (controller, key) ∈ (CtrA.bolsterCreatures g player).map (·.p.id)) :
+    ringChoice g player key = some (g.picks (controller, key)) := by
+  simp [ringChoice, controlled, legal]
 
 private def logTemptation (player : Nat) (chosen : Option Nat) (g : Game) : Game :=
   { g with evs := g.evs ++ [temptationEvent player chosen] }
@@ -148,6 +155,18 @@ def chooseRingBearer (player key : Nat) : EffI :=
 Only a real selection changes the player's existing designation. -/
 def temptRing (name player key : Nat) : EffI :=
   .seq (ensureEmblem name player) (chooseRingBearer player key)
+
+#guard
+  let living : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let creature (id player : Nat) : GO := { owner := player, zone := .battlefield, p :=
+    { id, ctrl := player, name := id, tough := 2, damage := 0, dt := false, legend := false } }
+  let g : Game :=
+    { objs := [creature 4 0, creature 5 0, creature 6 1], pls := [living, living], fresh := 7
+      tbase := fun _ => { ctype := 2 ^ SB.CT.creature, cre := true, subs := [] }
+      picks := fun (player, _) => if player == 1 then 5 else 4 }
+  let result := (PlayerControl.withScopedControl 1 0 none (temptRing 20 0 7)).run g
+  result.evs.contains (temptationEvent 0 (some 5)) &&
+    !(result.evs.contains (temptationEvent 0 (some 4)))
 
 theorem temptation_logged (name player key : Nat) (g : Game) :
     let prepared := (ensureEmblem name player).run g

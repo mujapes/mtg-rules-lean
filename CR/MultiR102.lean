@@ -100,6 +100,37 @@ theorem ranged_chooser_keeps_option (M : MP) (n controller key chooser optionKey
   rw [CR.Choice.withCombatPlayer_run g controller key chooser _ _ selected, CR.Choice.choose_run]
   rw [CR.Choice.pick_kept g chooser optionKey fallback count false feasible index (.inr possible)]
 
+theorem selected_subject_in_range (g : Game) (protector : Game → Nat → Option Nat)
+    (chooser key : Nat) (candidates : List Tgt) (allowed : Game → Tgt → Bool)
+    (available : ∃ index, index < candidates.length ∧
+      ReplGame.subjectChoiceFeasible protector chooser candidates allowed g index = true) :
+    let index := pickC g chooser key false candidates.length candidates.length
+      (ReplGame.subjectChoiceFeasible protector chooser candidates allowed)
+    ∃ subject, candidates[index]? = some subject ∧
+      ReplGame.subjectInRange g (protector g) chooser subject = true ∧ allowed g subject = true := by
+  dsimp only
+  have legal := (CR.Choice.pick_feasible g chooser key candidates.length candidates.length
+    (ReplGame.subjectChoiceFeasible protector chooser candidates allowed) available).2
+  let picked := pickC g chooser key false candidates.length candidates.length
+    (ReplGame.subjectChoiceFeasible protector chooser candidates allowed)
+  change ReplGame.subjectChoiceFeasible protector chooser candidates allowed g picked = true at legal
+  cases subject : candidates[picked]? with
+  | none => simp [ReplGame.subjectChoiceFeasible, subject] at legal
+  | some value =>
+    refine ⟨value, rfl, ?_⟩
+    simpa [ReplGame.subjectChoiceFeasible, subject] using legal
+
+theorem chooseRangedSubject_runs_allowed (g : Game) (protector : Game → Nat → Option Nat)
+    (chooser key : Nat) (candidates : List Tgt) (allowed : Game → Tgt → Bool) (next : Tgt → EffI)
+    (available : ∃ index, index < candidates.length ∧
+      ReplGame.subjectChoiceFeasible protector chooser candidates allowed g index = true) :
+    ∃ subject, ReplGame.subjectInRange g (protector g) chooser subject = true ∧
+      allowed g subject = true ∧
+      (ReplGame.chooseRangedSubject protector chooser key candidates allowed next).run g = (next subject).run g := by
+  obtain ⟨subject, picked, inRange, legal⟩ :=
+    selected_subject_in_range g protector chooser key candidates allowed available
+  exact ⟨subject, inRange, legal, by simp only [ReplGame.chooseRangedSubject, EffI.run, picked]⟩
+
 #guard
   let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
   let g : Game := { objs := [], pls := List.replicate 4 player, picks := fun _ => 3 }

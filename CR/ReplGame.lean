@@ -1125,6 +1125,44 @@ private def objectProfileInRange (g : Game) (protector : Nat → Option Nat) (co
 private def primitiveObjectInRange (g : Game) (protector : Nat → Option Nat) (controller id : Nat) : Bool :=
   (objById g id).any (objectProfileInRange g protector controller)
 
+/-- 801.5a: subjects of a choice are checked against the chooser's
+range when the effect runs. The effect can impose additional eligibility rules. -/
+def subjectInRange (g : Game) (protector : Nat → Option Nat) (chooser : Nat) : Tgt → Bool
+  | .obj id => primitiveObjectInRange g protector chooser id
+  | .pl player => liveP g player && combatSeatInRange g chooser player
+
+def subjectChoiceFeasible (protector : Game → Nat → Option Nat) (chooser : Nat)
+    (candidates : List Tgt) (allowed : Game → Tgt → Bool) (g : Game) (index : Nat) : Bool :=
+  candidates[index]?.any fun subject => subjectInRange g (protector g) chooser subject && allowed g subject
+
+/-- Choose an object or player as part of an effect. An empty legal
+selection leaves the instruction with no subject. Ordinary mode choices
+can continue to use the unrestricted choice constructor. -/
+def chooseRangedSubject (protector : Game → Nat → Option Nat) (chooser key : Nat)
+    (candidates : List Tgt) (allowed : Game → Tgt → Bool) (next : Tgt → EffI) : EffI :=
+  .choose chooser key false candidates.length candidates.length
+    (subjectChoiceFeasible protector chooser candidates allowed) fun index =>
+      match candidates[index]? with
+      | some subject => next subject
+      | none => .prims 0 []
+
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let battle : GO := { zone := .battlefield, p :=
+    { id := 5, ctrl := 2, name := 1, tough := 1, damage := 0, dt := false, legend := false
+      ctype := 2 ^ SB.CT.battle, siege := true } }
+  let game := withCombatRanges
+    { objs := [battle], pls := List.replicate 4 player, fresh := 6 } (fun _ => some 1)
+  let next : Tgt → EffI
+    | .obj _ => .prims 0 [.life 0 4]
+    | .pl player => .prims 0 [.life player 2]
+  let choose := chooseRangedSubject (fun _ _ => some 1) 0 0 [.pl 2, .obj 5, .pl 1]
+    (fun _ _ => true) next
+  let blocked := chooseRangedSubject (fun _ _ => none) 0 0 [.pl 2, .obj 5]
+    (fun _ _ => true) next
+  (choose.run game).pls.map (·.life) == [24, 20, 20, 20] &&
+    (blocked.run game).pls.map (·.life) == [20, 20, 20, 20]
+
 /-- 801.10/801.13a: test the recipient of a primitive against the
 effect controller's range. A battle may also be reached through its protector. -/
 def primitiveRecipientInRange (g : Game) (protector : Nat → Option Nat) (controller : Nat) : Prim → Bool

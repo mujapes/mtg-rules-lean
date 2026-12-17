@@ -1,5 +1,6 @@
 import CR.UNowPT
 import CR.ReplGame
+import CR.PlayerControl
 
 /-!
 # 701.37 monstrosity / 701.46 adapt / 701.39 bolster: "put N +1/+1 counters, if ..."
@@ -60,7 +61,7 @@ def bolsterChoices (pt : Game → GO → Nat × Int) (g : Game) (player : Nat) :
 
 def bolsterPick (pt : Game → GO → Nat × Int) (player key : Nat) (g : Game) : Option Nat :=
   let choices := bolsterChoices pt g player
-  let chosen := g.picks (player, key)
+  let chosen := g.picks (PlayerControl.choiceController g player, key)
   if choices.contains chosen then some chosen else choices.head?
 
 /-- 701.39a: the choice is made during resolution, without targeting.
