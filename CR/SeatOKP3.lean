@@ -99,7 +99,8 @@ theorem settleC_seats {n : Nat} (R : Rules) (c : CS) (h : Seats n c.ps.s.g) : Se
   · exact window_seats R.abil _ _ _ (syncSiegePending_seats c.ps.s h)
 
 /-- 305.1: a land comes in under the player whose hand it was in -/
-theorem landC_seats {n : Nat} (R : Rules) (c : CS) (pl i : Nat) (h : Seats n c.ps.s.g) : Seats n (landC R c pl i).ps.s.g := by
+theorem landC_seats {n : Nat} (R : Rules) (c : CS) (pl i : Nat) (table : R.table.n ≤ n)
+    (h : Seats n c.ps.s.g) : Seats n (landC R c pl i).ps.s.g := by
   unfold landC; split
   · exact h
   · rename_i o ho
@@ -107,7 +108,18 @@ theorem landC_seats {n : Nat} (R : Rules) (c : CS) (pl i : Nat) (h : Seats n c.p
     by_cases h1 : R.isLand o.p.name = true
     · by_cases h2 : landDest c.ps.s.g o.p.id o.zone = .battlefield
       · simp only [h1, h2, ne_eq, not_true_eq_false, ite_true, ite_false]
-        exact toBf_seats (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) _ o hm ⟨rfl, Or.inl rfl⟩ h
+        let hooked := ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)
+        change Seats n (toBf hooked (landEntryObject pl o))
+        by_cases exile : o.zone = .exile
+        · have controller := Nat.lt_of_lt_of_le (findPlayableLand_exile_seat R c.ps.s.g pl i o ho exile) table
+          intro entrant member
+          simp only [toBf, List.mem_append, List.mem_filter, List.mem_singleton] at member
+          rcases member with ⟨present, _⟩ | rfl
+          · exact h _ present
+          · refine ⟨by simpa [landEntryObject, exile] using (h o hm).1, ?_⟩
+            simp only [entCopy_ctrl, entO_ctrl, landEntryObject, exile, beq_self_eq_true, ite_true]
+            exact controller
+        · exact toBf_seats hooked _ o hm (by simp [D, landEntryObject, exile]) h
       · simp only [h1, h2, ne_eq, not_false_eq_true, ite_true]
         rw [first_run_other _ _ _ h2 (landDest_ns _ _ _).1 (landDest_ns _ _ _).2]
         exact moveFirst_seats _ _ _ h
@@ -344,7 +356,7 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
     · split; exact hcm _ _ _ hRC; exact h
     · rename_i i
       split
-      · have after := landC_seats R s.cc.c (landActor R s i) i h
+      · have after := landC_seats R s.cc.c (landActor R s i) i hR.2.2.2.2.2 h
         exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _
           (seats_objs (trigC_objs R.abil R.tmore R.tonce _ _) after)
       · exact h

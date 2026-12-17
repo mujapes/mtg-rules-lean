@@ -57,13 +57,15 @@ when a different face has been proposed for play. -/
 def graveAbilityName (o : GO) : Nat :=
   if o.lay == Lay.mdfc then (o.nrm.getD o.p).name else o.p.name
 
-/-- Mayhem without a cost can play the owner's current graveyard
-object. Ordinary lands continue to use the hand path. -/
+/-- Play a land from hand, from the graveyard under Mayhem, or from
+exile using the primary characteristics of a resolved Adventure. -/
 def findPlayableLand (R : Rules) (g : Game) (pl i : Nat) : Option GO :=
   (findHand g pl i).orElse fun _ =>
     g.objs.find? fun o =>
-      o.p.id == i && o.zone == .graveyard && o.owner == pl &&
-        R.mayhem (graveAbilityName o) == some none && wasDiscardedThisTurn g pl i
+      o.p.id == i &&
+        ((o.zone == .graveyard && o.owner == pl &&
+          R.mayhem (graveAbilityName o) == some none && wasDiscardedThisTurn g pl i) ||
+        (o.zone == .exile && decide (pl < R.table.n) && adventureFor g pl i && adventureFront o))
 
 @[simp] theorem findPlayableLand_of_hand (R : Rules) (g : Game) (pl i : Nat) (o : GO)
     (found : findHand g pl i = some o) : findPlayableLand R g pl i = some o := by
@@ -71,7 +73,7 @@ def findPlayableLand (R : Rules) (g : Game) (pl i : Nat) : Option GO :=
 
 theorem findPlayableLand_loc (R : Rules) (g : Game) (pl i : Nat) (o : GO)
     (found : findPlayableLand R g pl i = some o) :
-    o ∈ g.objs ∧ (o.zone = .hand ∨ o.zone = .graveyard) := by
+    o ∈ g.objs ∧ (o.zone = .hand ∨ o.zone = .graveyard ∨ o.zone = .exile) := by
   unfold findPlayableLand at found
   cases hand : findHand g pl i with
   | some card =>
@@ -83,10 +85,39 @@ theorem findPlayableLand_loc (R : Rules) (g : Game) (pl i : Nat) (o : GO)
   | none =>
     simp [hand] at found
     have loc := List.find?_some found
-    simp only [Bool.and_eq_true, beq_iff_eq] at loc
-    exact ⟨List.mem_of_find?_eq_some found, Or.inr loc.1.1.1.2⟩
+    simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at loc
+    exact ⟨List.mem_of_find?_eq_some found,
+      Or.inr (loc.2.elim (fun grave => .inl grave.1.1.1) (fun exile => .inr exile.1.1.1))⟩
 
-/-- 305.1: the land card goes hand -> battlefield as a new object; no stack, priority kept -/
+theorem findPlayableLand_exile_seat (R : Rules) (g : Game) (pl i : Nat) (o : GO)
+    (found : findPlayableLand R g pl i = some o) (exiled : o.zone = .exile) :
+    pl < R.table.n := by
+  unfold findPlayableLand at found
+  cases hand : findHand g pl i with
+  | some card =>
+    have equal : card = o := by simpa [hand] using found
+    subst card
+    have loc := List.find?_some hand
+    simp [exiled] at loc
+  | none =>
+    simp [hand] at found
+    have loc := List.find?_some found
+    simp [exiled] at loc
+    exact loc.2.1.1
+
+/-- The player using an Adventure permission controls the land even
+if another player owns the exiled card. -/
+def landEntryObject (player : Nat) (o : GO) : GO :=
+  let p := o.p.setF SB.Flag.sick
+  if o.zone == .exile then { o with p := { p with ctrl := player } }
+  else { o with p }
+
+@[simp] theorem landEntryObject_id (player : Nat) (o : GO) :
+    (landEntryObject player o).p.id = o.p.id := by
+  unfold landEntryObject
+  split <;> rfl
+
+/-- 305.1: a played land gets a new battlefield identity without using the stack. -/
 def landC (R : Rules) (c : CS) (pl i : Nat) : CS :=
   match findPlayableLand R c.ps.s.g pl i with
   | none => c
@@ -94,9 +125,29 @@ def landC (R : Rules) (c : CS) (pl i : Nat) : CS :=
     -- 302.6: the new permanent has not been under its controller's control since the turn began
     if R.isLand o.p.name then
     if landDest c.ps.s.g o.p.id o.zone ≠ .battlefield then   -- R9 (item C, 614.6): a row sends the played land elsewhere: it goes there (the land was still played)
-      { c with ps := { c.ps with s := { c.ps.s with g := { (EffI.first (fun x => x.p.id == o.p.id && isZ o.zone pl x) (landDest c.ps.s.g o.p.id o.zone)).run c.ps.s.g with tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats } }, passes := 0 } }
-    else { c with ps := { c.ps with s := { c.ps.s with g := { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id o.zone) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) { o with p := o.p.setF SB.Flag.sick }) } }, passes := 0 } }   -- R9 (item C): the land enters as the one step's rows say (tapped, counters: entry record; control: layer-2 row)
+      { c with ps := { c.ps with s := { c.ps.s with g := { (EffI.first (fun x => x.p.id == o.p.id && isZ o.zone (holderOf o) x) (landDest c.ps.s.g o.p.id o.zone)).run c.ps.s.g with tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats } }, passes := 0 } }
+    else { c with ps := { c.ps with s := { c.ps.s with g := { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) (landEntryObject pl o) with tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id o.zone) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) (landEntryObject pl o)) } }, passes := 0 } }   -- R9 (item C): the land enters as the one step's rows say (tapped, counters: entry record; control: layer-2 row)
     else c
+
+#guard
+  let front : SB.Perm :=
+    { id := 2, name := 1, ctrl := 1, tough := 0, damage := 0, dt := false, legend := false,
+      ctype := 2 ^ SB.CT.land }
+  let inset := { front with name := 2, ctype := 2 ^ SB.CT.sorcery }
+  let card : GO :=
+    { zone := .stack, p := inset, owner := 0, nrm := some front, alt := [inset], lay := Lay.adventure }
+  let start : WG := { g := { objs := [card], pls := [], fresh := 3 }, stack := [(2, 0)] }
+  let resolved := effF (fun _ => (.prims 0 [], none, none)) (fun _ => .graveyard) (2, 0) start
+  let priority : PS := { s := resolved, active := 1, holder := 1, passes := 0 }
+  let casting : CS := { ps := priority, pools := [{}, {}] }
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
+      cost := fun _ => { colored := {}, generic := 0 }, sorc := fun _ => true, ab := fun _ => [], mab := fun _ => []
+      main := true, isLand := (· == 1) }
+  let played := (landC rules casting 1 3).ps.s.g
+  let refused := (landC rules casting 0 3).ps.s.g
+  (objById played 4).any (fun o => onBf o && o.p.ctrl == 1 && o.owner == 0) &&
+    !adventureFor played 1 4 && played.tlands == 1 && refused.fresh == 4
 
 /-- Collect land-play events before the priority window, just as for
 the zone events of other special actions. -/
@@ -611,7 +662,7 @@ theorem firstTo_cases (q : GO → Bool) (z : Zone) (f : Nat) : ∀ (l : List GO)
           · exact Or.inr ⟨h1, o', List.mem_cons_of_mem _ ho', h2, h3⟩
 
 theorem moveHeld_ok (pl i : Nat) (origin z : Zone)
-    (sourceZone : origin = .hand ∨ origin = .graveyard) (hz : z ≠ .battlefield ∧ z ≠ .stack ∧ z ≠ .outside) (s : WG) (h : DQ s) :
+    (sourceZone : origin ≠ .battlefield ∧ origin ≠ .phased) (hz : z ≠ .battlefield ∧ z ≠ .stack ∧ z ≠ .outside) (s : WG) (h : DQ s) :
     DQ { s with g := (EffI.first (fun o => o.p.id == i && isZ origin pl o) z).run s.g } := by
   have hz' : ¬ (z = .stack ∨ z = .outside) := by rintro (e | e); exact hz.2.1 e; exact hz.2.2 e
   have hb : (z == Zone.battlefield) = false := by simp [hz.1]
@@ -627,9 +678,10 @@ theorem moveHeld_ok (pl i : Nat) (origin z : Zone)
       · exact h.2.2.1 x h1 ht
       · simp only [nbfx, nbf, hb, Bool.false_and, Bool.not_false, Bool.true_and] at hq
         simp only [Bool.and_eq_true, isZ, beq_iff_eq] at hq
-        rcases sourceZone with hfrom | hfrom <;>
-          rcases h.2.2.1 o ho (htk ▸ ht) with e | e <;>
-          rw [hq.2.2.2.1, hfrom] at e <;> cases e
+        rcases sourceZone with ⟨noField, noPhased⟩
+        rcases h.2.2.1 o ho (htk ▸ ht) with field | phased
+        · exact (noField (hq.2.2.2.1.symm.trans field)).elim
+        · exact (noPhased (hq.2.2.2.1.symm.trans phased)).elim
   · intro x hx hzs
     simp only [EffI.run, if_neg hz', moveFirst, he] at hx
     split at hx
@@ -641,7 +693,7 @@ theorem moveHeld_ok (pl i : Nat) (origin z : Zone)
 
 theorem disc1_ok (pl i : Nat) (z : Zone) (hz : z ≠ .battlefield ∧ z ≠ .stack ∧ z ≠ .outside)
     (s : WG) (h : DQ s) : DQ { s with g := (disc1 pl i z).run s.g } :=
-  moveHeld_ok pl i .hand z (.inl rfl) hz s h
+  moveHeld_ok pl i .hand z (by decide) hz s h
 
 theorem discardWithReplacement_ok (player id : Nat) (s : WG) (h : DQ s) :
     DQ { s with g := discardWithReplacement s.g player id } := by
@@ -699,24 +751,34 @@ theorem landC_ok (R : Rules) (c : CS) (pl i : Nat) (h : Inv c) (h6 : Valid₆ c.
   · exact ⟨h, h6⟩
   · rename_i o ho
     obtain ⟨hmem, origin⟩ := findPlayableLand_loc R c.ps.s.g pl i o ho
-    have hz : o.zone ≠ .stack := by rcases origin with h | h <;> simp [h]
+    have nonpermanent : o.zone ≠ .battlefield ∧ o.zone ≠ .phased := by
+      rcases origin with hand | graveyard | exile <;> simp [*]
+    have hz : o.zone ≠ .stack := by
+      rcases origin with hand | graveyard | exile <;> simp [*]
     split
     · split
       · rename_i hd
         have hz : landDest c.ps.s.g o.p.id o.zone ≠ .battlefield ∧ landDest c.ps.s.g o.p.id o.zone ≠ .stack ∧ landDest c.ps.s.g o.p.id o.zone ≠ .outside := by
           refine ⟨hd, ?_, ?_⟩ <;> (unfold landDest; split <;> (try split) <;> simp_all)
-        have d := moveHeld_ok pl o.p.id o.zone _ origin hz c.ps.s ⟨h.1, h.2.1, h.2.2, h6⟩
-        have i1 : Inv (setGame ((EffI.first (fun x => x.p.id == o.p.id && isZ o.zone pl x) (landDest c.ps.s.g o.p.id o.zone)).run c.ps.s.g) c) := ⟨d.1, d.2.1, d.2.2.1⟩
-        exact ⟨setGame_inv { (EffI.first (fun x => x.p.id == o.p.id && isZ o.zone pl x) (landDest c.ps.s.g o.p.id o.zone)).run c.ps.s.g with tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats } (setGame ((EffI.first (fun x => x.p.id == o.p.id && isZ o.zone pl x) (landDest c.ps.s.g o.p.id o.zone)).run c.ps.s.g) c) i1 rfl rfl rfl, d.2.2.2⟩
-      · have hI : Inv ({ c with ps := { c.ps with s := { c.ps.s with g := toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) { o with p := o.p.setF SB.Flag.sick } }, passes := 0 } } : CS) :=
-          ⟨freshMove c.ps.s.g.objs c.ps.s.g.fresh o.p.id _ ((entCopy_id _ _ _).trans (entO_id _ _ _ _)) h.1.1 h.1.2,
-            ⟨toBf_valid4 { c.ps.s with g := (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) } _ o hz hmem rfl h.1.2 h.2.1.1, toBf_valid5 _ _ h.2.1.2.1, h.2.1.2.2⟩,
-            toBf_tokens _ _ h.2.2⟩
-        have hV := toBf_v6 { c.ps.s with g := (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) } { o with p := o.p.setF SB.Flag.sick } h6
+        have d := moveHeld_ok (holderOf o) o.p.id o.zone _ nonpermanent hz c.ps.s ⟨h.1, h.2.1, h.2.2, h6⟩
+        have i1 : Inv (setGame ((EffI.first (fun x => x.p.id == o.p.id && isZ o.zone (holderOf o) x) (landDest c.ps.s.g o.p.id o.zone)).run c.ps.s.g) c) := ⟨d.1, d.2.1, d.2.2.1⟩
+        exact ⟨setGame_inv { (EffI.first (fun x => x.p.id == o.p.id && isZ o.zone (holderOf o) x) (landDest c.ps.s.g o.p.id o.zone)).run c.ps.s.g with tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats } (setGame ((EffI.first (fun x => x.p.id == o.p.id && isZ o.zone (holderOf o) x) (landDest c.ps.s.g o.p.id o.zone)).run c.ps.s.g) c) i1 rfl rfl rfl, d.2.2.2⟩
+      · let source := landEntryObject pl o
+        let hooked := ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)
+        have idWord : source.p.id = o.p.id := landEntryObject_id pl o
+        have fresh : Valid12 (toBf hooked source) := by
+          simp only [Valid12, Valid₁, Valid₂, toBf, idWord, hooked, ReplStack.hookG]
+          refine freshMove c.ps.s.g.objs c.ps.s.g.fresh o.p.id _ ?_ h.1.1 h.1.2
+          simp only [entCopy_id, entO_id, SB.Perm.reborn]
+          rfl
+        have hI : Inv ({ c with ps := { c.ps with s := { c.ps.s with g := toBf hooked source }, passes := 0 } } : CS) :=
+          ⟨fresh, ⟨toBf_valid4 { c.ps.s with g := hooked } source o hz hmem idWord.symm h.1.2 h.2.1.1,
+            toBf_valid5 _ _ h.2.1.2.1, h.2.1.2.2⟩, toBf_tokens _ _ h.2.2⟩
+        have hV := toBf_v6 { c.ps.s with g := (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) } (landEntryObject pl o) h6
         -- R92: the land-play counter (Game.tlands) is bookkeeping on top of the move
-        have hI' := setGame_inv { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id o.zone) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) { o with p := o.p.setF SB.Flag.sick }) } _ hI rfl rfl rfl
-        have hV' := v6_of_back { c.ps.s with g := toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) { o with p := o.p.setF SB.Flag.sick } }
-          { c.ps.s with g := { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id o.zone) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) { o with p := o.p.setF SB.Flag.sick }) } }
+        have hI' := setGame_inv { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) (landEntryObject pl o) with tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id o.zone) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) (landEntryObject pl o)) } _ hI rfl rfl rfl
+        have hV' := v6_of_back { c.ps.s with g := toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) (landEntryObject pl o) }
+          { c.ps.s with g := { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) (landEntryObject pl o) with tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id o.zone) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) (landEntryObject pl o)) } }
           (keeps_of_map _ _ rfl) (fun x hx _ => hx) hV
         exact ⟨hI', hV'⟩
     · exact ⟨h, h6⟩
