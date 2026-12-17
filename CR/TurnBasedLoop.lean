@@ -34,9 +34,11 @@ theorem shared_draw_seats (ap : Nat) (g : Game) (hs : teamTurns g = true) :
   intro seat
   simp [and_comm]
 
-/-- THEOREM (703.4a/b/c, 502.1-502.3): entering the untap step, phasing, then the day/night transforms and untapping (R34, CR/DayNightLoop) -/
+/-- 703.4a–c and 502.1–3: phasing and preparation are followed by
+day/night transforms and untapping. -/
 theorem untap_step (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .untap) :
-    entW0 R X p s = { s with g := untapPermanents p.active (dnEnter X p (phStep p.active s.g)) } := by
+    entW0 R X p s =
+      { s with g := untapPermanents p.active (dnEnter X p (phasePrepare s.g.out (phStep p.active s.g))) } := by
   simp [entW0, h, enterPDN, loreG, tbaG]
 
 /-- Phasing and untapping without a day/night update -/
