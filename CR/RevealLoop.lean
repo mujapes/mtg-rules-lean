@@ -82,6 +82,26 @@ theorem revealOne_book : ∀ (g : Game) (i : Nat), (revealOne g i).objs = g.objs
   · exact ⟨rfl, rfl, rfl, rfl, rfl, Nat.le_refl _, rfl⟩
   · simp [Ext.emit, Ext.put]
 
+/-- An instruction can reveal the same object again. Once its public
+receipt exists, later reveals still record a separate event. -/
+def revealInPlace (g : Game) (source : Nat) : Game :=
+  if (revealed g).contains (source : Int) then emit g revTag [(source : Int)]
+  else revealOne g source
+
+theorem revealInPlace_book (source : Nat) : BookOnly (fun g => revealInPlace g source) := by
+  intro g
+  unfold revealInPlace
+  dsimp only
+  split
+  · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+  · have same := revealOne_book g source
+    exact ⟨same.1, Nat.le_of_eq same.2.1.symm, same.2.2.1, same.2.2.2.1, same.2.2.2.2.1⟩
+
+theorem revealInPlace_event (g : Game) (source : Nat) :
+    (revealInPlace g source).evs = g.evs ++ [.ext revTag [(source : Int)]] := by
+  unfold revealInPlace revealOne
+  split <;> simp_all [Ext.emit, Ext.put]
+
 theorem foldl_book : ∀ (l : List Nat) (g : Game), (l.foldl revealOne g).objs = g.objs ∧ (l.foldl revealOne g).fresh = g.fresh ∧
     (l.foldl revealOne g).pls = g.pls ∧ (l.foldl revealOne g).outside = g.outside ∧ ((l.foldl revealOne g).ctleffs, (l.foldl revealOne g).team, (l.foldl revealOne g).tshare, (l.foldl revealOne g).emp) = (g.ctleffs, g.team, g.tshare, g.emp) ∧
     (l.foldl revealOne g).down = g.down

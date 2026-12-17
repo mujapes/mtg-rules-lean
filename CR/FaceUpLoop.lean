@@ -165,30 +165,14 @@ def turnPrintedFace (o : GO) : SB.Perm :=
 
 /-- 701.40g and 701.58g: reveal the instant or sorcery in place. A
 subsequent instruction can reveal the same card again. -/
-def revealFailedTurn (g : Game) (source : Nat) : Game :=
-  if (RevealLoop.revealed g).contains (source : Int) then
-    Ext.emit g RevealLoop.revTag [(source : Int)]
-  else RevealLoop.revealOne g source
+abbrev revealFailedTurn := RevealLoop.revealInPlace
 
-theorem revealFailedTurn_book (source : Nat) : BookOnly (fun g => revealFailedTurn g source) := by
-  intro g
-  dsimp only
-  unfold revealFailedTurn
-  split
-  · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
-  · have same := RevealLoop.revealOne_book g source
-    exact ⟨same.1, Nat.le_of_eq same.2.1.symm, same.2.2.1, same.2.2.2.1, same.2.2.2.2.1⟩
+theorem revealFailedTurn_book (source : Nat) : BookOnly (fun g => revealFailedTurn g source) :=
+  RevealLoop.revealInPlace_book source
 
 theorem revealFailedTurn_only_reveal (g : Game) (source : Nat) :
-    (revealFailedTurn g source).evs = g.evs ++ [.ext RevealLoop.revTag [(source : Int)]] := by
-  unfold revealFailedTurn RevealLoop.revealOne
-  split <;> simp_all [Ext.emit, Ext.put]
-
-/-- 731.2g: reveal the represented cards without turning the
-merged permanent or any of its components face up. -/
-def revealBlockedTurn (g : Game) (source : Nat) : Game :=
-  let components := (g.objs.filter (fun o => o.partOf == some source)).map (·.p.id)
-  components.foldl RevealLoop.revealOne (revealFailedTurn g source)
+    (revealFailedTurn g source).evs = g.evs ++ [.ext RevealLoop.revTag [(source : Int)]] :=
+  RevealLoop.revealInPlace_event g source
 
 theorem revealBlockedTurn_book (source : Nat) : BookOnly (fun g => revealBlockedTurn g source) := by
   intro g
@@ -256,7 +240,7 @@ theorem instant_or_sorcery_component_reveals (g : Game) (source : Nat) (card : G
 
 theorem revealFailedTurn_keeps_face (g : Game) (source : Nat) :
     (revealFailedTurn g source).down = g.down ∧ (revealFailedTurn g source).fresh = g.fresh := by
-  unfold revealFailedTurn
+  unfold revealFailedTurn RevealLoop.revealInPlace
   split
   · exact ⟨rfl, rfl⟩
   · exact ⟨(RevealLoop.revealOne_book g source).2.2.2.2.2.2, (RevealLoop.revealOne_book g source).2.1⟩
