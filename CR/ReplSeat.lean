@@ -59,6 +59,11 @@ private theorem departureReturns_seat (n : Nat) (effect : EffI) (safe : effect.s
   | zero => exact exiles
   | succ start => exact ⟨exiles, trivial⟩
 
+private theorem preparedEntries_seat (n : Nat) (effect : EffI) (valid : effect.seatOK n) :
+    (withPreparedEntries effect).seatOK n :=
+  preparedEntries_all (EffI.seatOK n) (fun _ _ h => h) (fun _ _ a b => ⟨a, b⟩)
+    (fun _ => ⟨trivial, trivial⟩) trivial effect valid
+
 theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .prims src ps, _ =>
       foldr_seq (EffI.seatOK n) (fun _ _ a b => ⟨a, b⟩) (replacePrimitive src)
@@ -70,8 +75,8 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .leave t z, _ => departureReturns_seat n _
       (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .move t z, _ => departureReturns_seat n _
-      (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
-  | .first q z, _ => departureReturns_seat n _ (replFirst_seat n q z)
+      (preparedEntries_seat n _ (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial))
+  | .first q z, _ => departureReturns_seat n _ (preparedEntries_seat n _ (replFirst_seat n q z))
   | .destroy t rz, _ => departureReturns_seat n _
       (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .sacrifice t rz, _ => departureReturns_seat n _
@@ -101,13 +106,13 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
       | _ + 1 => ⟨h, trivial⟩
   | .animate _, h => h
   | .typeC _ _ _ _ _ _ _ _, h => h
-  | .fromOut _ _ _, h => by
+  | .fromOut _ _ _, h => preparedEntries_seat n _ (by
     intro selected
     cases selected with
     | zero => trivial
     | succ _ =>
       intro _
-      exact evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => h) (fun _ => h)) h
+      exact evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => h) (fun _ => h)) h)
   | .joinAtk _ _ _, h => h
   | .desig _ _ _, h => h
   | .book _ _, h => h
@@ -116,8 +121,8 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .delay _ _ _ _ _, h => h
   | .attach _ _, h => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .attachP _ _, h => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => h)) h
-  | .putOnto _ _, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
-  | .putOntoC _, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
+  | .putOnto _ _, _ => preparedEntries_seat n _ (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial)
+  | .putOntoC _, _ => preparedEntries_seat n _ (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial)
   | .bottom _ _, h => h
   | .arrange _ _ _ _ _, h => h
   | .prepareCopy _ _, h | .offerCopy _ _, h | .emblem _, h => h

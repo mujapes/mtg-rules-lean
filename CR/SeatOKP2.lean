@@ -281,7 +281,7 @@ theorem effF_seats {n : Nat} (tbl dest) (hT : ∀ y, (tbl y).1.seatOK n) (x) (s 
       split
       · simp only [intrinsicPrepareEntry, EffI.seatOK]
         intro eligible
-        split <;> simp [prepareNewPermanent, EffI.seatOK]
+        split <;> simp [prepareNewPermanent, ReplGame.prepareArrivedPermanent, EffI.seatOK]
       · unfold omenResolutionShuffle
         split
         · split <;> simp [EffI.seatOK, CR.ActEv.actEv]

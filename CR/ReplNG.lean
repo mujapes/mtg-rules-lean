@@ -86,6 +86,11 @@ private theorem replFirst_NG (P) (q : GO → Bool) (z : Zone) : NG P (replFirst 
     split <;> rfl
   exact .inl (by simpa only [unchanged] using hx)
 
+private theorem preparedEntries_NG (P : Pm → Prop) (effect : EffI) (valid : NG P effect) :
+    NG P (withPreparedEntries effect) :=
+  preparedEntries_all (NG P) (fun _ _ h => h) (fun _ _ a b => ⟨a, b⟩)
+    (fun _ => ⟨trivial, trivial⟩) trivial effect valid
+
 theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .prims src ps, _ =>
       foldr_seq (NG P) (fun _ _ a b => ⟨a, b⟩) (replacePrimitive src)
@@ -97,8 +102,8 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .leave t z, _ => departureReturns_NG P _
       (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .move t z, _ => departureReturns_NG P _
-      (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
-  | .first q z, _ => departureReturns_NG P _ (replFirst_NG P q z)
+      (preparedEntries_NG P _ (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial))
+  | .first q z, _ => departureReturns_NG P _ (preparedEntries_NG P _ (replFirst_NG P q z))
   | .destroy t rz, _ => departureReturns_NG P _
       (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .sacrifice t rz, _ => departureReturns_NG P _
@@ -125,13 +130,13 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
       | _ + 1 => ⟨h, fun _ _ present => .inl present⟩
   | .animate _, h => h
   | .typeC _ _ _ _ _ _ _ _, h => h
-  | .fromOut _ _ _, _ => by
+  | .fromOut _ _ _, _ => preparedEntries_NG P _ (by
     intro selected
     cases selected with
     | zero => trivial
     | succ _ =>
       intro _
-      exact evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
+      exact evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .joinAtk _ _ _, h => h
   | .desig _ _ _, h => h
   | .book _ _, h => h
@@ -140,8 +145,8 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .delay _ _ _ _ _, h => h
   | .attach _ _, h => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .attachP _ _, h => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => h)) h
-  | .putOnto _ _, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
-  | .putOntoC _, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
+  | .putOnto _ _, _ => preparedEntries_NG P _ (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial)
+  | .putOntoC _, _ => preparedEntries_NG P _ (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial)
   | .bottom _ _, h => h
   | .arrange _ _ _ _ _, h => h
   | .prepareCopy _ _, h | .offerCopy _ _, h | .emblem _, h => h

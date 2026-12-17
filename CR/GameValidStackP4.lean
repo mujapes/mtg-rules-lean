@@ -382,9 +382,7 @@ def sxoGo : List (Nat × Option Cost) → WG → WG
   | [], s => s
   | e :: es, s => sxoGo es (sxoOne s e)
 
-def prepareSpellProfile (g : Game) (o : GO) : Option SB.Perm :=
-  let (layout, profile) := CR.CovW1_K11.insetNow g o
-  if layout == Lay.prepare then profile else none
+abbrev prepareSpellProfile := ReplGame.prepareProfileForEntry
 
 /-- 723.3c: check the objects recorded as phased out before the event.
 Only those that returned and still have prepared can create a copy. -/
@@ -682,16 +680,9 @@ def resolveSpellMove (before : Game) (s : WG) (spell : Nat) (destination : Zone)
     else moved.g.ext tag
   { moved with g := { moved.g with ext } }
 
-/-- Printed "enters prepared" profiles, keyed by the entering permanent's
-copied name. A prepare inset alone does not imply this ability. -/
-def entersPreparedTag : Nat := 220
-
-def prepareEntryEligible (g : Game) (id : Nat) : Bool :=
-  (findBf g id).any fun o =>
-    (prepareSpellProfile g o).isSome && !o.p.des.contains PrepareOne.designation
-
-def prepareNewPermanent (id : Nat) : EffI :=
-  .seq (.desig id PrepareOne.designation true) (.prepareCopy id prepareSpellProfile)
+abbrev entersPreparedTag := ReplGame.intrinsicPreparedTag
+abbrev prepareEntryEligible := ReplGame.intrinsicPrepareEligible
+abbrev prepareNewPermanent := ReplGame.prepareArrivedPermanent
 
 def intrinsicPrepareEntry (before leaving : Game) (spell : Nat) : EffI :=
   .look (fun g =>

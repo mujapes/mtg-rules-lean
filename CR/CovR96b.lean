@@ -341,7 +341,7 @@ def prepareProfile (g : Game) (o : GO) : Option SB.Perm :=
 
 theorem prepareProfile_faceUp (g : Game) (o : GO) (layout : (CR.CovW1_K11.insetNow g o).1 = Lay.prepare) :
     prepareProfile g o = (CR.CovW1_K11.insetNow g o).2 := by
-  simp [prepareProfile, prepareSpellProfile, layout]
+  simp [prepareProfile, prepareSpellProfile, ReplGame.prepareProfileForEntry, layout]
 
 def preparedDesignation : SB.Desig := CR.PrepareOne.designation
 
@@ -372,7 +372,7 @@ theorem gainPreparedDesignation_marks (g : Game) (id : Nat)
   let changeObject (o : GO) := { o with p := desF preparedDesignation true o.p }
   have kept (o : GO) : (changeObject o).p.id = o.p.id ∧ (changeObject o).zone = o.zone :=
     ⟨desF_id _ _ _, rfl⟩
-  simp only [gainPreparedDesignation, prepareNewPermanent, eligible, ite_true, EffI.run, isPrepared, PrepareOne.ensureCopy_findBf]
+  simp only [gainPreparedDesignation, prepareNewPermanent, ReplGame.prepareArrivedPermanent, eligible, ite_true, EffI.run, isPrepared, PrepareOne.ensureCopy_findBf]
   change (CR.CovW0_K25.objAt (onObj g id changeObject) id).any
     (fun o => o.p.des.contains preparedDesignation) = true
   rw [CR.CovW0_K25.objAt_onObj _ _ _ kept]
@@ -388,7 +388,7 @@ theorem prepared_cannot_gain_again (g : Game) (id : Nat) (prepared : isPrepared 
     (gainPreparedDesignation id).run g = g := by
   apply gainPreparedDesignation_refused
   unfold isPrepared preparedDesignation at prepared
-  unfold canPrepare prepareEntryEligible
+  unfold canPrepare prepareEntryEligible ReplGame.intrinsicPrepareEligible
   cases found : findBf g id <;> simp_all
 
 theorem losePreparedDesignation_clears (g : Game) (id : Nat) :

@@ -29,6 +29,22 @@ theorem foldr_seq {α : Type} (P : EffI → Prop) (hs : ∀ a b, P a → P b →
   | [] => hi
   | q :: qs => hs _ _ (hF q) (foldr_seq P hs F init hF hi qs)
 
+theorem preparedEntries_all (P : EffI → Prop)
+    (look : ∀ read next, (∀ i, P (next i)) → P (.look read next))
+    (seq : ∀ a b, P a → P b → P (.seq a b))
+    (prepare : ∀ id, P (prepareArrivedPermanent id))
+    (empty : P (.prims 0 [])) (effect : EffI) (valid : P effect) :
+    P (withPreparedEntries effect) := by
+  unfold withPreparedEntries
+  apply look
+  intro cursor
+  cases cursor with
+  | zero => exact valid
+  | succ cursor =>
+    apply seq _ _ valid
+    apply lookL_all P look
+    exact foldr_seq P seq prepareArrivedPermanent _ prepare empty
+
 theorem departureReturns_all (P : EffI → Prop)
     (look : ∀ read next, (∀ i, P (next i)) → P (.look read next))
     (seq : ∀ a b, P a → P b → P (.seq a b))

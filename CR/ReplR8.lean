@@ -127,10 +127,14 @@ def evInstr : EffI → Option ((Game → Option REv) × (REv → EffI))
   | .attachP a q => some (fun _ => some (.attach a q true), dkG (fun i z => .move i z) (fun _ => .attachP a q))
   | _ => none
 
+private def finishLinkedReturns (effect : EffI) : EffI :=
+  withPhaseReturns (withExileReturns effect)
+
 def finishEventInstruction (instruction effect : EffI) : EffI :=
   match instruction with
-  | .leave _ _ | .move _ _ | .first _ _ | .destroy _ _ | .sacrifice _ _ =>
-    withPhaseReturns (withExileReturns effect)
+  | .move _ _ | .first _ _ => finishLinkedReturns (withPreparedEntries effect)
+  | .leave _ _ | .destroy _ _ | .sacrifice _ _ => finishLinkedReturns effect
+  | .putOnto _ _ | .putOntoC _ => withPreparedEntries effect
   | _ => effect
 
 theorem evInstr_replT (I : EffI) (ev : Game → Option REv) (dk : REv → EffI)
@@ -139,25 +143,38 @@ theorem evInstr_replT (I : EffI) (ev : Game → Option REv) (dk : REv → EffI)
   cases I <;> simp only [evInstr, Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at h <;>
     obtain ⟨rfl, rfl⟩ := h <;> rfl
 
-/-- A departure instruction may have linked one-shot returns following
-the replacement step. This is the condition for observing the step alone. -/
-def noLinkedReturns (instruction : EffI) (g : Game) : Prop :=
+private def noReturns (g : Game) : Prop :=
+  g.ext exileReturnLinkTag = [] ∧ ((g.ext phUntilTag).any fun row => row.length == 3) = false
+
+/-- Conditions for observing the replacement step alone, before any
+linked returns or intrinsic prepared designation. -/
+def eventFinishingIdle (instruction : EffI) (g : Game) : Prop :=
   match instruction with
-  | .leave _ _ | .move _ _ | .first _ _ | .destroy _ _ | .sacrifice _ _ =>
-    g.ext exileReturnLinkTag = [] ∧ ((g.ext phUntilTag).any fun row => row.length == 3) = false
+  | .move _ _ | .first _ _ => noReturns g ∧ g.ext intrinsicPreparedTag = []
+  | .leave _ _ | .destroy _ _ | .sacrifice _ _ => noReturns g
+  | .putOnto _ _ | .putOntoC _ => g.ext intrinsicPreparedTag = []
   | _ => True
 
-theorem finishEventInstruction_run (I effect : EffI) (g : Game) (idle : noLinkedReturns I g) :
+private theorem finishLinkedReturns_run (effect : EffI) (g : Game) (idle : noReturns g) :
+    (finishLinkedReturns effect).run g = effect.run g := by
+  rcases idle with ⟨exiles, phase⟩
+  simp only [finishLinkedReturns, withPhaseReturns, EffI.run, phase, Bool.false_eq_true, ite_false,
+    withExileReturns_idle g effect exiles]
+
+theorem finishEventInstruction_run (I effect : EffI) (g : Game) (idle : eventFinishingIdle I g) :
     (finishEventInstruction I effect).run g = effect.run g := by
-  cases I <;> (try rfl) <;>
-    rcases idle with ⟨exiles, phase⟩ <;>
-    simp only [finishEventInstruction, withPhaseReturns, EffI.run, phase, Bool.false_eq_true, ite_false,
-      withExileReturns_idle g effect exiles]
+  cases I <;> try rfl
+  all_goals
+    first
+    | exact finishLinkedReturns_run effect g idle
+    | exact withPreparedEntries_idle g effect idle
+    | exact (finishLinkedReturns_run (withPreparedEntries effect) g idle.1).trans
+        (withPreparedEntries_idle g effect idle.2)
 
 /-- The outcome of one event, when no linked return is waiting to
 follow it, has the ordinary replacement event and write-back semantics. -/
 theorem with_rows (I : EffI) (ev : Game → Option REv) (dk : REv → EffI) (h : evInstr I = some (ev, dk)) (g : Game) (e : REv)
-    (hv : ev g = some e) (idle : noLinkedReturns I g) :
+    (hv : ev g = some e) (idle : eventFinishingIdle I g) :
     (replT I).run g =
       match replG g e with
       | none => wbF ev g
@@ -168,13 +185,13 @@ theorem with_rows (I : EffI) (ev : Game → Option REv) (dk : REv → EffI) (h :
 runs as written. -/
 theorem no_rows (I : EffI) (ev : Game → Option REv) (dk : REv → EffI) (h : evInstr I = some (ev, dk)) (g : Game)
     (hn : ∀ e, ev g = some e → ∀ r ∈ rows g, r.applies e = false)
-    (idle : noLinkedReturns I g) : (replT I).run g = I.run g := by
+    (idle : eventFinishingIdle I g) : (replT I).run g = I.run g := by
   rw [evInstr_replT I ev dk h, finishEventInstruction_run I _ g idle]
   exact evT_none ev dk I g hn
 
 /-- An ordinary selected move uses the event step when no discard is marked. -/
 theorem first_unmarked_run (q : GO → Bool) (z : Zone) (g : Game)
-    (clear : g.ext discardInstructionTag = []) (idle : noLinkedReturns (.first q z) g) :
+    (clear : g.ext discardInstructionTag = []) (idle : eventFinishingIdle (.first q z) g) :
     (replT (.first q z)).run g =
       (evT (evFirst q z) (dkG (fun i to => .move i to) (fun _ => .first q z)) (.first q z)).run g := by
   change (finishEventInstruction (.first q z) (replFirst q z)).run g = _
@@ -365,7 +382,7 @@ object cp - 1, 707.2; back face up, 712.8) on the new object -/
 theorem entry_mods_run (I : EffI) (ev : Game → Option REv) (mk : Nat → Zone → EffI) (tok : Nat → EffI)
     (h : evInstr I = some (ev, dkG mk tok)) (g : Game) (e : REv) (hv : ev g = some e)
     (i : Nat) (fr to : Zone) (m : EntM) (hr : replG g e = some (.move i fr to m))
-    (hne : enc (.move i fr to m) ≠ enc e) (hm : ¬ m.plain) (idle : noLinkedReturns I g) :
+    (hne : enc (.move i fr to m) ≠ enc e) (hm : ¬ m.plain) (idle : eventFinishingIdle I g) :
     (replT I).run g = (EffI.bind (mk i to) (entE m)).run (wbF ev g) := by
   rw [with_rows I ev (dkG mk tok) h g e hv idle, hr]
   simp only [hne, if_false, dkG, hm]

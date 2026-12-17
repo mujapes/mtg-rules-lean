@@ -1043,13 +1043,58 @@ theorem replFirst_discard_run (q : GO → Bool) (g : Game) (card flag cost : Nat
       (fun row => row.1 == madnessReplacementTag (rows g)) <;>
     simp [result, applied, selected, EffI.run, recordReplacedDiscardMadness, Mad.recordMadnessExileAt, dec_enc, show dec [] = none from rfl, runPrims] <;> rfl
 
+/-- Printed “enters prepared” profiles, keyed by the entering
+permanent's copiable name. -/
+def intrinsicPreparedTag : Nat := 220
+
+def prepareProfileForEntry (g : Game) (o : GO) : Option SB.Perm :=
+  let (layout, profile) := CovW1_K11.insetNow g o
+  if layout == Lay.prepare then profile else none
+
+def intrinsicPrepareEligible (g : Game) (id : Nat) : Bool :=
+  (findBf g id).any fun o =>
+    (prepareProfileForEntry g o).isSome && !o.p.des.contains PrepareOne.designation
+
+def prepareArrivedPermanent (id : Nat) : EffI :=
+  .seq (.desig id PrepareOne.designation true) (.prepareCopy id prepareProfileForEntry)
+
+def intrinsicPreparedArrivals (cursor : Nat) (g : Game) : List Nat :=
+  (g.evs.drop cursor).filterMap fun
+    | .zone _ id _ .battlefield =>
+      if intrinsicPrepareEligible g id &&
+          (findBf g id).any (fun o => (g.ext intrinsicPreparedTag).contains [(o.p.name : Int)]) then
+        some id
+      else none
+    | _ => none
+
+/-- Complete the designations and linked copies from the actual
+battlefield arrivals before the next instruction starts. -/
+def withPreparedEntries (effect : EffI) : EffI :=
+  .look (fun g => if (g.ext intrinsicPreparedTag).isEmpty then 0 else g.evs.length + 1) fun
+    | 0 => effect
+    | cursor + 1 => .seq effect (lookL (intrinsicPreparedArrivals cursor) fun entries =>
+        entries.foldr (fun id rest => .seq (prepareArrivedPermanent id) rest) (.prims 0 []))
+
+theorem withPreparedEntries_idle (g : Game) (effect : EffI) (empty : g.ext intrinsicPreparedTag = []) :
+    (withPreparedEntries effect).run g = effect.run g := by
+  simp [withPreparedEntries, empty, EffI.run]
+
+theorem withPreparedEntries_single (g : Game) (effect : EffI) (id : Nat)
+    (configured : (g.ext intrinsicPreparedTag).isEmpty = false)
+    (arrived : intrinsicPreparedArrivals g.evs.length (effect.run g) = [id]) :
+    (withPreparedEntries effect).run g = (prepareArrivedPermanent id).run (effect.run g) := by
+  simp only [withPreparedEntries, EffI.run, configured, Bool.false_eq_true, ite_false]
+  rw [lookL_run, arrived]
+  rfl
+
 /-- Wrap each event-producing instruction in the replacement step. -/
 def replT : EffI → EffI
   | .prims src ps => ps.foldr (fun q acc => .seq (replacePrimitive src q) acc) (.prims src [])   -- R8 core item 5: each primitive as written runs on the keyword-aware path
   | .draw pl => evT (fun _ => some (.draw pl)) (dkG (fun i z => .move i z) (fun _ => .draw pl)) (.draw pl)
   | .leave t z => withPhaseReturns (withExileReturns (evT (evMove t z) (dkG (fun i z => .leave i z) (fun _ => .leave t z)) (.leave t z)))
-  | .move t z => withPhaseReturns (withExileReturns (evT (evMove t z) (dkG (fun i z => .move i z) (fun _ => .move t z)) (.move t z)))
-  | .first q z => withPhaseReturns (withExileReturns (replFirst q z))
+  | .move t z => withPhaseReturns (withExileReturns (withPreparedEntries
+      (evT (evMove t z) (dkG (fun i z => .move i z) (fun _ => .move t z)) (.move t z))))
+  | .first q z => withPhaseReturns (withExileReturns (withPreparedEntries (replFirst q z)))
   | .destroy t rz => withPhaseReturns (withExileReturns (evT
       (fun g => (findBf g t).bind fun o => if o.p.has SB.Flag.indestr then none else some (.destroy t))
       (dkG (fun i z => .destroy i (fun _ => z)) (fun _ => .destroy t rz)) (.destroy t rz)))
@@ -1060,9 +1105,11 @@ def replT : EffI → EffI
   | .tokenOf pk => .lookToken pk fun
       | none => .book id id_book
       | some p => if p.nonperm then .book id id_book else replToken p
-  | .putOnto t h => evT (evMove t .battlefield) (dkG (fun i z => if z = .battlefield then .putOnto i h else .move i z) (fun _ => .putOnto t h)) (.putOnto t h)
-  | .putOntoC t => evT (evMove t .battlefield) (dkG (fun i z => if z = .battlefield then .putOntoC i else .move i z) (fun _ => .putOntoC t)) (.putOntoC t)
-  | .fromOut pl q z => replFromOut pl q z
+  | .putOnto t h => withPreparedEntries
+      (evT (evMove t .battlefield) (dkG (fun i z => if z = .battlefield then .putOnto i h else .move i z) (fun _ => .putOnto t h)) (.putOnto t h))
+  | .putOntoC t => withPreparedEntries
+      (evT (evMove t .battlefield) (dkG (fun i z => if z = .battlefield then .putOntoC i else .move i z) (fun _ => .putOntoC t)) (.putOntoC t))
+  | .fromOut pl q z => withPreparedEntries (replFromOut pl q z)
   | .tap t on => evT (fun _ => some (.tap t on)) (dkG (fun i z => .move i z) (fun _ => .tap t on)) (.tap t on)   -- R8 701.26
   | .attach a t => evT (fun _ => some (.attach a t false)) (dkG (fun i z => .move i z) (fun _ => .attach a t)) (.attach a t)   -- R8 701.3
   | .attachP a q => evT (fun _ => some (.attach a q true)) (dkG (fun i z => .move i z) (fun _ => .attachP a q)) (.attachP a q)
@@ -1076,6 +1123,32 @@ def replT : EffI → EffI
   | .look r k => .look r (fun i => replT (k i))
   | .lookToken r k => .lookToken r (fun i => replT (k i))
   | e => e
+
+#guard
+  let living : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let creature : SB.Perm :=
+    { id := 2, name := 10, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false,
+      creatureOrBattle := true, ctype := 2 ^ SB.CT.creature }
+  let inset := { creature with name := 20, creatureOrBattle := false, ctype := 2 ^ SB.CT.instant }
+  let card : GO := { zone := .hand, p := creature, nrm := some creature, alt := [inset], lay := Lay.prepare }
+  let game (registered redirected : Bool) : Game :=
+    { objs := [card], pls := [living], fresh := 3, ext := fun tag =>
+      if tag == intrinsicPreparedTag && registered then [[10]]
+      else if tag == rTag && redirected then [[-1, 0, 6, 2, zc .hand, zc .battlefield, 2, zc .exile, 0, -1, 0]]
+      else [] }
+  let hasCopy (g : Game) := (objById g 4).any fun o =>
+    o.zone == .exile && o.p.name == 20 && PrepareOne.sourceOf o == some 3
+  let next : EffI := .look (fun g => if hasCopy g then 1 else 0) fun value =>
+    if value == 1 then .prims 0 [.life 0 1] else .prims 0 []
+  let effect := replT (.seq (.move 2 .battlefield) next)
+  let entered := effect.run (game true false)
+  let redirected := effect.run (game true true)
+  let ordinary := effect.run (game false false)
+  let chosen := (replT (.first (fun o => o.p.id == 2) .battlefield)).run (game true false)
+  (entered.pls.map (·.life) == [21]) &&
+    (findBf entered 3).any (fun o => o.p.des.contains PrepareOne.designation) &&
+    hasCopy chosen && !hasCopy ordinary && !hasCopy redirected &&
+    (objById redirected 3).any (·.zone == .exile)
 
 private theorem replT_lookN (read : Game → List Nat) (next : List Nat → EffI)
     (count index : Nat) (acc : List Nat) :

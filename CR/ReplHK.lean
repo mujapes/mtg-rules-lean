@@ -98,6 +98,11 @@ private theorem replFirst_HKD (q : GO → Bool) (z : Zone) : HKD (replFirst q z)
     · exact ⟨rfl, rfl, by simp [rTag, KwSneak.sneakTgtTag]⟩
   · exact ⟨rfl, rfl, List.prefix_refl _⟩
 
+private theorem preparedEntries_HKD (effect : EffI) (valid : HKD effect) :
+    HKD (withPreparedEntries effect) :=
+  preparedEntries_all (HKD) (fun _ _ h => h) (fun _ _ a b => ⟨a, b⟩)
+    (fun _ => ⟨trivial, trivial⟩) trivial effect valid
+
 theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .prims src ps, _ =>
       foldr_seq HKD (fun _ _ a b => ⟨a, b⟩) (replacePrimitive src)
@@ -109,8 +114,8 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .leave t z, _ => departureReturns_HKD _
       (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .move t z, _ => departureReturns_HKD _
-      (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
-  | .first q z, _ => departureReturns_HKD _ (replFirst_HKD q z)
+      (preparedEntries_HKD _ (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial))
+  | .first q z, _ => departureReturns_HKD _ (preparedEntries_HKD _ (replFirst_HKD q z))
   | .destroy t rz, _ => departureReturns_HKD _
       (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .sacrifice t rz, _ => departureReturns_HKD _
@@ -137,13 +142,13 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
       | _ + 1 => ⟨h, HK.refl⟩
   | .animate _, h => h
   | .typeC _ _ _ _ _ _ _ _, h => h
-  | .fromOut _ _ _, _ => by
+  | .fromOut _ _ _, _ => preparedEntries_HKD _ (by
     intro selected
     cases selected with
     | zero => trivial
     | succ _ =>
       intro _
-      exact evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
+      exact evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .joinAtk _ _ _, h => h
   | .desig _ _ _, h => h
   | .book _ _, h => h
@@ -152,8 +157,8 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .delay _ _ _ _ _, h => h
   | .attach _ _, h => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .attachP _ _, h => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => h)) h
-  | .putOnto _ _, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
-  | .putOntoC _, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
+  | .putOnto _ _, _ => preparedEntries_HKD _ (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial)
+  | .putOntoC _, _ => preparedEntries_HKD _ (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial)
   | .bottom _ _, h => h
   | .arrange _ _ _ _ _, h => h
   | .prepareCopy _ _, h | .offerCopy _ _, h | .emblem _, h => h
