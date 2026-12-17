@@ -19,8 +19,8 @@ def lmTE (id : Nat) : Nat × Bool × Nat × Bool × List Nat × Bool × (Nat →
 def addLM (seat id : Nat) (g : Game) : Game := { g with teffAP := g.teffAP ++ [(seat, lmTE id)] }
 
 /-- no conditional effect of a seat taking the turn: layer 4 is the old one -/
-theorem tyGL_off (base) (g : Game) (o : GO) (h : ∀ e ∈ g.teffAP, seatAllowed g g.apl e.1 = false) (hR : rowsT g = []) : tyGL base g o = tyG base g o := by
-  rw [tyG_old base g o hR]
+theorem tyGL_off (base) (g : Game) (o : GO) (h : ∀ e ∈ g.teffAP, seatAllowed g g.apl e.1 = false) (hR : rowsT g = []) (shown : blankCommandCard g o = false) : tyGL base g o = tyG base g o := by
+  rw [tyG_old base g o hR shown]
   have : apTE g = [] := by
     simp only [apTE, List.map_eq_nil_iff, List.filter_eq_nil_iff]; intro e he; simp [h e he]
   simp [tyGL, tyOld, this]
@@ -58,18 +58,18 @@ end CR.Gm
 namespace CR.Gm
 open CR.SB
 /-- R43: tyGL is the loop's layer 4 whenever the store holds no layer-4 rows (LayerType.tyG_old) -/
-theorem tyGL_eq (base) (g : Game) (o : GO) (hR : rowsT g = []) : tyGL base g o = tyG base g o := (tyG_old base g o hR).symm
+theorem tyGL_eq (base) (g : Game) (o : GO) (hR : rowsT g = []) (shown : blankCommandCard g o = false) : tyGL base g o = tyG base g o := (tyG_old base g o hR shown).symm
 
 /-- 702.161a / 805.4: a living metal permanent is a creature in the loop's
 layer 4 during its controller's individual or shared turn. -/
 theorem lm_creature_loop_on_turn (base) (g : Game) (o : GO) (seat : Nat)
-    (hs : seatAllowed g g.apl seat = true) (ht : g.teffs = []) (hR : rowsT g = []) :
+    (hs : seatAllowed g g.apl seat = true) (ht : g.teffs = []) (hR : rowsT g = []) (shown : blankCommandCard g o = false) :
     (tyG base (addLM seat o.p.id g) o).cre = true := by
-  rw [← tyGL_eq base (addLM seat o.p.id g) o hR]
+  rw [← tyGL_eq base (addLM seat o.p.id g) o hR shown]
   exact lm_creature_on_turn base g o seat hs ht
 
-theorem lm_creature_loop (base) (g : Game) (o : GO) (ht : g.teffs = []) (hR : rowsT g = []) :
+theorem lm_creature_loop (base) (g : Game) (o : GO) (ht : g.teffs = []) (hR : rowsT g = []) (shown : blankCommandCard g o = false) :
     (tyG base (addLM g.apl o.p.id g) o).cre = true :=
-  lm_creature_loop_on_turn base g o g.apl (seatAllowed_self g g.apl) ht hR
+  lm_creature_loop_on_turn base g o g.apl (seatAllowed_self g g.apl) ht hR shown
 
 end CR.Gm

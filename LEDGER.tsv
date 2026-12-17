@@ -786,7 +786,7 @@ rule	class	status	theorem	needs	note
 315.4	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 315.5	behaviour	proved	CmdTrigR107.cmd_fires	B3	R108: conspiracy has static/triggered only; triggers on real collector (R107), statics zone-free card data
 315.5a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-315.5b	behaviour	open		B3	
+315.5b	behaviour	proved-guarded	UNow.cvOf_facedown_conspiracy; Gm.tyG_faceDownCommand	B3	A face-down conspiracy has an empty type line and no printed ability in the layer pass. Recomputing layers preserves the stored card kind used by the reveal action. The type projection proof assumes no later type-layer rows.
 315.6	behaviour	proved-guarded	CovW4_K36.conspiracy_owner_controls; CovW4_K36.command_control_stable	B3	Eligible conspiracies enter command under their supplying owner’s control. Layer-two recalculation preserves objects in the command zone.
 315.7	behaviour	proved-guarded	Visibility.face_down_conspiracy_controller; Visibility.face_down_conspiracy_hidden	B3	The controller can inspect a face-down conspiracy in command without a setup-time look record. The ordinary opponent view stays hidden without an independent visibility permission.
 400.1	none	open	Zones.Zone	S400-General	Models the seven ordinary zones and the optional ante zone.

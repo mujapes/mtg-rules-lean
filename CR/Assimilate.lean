@@ -150,21 +150,23 @@ whose only creature subtype from before is gone: its subtypes are the earlier on
 creature types, then Borg -/
 theorem assim_types (typeOf borg base) (g' : Game) (o : GO) (pre post : List _)
     (ht : g'.teffs = pre ++ [assimTE typeOf borg o.p.id] ++ post)
-    (hp : ∀ x ∈ post, x.1 ≠ o.p.id) (hA : apTE g' = []) (hX : impE base g' o = []) (hR : rowsT g' = []) :
+    (hp : ∀ x ∈ post, x.1 ≠ o.p.id) (hA : apTE g' = []) (hX : impE base g' o = []) (hR : rowsT g' = [])
+    (shown : blankCommandCard g' o = false) :
     let v := tyG base g' o
     let w := tyD base (pre.map teOf) g' (keyT g' o)
     v.ctype = w.ctype ||| 2 ^ CT.artifact ∧ v.cre = true ∧
     v.subs = w.subs.filter (fun x => !creSub typeOf x) ++ [borg] := by
-  simp only [tyG_old base g' o hR]
+  simp only [tyG_old base g' o hR shown]
   simp only [tyOld, impE_keyT_nil base g' o hX, hA, List.nil_append, ht, List.map_append, List.map_cons, List.map_nil]
   rw [tyD_tail base _ _ _ _ _ rfl (by intro x hx; obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact hp y hy)]
   simp [applyT, teOf, assimTE]
 
 theorem assim_borg (typeOf borg base) (g' : Game) (o : GO) (pre post : List _)
     (ht : g'.teffs = pre ++ [assimTE typeOf borg o.p.id] ++ post)
-    (hp : ∀ x ∈ post, x.1 ≠ o.p.id) (hA : apTE g' = []) (hX : impE base g' o = []) (hR : rowsT g' = []) :
+    (hp : ∀ x ∈ post, x.1 ≠ o.p.id) (hA : apTE g' = []) (hX : impE base g' o = []) (hR : rowsT g' = [])
+    (shown : blankCommandCard g' o = false) :
     borg ∈ (tyG base g' o).subs ∧ (tyG base g' o).cre = true ∧ (tyG base g' o).ctype.testBit CT.artifact = true := by
-  obtain ⟨h1, h2, h3⟩ := assim_types typeOf borg base g' o pre post ht hp hA hX hR
+  obtain ⟨h1, h2, h3⟩ := assim_types typeOf borg base g' o pre post ht hp hA hX hR shown
   refine ⟨by rw [h3]; simp, h2, ?_⟩
   rw [h1, Nat.testBit_or]; simp [Nat.testBit_two_pow_self]
 
@@ -182,13 +184,14 @@ theorem assim_now (typeOf borg base src pl) (g : Game) (o : GO) (hl : liveP g pl
     (active : phasedEffectTarget g o.p.id = false)
     (hi : ctlIn ((assim typeOf borg src o.p.id pl).run g) pl = true)
     (hA : apTE ((assim typeOf borg src o.p.id pl).run g) = []) (hX : impE base ((assim typeOf borg src o.p.id pl).run g) o = []) (hR : rowsT ((assim typeOf borg src o.p.id pl).run g) = [])
-    (hs : lsAllC ((assim typeOf borg src o.p.id pl).run g) = []) :
+    (hs : lsAllC ((assim typeOf borg src o.p.id pl).run g) = [])
+    (shown : blankCommandCard ((assim typeOf borg src o.p.id pl).run g) o = false) :
     ctlL ((assim typeOf borg src o.p.id pl).run g) o = pl ∧
     borg ∈ (tyG base ((assim typeOf borg src o.p.id pl).run g) o).subs ∧
     (tyG base ((assim typeOf borg src o.p.id pl).run g) o).cre = true :=
   ⟨assim_controls typeOf borg src pl g _ o [] (by simp) (by simp) hi hl active hs,
-   (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g hl active).2]) (by simp) hA hX hR).1,
-   (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g hl active).2]) (by simp) hA hX hR).2.1⟩
+   (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g hl active).2]) (by simp) hA hX hR shown).1,
+   (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g hl active).2]) (by simp) hA hX hR shown).2.1⟩
 
 /-! ## 701.72c: permanents assimilated by a linked ability -/
 

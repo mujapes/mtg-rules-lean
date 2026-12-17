@@ -70,4 +70,21 @@ theorem consUp_later (g : Game) (pl i pl' j : Nat)
   rw [(consUp_run pl' j ((consUp i).run pl g)).2.2.1 o ho hj, consUp_fresh]
   exact Nat.lt_succ_self _
 
+#guard
+  let p : SB.Perm :=
+    { id := 2, ctrl := 0, name := 19, tough := 0, damage := 0, dt := false,
+      legend := false, creatureOrBattle := false, ctype := 2 ^ SB.CT.conspiracy }
+  let card : GO := { p := p, zone := .command, owner := 0 }
+  let place : TurnPos := ⟨1, 0, .upkeep⟩
+  let game : Game :=
+    { objs := [card], pls := [], fresh := 3, down := [fdRow 2],
+      tbase := fun name => if name == 19 then ⟨p.ctype, false, []⟩ else ⟨0, false, []⟩ }
+  let refresh := lay anyT tyGT fun _ o => (o.p.power, o.p.tough)
+  let before := refresh game
+  let up := (consUp 2).run 0 before
+  (before.objs.head?).any (fun o => (tyGT before o).ctype == 0 &&
+    !(tyGT before o).cre && o.p.ctype.testBit SB.CT.conspiracy) &&
+    (consUp 2).ok place before 0 &&
+    (up.objs.head?).any (fun o => (tyGT up o).ctype.testBit SB.CT.conspiracy)
+
 end CR.CovW4_K35

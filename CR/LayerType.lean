@@ -97,9 +97,9 @@ def cdaT (rs : List TRow) (e : CEff TM) : Bool := rs.any (fun r => r.ts == e.ts 
 
 /-- the pass starts from every object's pre-store layer-4 value (o itself for its own id), from layer 1 -/
 def baseM (base : Nat → TyV) (g : Game) (o : GO) : TM := fun i =>
-  if i == o.p.id then ⟨tyOld base g (keyT g o), o.zone == .battlefield, false⟩ else
+  if i == o.p.id then ⟨UNow.baseTypeLine base g o, o.zone == .battlefield, false⟩ else
   match g.objs.find? (·.p.id == i) with
-  | some x => ⟨tyOld base g (keyT g x), x.zone == .battlefield, false⟩
+  | some x => ⟨UNow.baseTypeLine base g x, x.zone == .battlefield, false⟩
   | none => ⟨⟨0, false, []⟩, false, false⟩
 
 /-- the general pass (LayerPass.charPass) with real CDA-first and real dependency over the store -/
@@ -142,17 +142,27 @@ theorem tyOld_keyT_lay (typeOf ty) (base) (pt : Game → GO → Nat × Int) (g :
     tyOld base (lay typeOf ty pt g) (keyT (lay typeOf ty pt g) (layo typeOf ty pt g x)) = tyOld base g (keyT g x) := by
   unfold keyT; rw [l1k_lay]; rfl
 
+theorem baseTypeLine_lay (typeOf ty) (base) (pt : Game → GO → Nat × Int) (g : Game) (o : GO) :
+    UNow.baseTypeLine base (lay typeOf ty pt g) (layo typeOf ty pt g o) =
+      UNow.baseTypeLine base g o := by
+  unfold UNow.baseTypeLine
+  have hidden : blankCommandCard (lay typeOf ty pt g) (layo typeOf ty pt g o) = blankCommandCard g o := by
+    unfold blankCommandCard
+    rw [layo_id, layo_zone]
+    rfl
+  rw [hidden, tyOld_keyT_lay]
+
 theorem baseM_lay (typeOf ty) (base) (pt : Game → GO → Nat × Int) (g : Game) (o : GO) :
     baseM base (lay typeOf ty pt g) (layo typeOf ty pt g o) = baseM base g o := by
   funext i; unfold baseM
-  rw [layo_id, tyOld_keyT_lay, layo_zone, lay_objs, List.find?_map]
+  rw [layo_id, baseTypeLine_lay, layo_zone, lay_objs, List.find?_map]
   have hp : ((fun y : GO => y.p.id == i) ∘ layo typeOf ty pt g) = (fun y : GO => y.p.id == i) := by
     funext y; simp [layo_id]
   rw [hp]; split
   · rfl
   · cases g.objs.find? (fun y => y.p.id == i) with
     | none => rfl
-    | some x => simp only [Option.map_some]; rw [tyOld_keyT_lay, layo_zone]
+    | some x => simp only [Option.map_some]; rw [baseTypeLine_lay, layo_zone]
 
 end CR.Gm
 
@@ -178,7 +188,7 @@ theorem tsV_uNow_old (tb : Nat → TyV) (g : Game) (o : GO) (h : rowsT g = []) :
     · exact g_keeps r hr.2
 
 /-- BRIDGE: with no layer-4 rows the type projection of the one pass is the pre-store layer-4 fold -/
-theorem tyU_old (tb : Nat → TyV) (g : Game) (o : GO) (h : rowsT g = []) : tyU tb g o = tyOld tb g (keyT g o) := by
+theorem tyU_old (tb : Nat → TyV) (g : Game) (o : GO) (h : rowsT g = []) : tyU tb g o = baseTypeLine tb g o := by
   have := congrFun (tsV_uNow_old tb g o h) o.p.id
   simp only [tsV, CV.tv, baseM] at this; unfold tyU; simp at this; rw [this.1]
 
@@ -311,12 +321,26 @@ def tyG (base : Nat → TyV) : Game → GO → TyV := fun g o => (UNow.uNow base
 theorem tyG_eq (base) (g : Game) (o : GO) : tyG base g o = UNow.tyU base g o := rfl
 
 /-- BRIDGE: with no layer-4 rows in the store, tyG is the old reader -/
-theorem tyG_old (base) (g : Game) (o : GO) (h : rowsT g = []) : tyG base g o = tyOld base g (keyT g o) :=
+theorem tyG_base (base) (g : Game) (o : GO) (h : rowsT g = []) :
+    tyG base g o = UNow.baseTypeLine base g o :=
   UNow.tyU_old base g o h
+
+/-- 315.5b: with no later type-layer rows, a face-down command card has an empty type line. -/
+theorem tyG_faceDownCommand (base) (g : Game) (o : GO) (rows : rowsT g = [])
+    (down : blankCommandCard g o = true) : tyG base g o = ⟨0, false, []⟩ := by
+  simp [tyG_base base g o rows, UNow.baseTypeLine, down]
+
+theorem tyG_old (base) (g : Game) (o : GO) (h : rowsT g = [])
+    (shown : blankCommandCard g o = false) :
+    tyG base g o = tyOld base g (keyT g o) := by
+  simp [tyG_base base g o h, UNow.baseTypeLine, shown]
+
 
 /-- BRIDGE: no layer-4 rows and o is not a copy / not face down: the old reader -/
 theorem tyG_old_plain (base) (g : Game) (o : GO) (h : rowsT g = []) (hl : l1Hit g o.p.id = false) : tyG base g o = tyOld base g o := by
-  rw [tyG_old base g o h, keyT_plain g o hl]
+  have faceUp : downNow g o.p.id = false := by
+    simpa [l1Hit, downNow] using (Bool.or_eq_false_iff.mp hl).2
+  rw [tyG_old base g o h (by simp [blankCommandCard, faceUp]), keyT_plain g o hl]
 
 theorem tyG_default (base) (g : Game) (o : GO) (h : g.teffAP = []) (hx : g.ext 20 = []) (hr : rowsT g = []) (hl : l1Hit g o.p.id = false) : tyG base g o = tyD base (g.teffs.map teOf) g o := by
   rw [tyG_old_plain base g o hr hl, tyOld_default base g o h hx]
@@ -367,18 +391,20 @@ def addTE (t : Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool))
 theorem μ_addTE (t) (g : Game) : μ (addTE t g) = μ g := rfl
 
 /-- 205.1a: a newly created "becomes a [type]" effect decides the object's types -/
-theorem addTE_set (base) (g : Game) (o : GO) (c : Nat) (cr : Bool) (sb : List Nat) (e : Bool) (hr : rowsT g = []) :
+theorem addTE_set (base) (g : Game) (o : GO) (c : Nat) (cr : Bool) (sb : List Nat) (e : Bool) (hr : rowsT g = [])
+    (shown : blankCommandCard g o = false) :
     tyG base (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) o = ⟨c ||| ((tyG base g o).ctype &&& isMask), cr, sb⟩ := by
   have ea : apTE (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) = apTE g := rfl
   have ei : ∀ x, impE base (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) x = impE base g x := fun _ => rfl
   have updated : rowsT (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) = [] :=
     (rowsT_teffs g _).trans hr
-  rw [tyG_old base (addTE _ g) o updated, tyG_old base g o hr, show keyT (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) o = keyT g o from keyT_teffs g _ o]; simp only [tyOld, ea, ei, keyT_id]; simp only [addTE, ← List.append_assoc]; simp [tyD, List.foldl_append, teOf, applyT, keyT_id]
+  rw [tyG_old base (addTE _ g) o updated shown, tyG_old base g o hr shown, show keyT (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) o = keyT g o from keyT_teffs g _ o]; simp only [tyOld, ea, ei, keyT_id]; simp only [addTE, ← List.append_assoc]; simp [tyD, List.foldl_append, teOf, applyT, keyT_id]
 
 /-- THEOREM (613.7 timestamps, GAPS 298): crew after a "becomes [types]" effect still makes the
 Vehicle a creature (EffI.animate appends its own layer-4 entry) -/
-theorem crew_after_set (base) (g : Game) (o : GO) (pre : List (Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool))) (hr : rowsT g = []) :
+theorem crew_after_set (base) (g : Game) (o : GO) (pre : List (Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool))) (hr : rowsT g = [])
+    (shown : blankCommandCard g o = false) :
     (tyG base { g with teffs := pre ++ [(o.p.id, false, 0, true, [], true, fun _ => false)] } o).cre = true := by
-  rw [tyG_old base { g with teffs := pre ++ [(o.p.id, false, 0, true, [], true, fun _ => false)] } o ((rowsT_teffs g _).trans hr), keyT_teffs]; simp only [tyOld, keyT_id, ← List.append_assoc]; simp [tyD, List.foldl_append, teOf, applyT, keyT_id]
+  rw [tyG_old base { g with teffs := pre ++ [(o.p.id, false, 0, true, [], true, fun _ => false)] } o ((rowsT_teffs g _).trans hr) shown, keyT_teffs]; simp only [tyOld, keyT_id, ← List.append_assoc]; simp [tyD, List.foldl_append, teOf, applyT, keyT_id]
 
 end CR.Gm

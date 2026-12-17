@@ -20,9 +20,10 @@ open CR CR.Gm CR.GameValid CR.GameValidStack
 /-! ## 112.3 -/
 
 /-- 112.3: with no effect on it, a spell's types are the printed ones -/
-theorem spell_printed (base) (g : Game) (o : GO) (h : ∀ e ∈ g.teffs, e.1 ≠ o.p.id) (hA : apTE g = []) (hX : impE base g o = []) (hR : rowsT g = []) :
+theorem spell_printed (base) (g : Game) (o : GO) (h : ∀ e ∈ g.teffs, e.1 ≠ o.p.id) (hA : apTE g = []) (hX : impE base g o = []) (hR : rowsT g = [])
+    (shown : blankCommandCard g o = false) :
     tyG base g o = start base (keyT g o) := by
-  rw [tyG_old base g o hR]; unfold tyOld; rw [impE_keyT_nil base g o hX, hA, List.nil_append, List.nil_append]; unfold tyD
+  rw [tyG_old base g o hR shown]; unfold tyOld; rw [impE_keyT_nil base g o hX, hA, List.nil_append, List.nil_append]; unfold tyD
   suffices ∀ (l : List (Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool))) cur, (∀ e ∈ l, e.1 ≠ o.p.id) →
       (l.map teOf).foldl (fun cur e => if e.id = o.p.id then applyT e cur else cur) cur = cur from this _ _ h
   intro l; induction l with
@@ -34,11 +35,12 @@ theorem spell_printed (base) (g : Game) (o : GO) (h : ∀ e ∈ g.teffs, e.1 ≠
     rw [if_neg this]; exact ih cur (fun x hx => hl x (by simp [hx]))
 
 /-- 112.3 + 613.7: the effects on the spell apply in timestamp order, a later one after an earlier one -/
-theorem spell_effects_order (base) (g : Game) (o : GO) (e) (he : e.1 = o.p.id) (hA : apTE g = []) (hX : impE base g o = []) (hR : rowsT g = []) :
+theorem spell_effects_order (base) (g : Game) (o : GO) (e) (he : e.1 = o.p.id) (hA : apTE g = []) (hX : impE base g o = []) (hR : rowsT g = [])
+    (shown : blankCommandCard g o = false) :
     tyG base { g with teffs := g.teffs ++ [e] } o = applyT (teOf e) (tyG base g o) := by
   have hA' : apTE { g with teffs := g.teffs ++ [e] } = [] := hA
   have hX' : impE base { g with teffs := g.teffs ++ [e] } o = [] := hX
-  rw [tyG_old base { g with teffs := g.teffs ++ [e] } o hR, tyG_old base g o hR, keyT_teffs]
+  rw [tyG_old base { g with teffs := g.teffs ++ [e] } o hR shown, tyG_old base g o hR shown, keyT_teffs]
   have hX2 : impE base { g with teffs := g.teffs ++ [e] } (keyT g o) = [] := impE_keyT_nil base g o hX
   simp [tyOld, impE_keyT_nil base g o hX, hX2, hA, hA', tyD, List.foldl_append, teOf, he, keyT_id]
 

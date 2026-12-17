@@ -52,7 +52,9 @@ theorem ptCre_idem (g : Game) : setPT ptCre (setPT ptCre g) = setPT ptCre g := b
 /-! ## 613.1d layer 4: type-changing effects (types, creature bit, subtypes; 205.3d clean) -/
 
 def updT (typeOf : Nat → Option Nat) (ty : Game → GO → TyV) (g : Game) (o : GO) : GO :=
-  let q : Perm := { o.p with ctype := (ty g o).ctype, creatureOrBattle := (ty g o).cre, subs := (ty g o).subs }
+  -- Keep the stored card kind for special actions that reveal a face-down command card.
+  let value : TyV := if blankCommandCard g o then ⟨o.p.ctype, o.p.creatureOrBattle, o.p.subs⟩ else ty g o
+  let q : Perm := { o.p with ctype := value.ctype, creatureOrBattle := value.cre, subs := value.subs }
   { o with p := SubtypeType.clean typeOf q }
 
 def setTY (typeOf : Nat → Option Nat) (ty : Game → GO → TyV) (g : Game) : Game :=
@@ -77,7 +79,7 @@ theorem μ_setTY (typeOf ty) (g : Game) : μ (setTY typeOf ty g) = μ g := by
 theorem updT_none (typeOf) (g : Game) (o : GO) (h : SubtypeType.subsOK typeOf o.p = true) :
     updT typeOf tyNone g o = o := by
   have := SubtypeType.clean_id typeOf o.p h
-  cases o with | mk z t c ow p dz => cases p; simp only [updT, tyNone] at this ⊢; rw [this]
+  cases o with | mk z t c ow p dz => cases p; simp only [updT, tyNone, ite_self] at this ⊢; rw [this]
 
 /-- THEOREM (205.3d in the window): after layer 4 every object's subtypes match its types -/
 theorem setTY_subsOK (typeOf ty) (g : Game) (o : GO) (h : o ∈ (setTY typeOf ty g).objs) :
@@ -109,15 +111,25 @@ theorem hasType_congr (a b : Perm) (h1 : a.ctype = b.ctype) (h2 : a.creatureOrBa
     (h3 : a.pw = b.pw) (h4 : a.siege = b.siege) (h5 : a.battleNS = b.battleNS) : a.hasType = b.hasType := by
   funext t; simp only [Perm.hasType, Perm.isCreature, h1, h2, h3, h4, h5]
 
-theorem updT_again (typeOf ty pt) (g g2 : Game) (o : GO) (h : ty g2 (layo typeOf ty pt g o) = ty g o) :
+theorem updT_again (typeOf ty pt) (g g2 : Game) (o : GO) (h : ty g2 (layo typeOf ty pt g o) = ty g o)
+    (same : blankCommandCard g2 (layo typeOf ty pt g o) = blankCommandCard g o) :
     updT typeOf ty g2 (layo typeOf ty pt g o) = layo typeOf ty pt g o := by
-  have e := hasType_congr
-    ({ (layo typeOf ty pt g o).p with ctype := (ty g o).ctype, creatureOrBattle := (ty g o).cre, subs := (ty g o).subs } : Perm)
-    ({ o.p with ctype := (ty g o).ctype, creatureOrBattle := (ty g o).cre, subs := (ty g o).subs } : Perm)
-    (by simp [layo, upd, updT, SubtypeType.clean]) (by simp [layo, upd, updT, SubtypeType.clean])
-    (by simp [layo, upd, updT, SubtypeType.clean]) (by simp [layo, upd, updT, SubtypeType.clean]) (by simp [layo, upd, updT, SubtypeType.clean])
-  simp only [updT, h, SubtypeType.clean, SubtypeType.fits_congr _ _ e]
-  simp [layo, upd, updT, SubtypeType.clean, List.filter_filter]
+  cases blank : blankCommandCard g o with
+  | true =>
+    have last : blankCommandCard g2 (layo typeOf ty pt g o) = true := same.trans blank
+    have cleaned : SubtypeType.subsOK typeOf (layo typeOf ty pt g o).p = true := by
+      simpa [layo, upd, updT, blank, SubtypeType.subsOK, SubtypeType.fits, Perm.hasType, Perm.isCreature] using
+        (SubtypeType.clean_ok typeOf o.p)
+    simp [updT, last, SubtypeType.clean_id _ _ cleaned]
+  | false =>
+    have last : blankCommandCard g2 (layo typeOf ty pt g o) = false := same.trans blank
+    have e := hasType_congr
+      ({ (layo typeOf ty pt g o).p with ctype := (ty g o).ctype, creatureOrBattle := (ty g o).cre, subs := (ty g o).subs } : Perm)
+      ({ o.p with ctype := (ty g o).ctype, creatureOrBattle := (ty g o).cre, subs := (ty g o).subs } : Perm)
+      (by simp [layo, upd, updT, blank, SubtypeType.clean]) (by simp [layo, upd, updT, blank, SubtypeType.clean])
+      (by simp [layo, upd, updT, blank, SubtypeType.clean]) (by simp [layo, upd, updT, blank, SubtypeType.clean]) (by simp [layo, upd, updT, blank, SubtypeType.clean])
+    simp only [updT, last, Bool.false_eq_true, if_false, h, SubtypeType.clean, SubtypeType.fits_congr _ _ e]
+    simp [layo, upd, updT, blank, SubtypeType.clean, List.filter_filter]
 
 /-- THEOREM (613): with a stable type rule and an idempotent P/T rule, recomputing all layers
 twice = once (what the 117.5 window needs) -/
@@ -130,7 +142,11 @@ theorem lay_idem (typeOf ty pt) (hS : TyStable typeOf ty pt)
     show { lay typeOf ty pt g with objs := (lay typeOf ty pt g).objs.map (updT typeOf ty (lay typeOf ty pt g)) } = _
     rw [this, List.map_map]
     have e2 : g.objs.map (updT typeOf ty (lay typeOf ty pt g) ∘ layo typeOf ty pt g) = g.objs.map (layo typeOf ty pt g) :=
-      List.map_congr_left (fun o _ => updT_again typeOf ty pt _ _ o (hS _ o))
+      List.map_congr_left (fun o _ => updT_again typeOf ty pt _ _ o (hS _ o) (by
+        simp only [blankCommandCard]
+        rw [show (layo typeOf ty pt g o).zone = o.zone from (updT_keeps typeOf ty g o).1,
+          show (layo typeOf ty pt g o).p.id = o.p.id from (updT_keeps typeOf ty g o).2.1]
+        rfl))
     rw [e2, ← this]
   unfold lay at hT ⊢; rw [hT]; exact hP _
 

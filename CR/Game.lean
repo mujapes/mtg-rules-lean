@@ -1224,6 +1224,10 @@ def kwPEffsOf (g : Game) (o : GO) : List (CEff (List (Nat × Nat))) :=
 /-- 708.2a (R27, GAPS 330a): object id i is face down now (listed in Game.down) -/
 def downNow (g : Game) (i : Nat) : Bool := g.down.any (·.1 == i)
 
+/-- Face-down command cards use no spell or permanent characteristic profile. -/
+def blankCommandCard (g : Game) (o : GO) : Bool :=
+  o.zone == .command && downNow g o.p.id
+
 /-- Inset data copied on the battlefield expires with the old object identity. -/
 def GO.insetValues (o : GO) : Nat × Option Perm :=
   match o.copiedInset with
@@ -1734,10 +1738,34 @@ def uOwn (g : Game) (o : GO) : List (CEff (M CV)) :=
   (uOwnOf g o).map (fun e => mark true (lift o.p.id e)) ++
     (g.objs.filter (·.p.id != o.p.id)).flatMap fun x => (uOwnOf g x).map (fun e => mark false (lift x.p.id e))
 
-/-- layer 1 (copy, face-down) of one object as the pass's start -/
+def baseTypeLine (tb : Nat → TyV) (g : Game) (o : GO) : TyV :=
+  if blankCommandCard g o then ⟨0, false, []⟩ else tyOld tb g (keyT g o)
+
+/-- Layer 1 (copy, face down) of one object as the pass's start. -/
 def cvOf (tb : Nat → TyV) (g : Game) (x : GO) : CV :=
-  ⟨ctlBase g x, [], tyOld tb g (keyT g x), x.zone == .battlefield, false, (l1 g x.p).color, (l1 g x.p).kw,
+  ⟨ctlBase g x, [], baseTypeLine tb g x, x.zone == .battlefield, false, (l1 g x.p).color, (l1 g x.p).kw,
    kwpBase g x, if downNow g x.p.id then none else some (l1 g x.p).name, [], []⟩
+
+/-- 315.5b: the base of the layer pass omits the hidden conspiracy's type line and printed abilities. -/
+theorem cvOf_facedown_conspiracy (tb : Nat → TyV) (g : Game) (o : GO)
+    (zone : o.zone = .command)
+    (down : downNow g o.p.id = true) :
+    (cvOf tb g o).ty = ⟨0, false, []⟩ ∧ (cvOf tb g o).abP = none := by
+  simp [cvOf, baseTypeLine, blankCommandCard, zone, down]
+
+#guard
+  let printed : Perm :=
+    { id := 2, ctrl := 0, name := 19, tough := 0, damage := 0, dt := false,
+      legend := false, creatureOrBattle := false,
+      ctype := 2 ^ CT.conspiracy }
+  let card : GO := { p := printed, zone := .command, owner := 0 }
+  let faceUp : Game := { objs := [card], pls := [], fresh := 3 }
+  let faceDown := { faceUp with down := [(2, (0, 0), 0)] }
+  let table := fun name => if name == 19 then ⟨2 ^ CT.conspiracy, false, []⟩ else ⟨0, false, []⟩
+  let hidden := cvOf table faceDown card
+  let shown := cvOf table faceUp card
+  hidden.ty.ctype == 0 && !hidden.ty.cre && hidden.ty.subs.isEmpty &&
+    hidden.abP.isNone && shown.ty.ctype == 2 ^ CT.conspiracy && shown.abP == some 19
 
 def uBase (tb : Nat → TyV) (g : Game) (o : GO) : M CV := fun j =>
   if j == o.p.id then cvOf tb g o else

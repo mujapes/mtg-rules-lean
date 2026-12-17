@@ -840,8 +840,8 @@ theorem cvOf_erase (tb : Nat → TyV) (g : Game) (x : GO) : cvOf tb (erase g) (e
   have hci : ∀ pl, ctlIn (erase g) pl = ctlIn g pl := by intro pl; simp [ctlIn, erase]; rfl
   have hkey : keyT (erase g) (eraseO x) = eraseO (keyT g x) := by
     unfold keyT l1k; rw [erG_erase]; rfl
-  unfold cvOf
-  rw [hkey, hc, hk, hn]
+  unfold cvOf UNow.baseTypeLine
+  rw [show blankCommandCard (erase g) (eraseO x) = blankCommandCard g x from rfl, hkey, hc, hk, hn]
   simp only [kwpBase, hp, ctlBase, hci]
   rfl
 

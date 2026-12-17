@@ -54,7 +54,11 @@ theorem set_cre_subs (e : TEff) (cur : TyV) (hs : e.set = true) :
 theorem addTE_set_instant (base) (g : Game) (o : GO) (c : Nat) (cr : Bool) (sb : List Nat) (e : Bool)
     (h : (tyG base g o).ctype.testBit CT.instant = true) (hR : rowsT g = []) :
     (tyG base (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) o).ctype.testBit CT.instant = true := by
-  rw [addTE_set base g o c cr sb e hR]; simp [Nat.testBit_or, Nat.testBit_and, h, isMask_instant]
+  have shown : blankCommandCard g o = false := by
+    cases hd : blankCommandCard g o
+    · rfl
+    · simp [tyG_base base g o hR, UNow.baseTypeLine, hd] at h
+  rw [addTE_set base g o c cr sb e hR shown]; simp [Nat.testBit_or, Nat.testBit_and, h, isMask_instant]
 
 /-! ## 205.4 supertypes -/
 
