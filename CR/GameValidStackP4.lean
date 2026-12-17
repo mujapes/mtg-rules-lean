@@ -339,6 +339,29 @@ def sxoGo : List (Nat × Option Cost) → WG → WG
   | [], s => s
   | e :: es, s => sxoGo es (sxoOne s e)
 
+def prepareSpellProfile (g : Game) (o : GO) : Option SB.Perm :=
+  let (layout, profile) := CR.CovW1_K11.insetNow g o
+  if layout == Lay.prepare then profile else none
+
+/-- 723.3c: check the objects recorded as phased out before the event.
+Only those that returned and still have prepared can create a copy. -/
+def phasePrepare (returning : List (Nat × Bool)) (g : Game) : Game :=
+  returning.foldl (fun state entry => PrepareOne.ensureCopy prepareSpellProfile state entry.1) g
+
+theorem phasePrepare_frame {α : Type} (read : Game → α)
+    (append : ∀ (g : Game) (o : GO) (fresh : Nat),
+      read { g with objs := g.objs ++ [o], fresh } = read g)
+    (returning : List (Nat × Bool)) (g : Game) :
+    read (phasePrepare returning g) = read g := by
+  induction returning generalizing g with
+  | nil => rfl
+  | cons entry rest ih =>
+    change read (phasePrepare rest (PrepareOne.ensureCopy prepareSpellProfile g entry.1)) = read g
+    rw [ih]
+    rcases PrepareOne.ensureCopy_cases prepareSpellProfile g entry.1 with same | ⟨_, _, _, same⟩
+    · rw [same]
+    · rw [same, append]
+
 /-! ## W3c (610.4, 702.26): phasing requested by a resolving effect (Game.phq), carried out right after it -/
 
 /-- the permanents of ids now on the battlefield (phase out) / phased out directly (phase in) -/
@@ -409,12 +432,83 @@ theorem phApply_T2 (s : WG) (h : T2 s) : T2 { s with g := phApply s.g } := by
   have := key s.g.phq (s.g.objs, s.g.out, s.g.evs) h
   exact T2_objs s _ _ this rfl rfl
 
-def sxoRun (s : WG) : WG := sxoGo s.g.sxo { s with g := tfApply (phApply { s.g with sxo := [] }) }   -- W3c: the phasing requests first
+/-- A prepared copy remains linked to a source currently on the battlefield. -/
+def keepPrepareCopy (g : Game) (o : GO) : Bool :=
+  o.prepareSource.isNone || (PrepareOne.controllerOf g o).isSome
+
+private theorem keepPrepareCopy_stack (g : Game) (o : GO) (stack : o.zone = .stack) :
+    keepPrepareCopy g o = true := by
+  simp [keepPrepareCopy, GO.prepareSource, stack]
+
+def expirePrepareCopies (g : Game) : Game :=
+  { g with objs := g.objs.filter (keepPrepareCopy g) }
+
+/-- Resolve one phasing request and process the prepared copies affected by it
+before the next request. -/
+def preparedPhasingStep (g : Game) (request : List Nat × Bool) : Game :=
+  let moved := phOne g request
+  let state := { g with objs := moved.objs, out := moved.out, evs := moved.evs }
+  if request.2 then expirePrepareCopies state else phasePrepare g.out state
+
+def preparedPhasing (g : Game) : Game :=
+  let finished := g.phq.foldl preparedPhasingStep g
+  { g with
+    objs := finished.objs
+    out := finished.out
+    evs := finished.evs
+    fresh := finished.fresh
+    phq := [] }
+
+theorem phasePrepare_T2 (returning : List (Nat × Bool)) (s : WG) (h : T2 s) :
+    T2 { s with g := phasePrepare returning s.g } := by
+  induction returning generalizing s with
+  | nil => exact h
+  | cons entry rest ih =>
+    let effect := EffI.prepareCopy entry.1 prepareSpellProfile
+    let added := { s with g := effect.run s.g }
+    have valid : T2 added := by
+      refine ⟨effect.valid _ h.1, ⟨?_, CR.GameValidStack.EffI.valid5 effect _ h.2.2.1, h.2.2.2⟩⟩
+      intro key present spell
+      obtain ⟨o, member, id, zone⟩ := h.2.1 key present spell
+      exact ⟨o, PrepareOne.ensureCopy_mem _ _ _ _ member, id, zone⟩
+    exact ih added valid
+
+theorem expirePrepareCopies_T2 (s : WG) (h : T2 s) :
+    T2 { s with g := expirePrepareCopies s.g } := by
+  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_, h.2.2.2⟩⟩
+  · exact fun o member => h.1.1 o (List.mem_filter.mp member).1
+  · exact (List.filter_sublist.map (fun o : GO => o.p.id)).nodup h.1.2
+  · intro key present spell
+    obtain ⟨o, member, id, zone⟩ := h.2.1 key present spell
+    exact ⟨o, List.mem_filter.mpr ⟨member, keepPrepareCopy_stack _ _ zone⟩, id, zone⟩
+  · exact fun o member => h.2.2.1 o (List.mem_filter.mp member).1
+
+theorem preparedPhasingStep_T2 (s : WG) (request : List Nat × Bool) (h : T2 s) :
+    T2 { s with g := preparedPhasingStep s.g request } := by
+  let moved := phOne s.g request
+  let state := { s.g with objs := moved.objs, out := moved.out, evs := moved.evs }
+  have afterMove : T2 { s with g := state } :=
+    T2_objs s moved state (phOne_T2 s request h) rfl (by unfold state moved phOne; split <;> rfl)
+  change T2 { s with g := if request.2 then expirePrepareCopies state else phasePrepare s.g.out state }
+  split
+  · exact expirePrepareCopies_T2 { s with g := state } afterMove
+  · exact phasePrepare_T2 s.g.out { s with g := state } afterMove
+
+theorem preparedPhasing_T2 (s : WG) (h : T2 s) : T2 { s with g := preparedPhasing s.g } := by
+  have fold (requests : List (List Nat × Bool)) (g : Game) (current : T2 { s with g }) :
+      T2 { s with g := requests.foldl preparedPhasingStep g } := by
+    induction requests generalizing g with
+    | nil => exact current
+    | cons rq rest ih =>
+      exact ih _ (preparedPhasingStep_T2 { s with g } rq current)
+  exact T2_objs s _ _ (fold s.g.phq s.g h) rfl rfl
+
+def sxoRun (s : WG) : WG := sxoGo s.g.sxo { s with g := tfApply (preparedPhasing { s.g with sxo := [] }) }   -- W3c: the phasing requests first
 
 /-- frame principle: a transitive relation that holds for clearing the requests and for one exile
 holds for the whole run -/
 theorem sxoRun_ind (P : WG → WG → Prop) (hr : ∀ s, P s s) (htr : ∀ a b c, P a b → P b c → P a c)
-    (h0 : ∀ s : WG, P s { s with g := tfApply (phApply { s.g with sxo := [] }) }) (h1 : ∀ s e, P s (sxoOne s e)) (s : WG) :
+    (h0 : ∀ s : WG, P s { s with g := tfApply (preparedPhasing { s.g with sxo := [] }) }) (h1 : ∀ s e, P s (sxoOne s e)) (s : WG) :
     P s (sxoRun s) := by
   have go : ∀ es t, P t (sxoGo es t) := by
     intro es; induction es with
@@ -423,7 +517,7 @@ theorem sxoRun_ind (P : WG → WG → Prop) (hr : ∀ s, P s s) (htr : ∀ a b c
   exact htr _ _ _ (h0 s) (go _ _)
 
 /-- the same for a one-state property -/
-theorem sxoRun_pres (Q : WG → Prop) (h0 : ∀ s : WG, Q s → Q { s with g := tfApply (phApply { s.g with sxo := [] }) })
+theorem sxoRun_pres (Q : WG → Prop) (h0 : ∀ s : WG, Q s → Q { s with g := tfApply (preparedPhasing { s.g with sxo := [] }) })
     (h1 : ∀ s e, Q s → Q (sxoOne s e)) (s : WG) (h : Q s) : Q (sxoRun s) := by
   have go : ∀ es t, Q t → Q (sxoGo es t) := by
     intro es; induction es with
@@ -440,7 +534,7 @@ theorem sxoOne_T2 (s : WG) (e : Nat × Option Cost) (h : T2 s) : T2 (sxoOne s e)
   · exact hl
 
 theorem sxoRun_T2 (s : WG) (h : T2 s) : T2 (sxoRun s) :=
-  sxoRun_pres T2 (fun s h => tfApply_T2 _ (phApply_T2 { s with g := { s.g with sxo := [] } } h)) sxoOne_T2 s h
+  sxoRun_pres T2 (fun s h => tfApply_T2 _ (preparedPhasing_T2 { s with g := { s.g with sxo := [] } } h)) sxoOne_T2 s h
 
 /-- The layout of a resolving face-up spell using an inset profile. -/
 def resolvingInset (g : Game) (spell : Nat) : Option Nat := do

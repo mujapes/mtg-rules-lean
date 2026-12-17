@@ -168,4 +168,17 @@ theorem untap_replaced (ap : Nat) (g : Game) (o : GO) (hr : ReplGame.replG (phSt
   (findBf returned 1).isSome && returned.fresh == 3 && following.fresh == 3 &&
     (objById returned 2).any (fun o => o.prepareSource == some 1 && o.p.name == 11)
 
+#guard
+  let body : SB.Perm :=
+    { id := 1, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false, name := 10,
+      des := [PrepareOne.designation] }
+  let inset := { body with name := 11, des := [] }
+  let source : GO := { zone := .battlefield, p := body, lay := Lay.prepare, alt := [inset] }
+  let board : Game := { objs := [source], fresh := 2, pls := [] }
+  let prepared := PrepareOne.ensureCopy prepareSpellProfile board 1
+  let resolved := sxoRun { g := { prepared with phq := [([1], true), ([1], false)] } }
+  (findBf resolved.g 1).isSome && resolved.g.fresh == 4 &&
+    (objById resolved.g 2).isNone &&
+    (objById resolved.g 3).any (fun o => o.prepareSource == some 1 && o.p.name == 11)
+
 end CR.PhasingLoop

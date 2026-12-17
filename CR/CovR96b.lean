@@ -363,21 +363,29 @@ theorem prepared_cast_followup (R : Rules) (g : Game) (pl card name source : Nat
   let permanent : GO :=
     { zone := .battlefield, p := body, lay := Lay.prepare, nrm := some body, alt := [inset] }
   let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
-  let board : Game := { objs := [permanent], pls := [player, player], fresh := 2 }
+  let board : Game := { objs := [permanent], pls := [player, player, player, player], fresh := 2 }
   let entered := (putCardPrepared 1).run { board with objs := [{ permanent with zone := .hand }] }
   let prepared := (gainPreparedDesignation 1).run board
   let priority : PS := { s := { g := prepared }, active := 0, holder := 0, passes := 0 }
-  let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps := priority, pools := [{ c := 1 }, {}] } } }
+  let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps := priority, pools := [{ c := 1 }, {}, {}, {}] } } }
   let rules : Rules :=
-    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
+    { table := ⟨4, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
       cost := fun _ => { colored := {}, generic := 1 }, sorc := fun _ => true
       ab := fun _ => [], mab := fun _ => [], main := true }
   let cast := fcstepF rules (fun _ => none) (fun _ => none)
     (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) {} false
-  let unpaid := cast { start with cc.c.pools := [{}, {}] } (.castC 2 0 0 [])
+  let unpaid := cast { start with cc.c.pools := [{}, {}, {}, {}] } (.castC 2 0 0 [])
   let paid := cast start (.castC 2 0 0 [])
   let legacy := cast start (.m (.cast 0 2))
-  isPrepared entered 2 && (objById entered 3).any (fun o => o.prepareSource == some 2) &&
+  let teamBoard := { prepared with
+    team := some (fun seat => seat / 2), sharedTurnOption := true
+    objs := prepared.objs.map fun o => if o.p.id == 1 then { o with p.ctrl := 1 } else o }
+  let teammate := cast
+    { start with cc.c.ps.s.g := teamBoard, cc.c.pools := [{}, { c := 1 }, {}, {}] }
+    (.castC 2 0 0 [])
+  teammate.cc.c.ps.s.stack == [(3, 0)] &&
+    (objById teammate.cc.c.ps.s.g 3).any (fun o => o.p.ctrl == 1) &&
+    isPrepared entered 2 && (objById entered 3).any (fun o => o.prepareSource == some 2) &&
     isPrepared legacy.cc.c.ps.s.g 1 && legacy.cc.c.ps.s.stack.isEmpty &&
     isPrepared unpaid.cc.c.ps.s.g 1 && unpaid.cc.c.ps.s.stack.isEmpty &&
     paid.cc.c.ps.s.stack == [(3, 0)] && !isPrepared paid.cc.c.ps.s.g 1 &&

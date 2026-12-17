@@ -56,10 +56,11 @@ card's face does not change either. -/
 def castIdentity (g : Game) (i : Nat) : Option (Zone × Nat) :=
   (objById g i).map (fun o => (o.zone, holderOf o))
 
-def castPlFromZone (g : Game) (holder i : Nat) (id : Option (Zone × Nat)) : Nat :=
+def castPlFromZone (g : Game) (holder i : Nat) (id : Option (Zone × Nat))
+    (prepared : Nat → Bool := fun _ => false) : Nat :=
   match id with
   | some (.exile, _) =>
-    let permitted := fun pl => (lastFor g pl i && laterOK g i) || adventureFor g pl i
+    let permitted := fun pl => (lastFor g pl i && laterOK g i) || adventureFor g pl i || prepared pl
     if permitted holder then holder
     else ((mates g holder).find? (fun pl => seatAllowed g holder pl && permitted pl)).getD holder
   | some (_, owner) => if seatAllowed g holder owner then owner else holder
@@ -70,7 +71,9 @@ the priority holder, and a Giant cast can use a teammate entitled to the card. -
 def castPl (g : Game) (holder i : Nat) : Nat :=
   match g.fcast.find? (fun f => f.2.1 == i) with
   | some f => f.1
-  | none => if teamTurns g then castPlFromZone g holder i (castIdentity g i) else holder
+  | none => if teamTurns g then
+      castPlFromZone g holder i (castIdentity g i) (fun player => preparedFor g player i)
+    else holder
 
 def zeroCost : Cost := { colored := {}, generic := 0 }
 

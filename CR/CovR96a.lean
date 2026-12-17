@@ -113,6 +113,48 @@ theorem cast_faceIn (s : FC) (j k pl : Nat) (o : GO) (h : findHand s.cc.c.ps.s.g
     findCast (faceIn s j k).cc.c.ps.s.g pl j = some (o.showAlt k) := by
   unfold findCast; rw [hand_faceIn s j k pl o h]
 
+private theorem preparedFor_faceIn (s : FC) (j k player : Nat) :
+    preparedFor (faceIn s j k).cc.c.ps.s.g player j = preparedFor s.cc.c.ps.s.g player j := by
+  let g := s.cc.c.ps.s.g
+  let selected := (faceIn s j k).cc.c.ps.s.g
+  have battlefield (id : Nat) : findBf selected id = findBf g id := by
+    unfold findBf
+    change ((g.objs.map (faceH j k)).find? (fun o => o.p.id == id && onBf o)) = _
+    rw [List.find?_map]
+    have same : ((fun o : GO => o.p.id == id && onBf o) ∘ faceH j k) =
+        (fun o : GO => o.p.id == id && onBf o) := by
+      funext o
+      have kept := faceH_kept j k o
+      simp [Function.comp, onBf, kept.1, kept.2.1]
+    rw [same]
+    cases found : g.objs.find? (fun o => o.p.id == id && onBf o) with
+    | none => rfl
+    | some o =>
+      have zone : o.zone = .battlefield := by
+        have fields := List.find?_some found
+        simp only [Bool.and_eq_true, onBf, beq_iff_eq] at fields
+        exact fields.2
+      simp [faceH, faceZ, zone]
+  have source (o : GO) : (faceH j k o).prepareSource = o.prepareSource := by
+    unfold faceH
+    split
+    · unfold GO.showAlt
+      split
+      · rfl
+      · cases h : o.nrm <;> simp [GO.prepareSource, nrmP, h, wear]
+    · rfl
+  unfold preparedFor objById
+  change (((g.objs.map (faceH j k)).find? (fun o => o.p.id == j)).bind
+      (PrepareOne.controllerOf selected) == some player) = _
+  rw [List.find?_map]
+  have same : ((fun o : GO => o.p.id == j) ∘ faceH j k) = (fun o : GO => o.p.id == j) := by
+    funext o
+    simp [Function.comp, (faceH_kept j k o).1]
+  rw [same]
+  cases g.objs.find? (fun o => o.p.id == j) <;>
+    simp [PrepareOne.controllerOf, PrepareOne.preparedPermanent, PrepareOne.sourceOf,
+      source, battlefield, g]
+
 /-- Selecting a face keeps the caster: only the zone, holder, and cast
 permissions participate in caster selection. -/
 theorem castPl_faceIn (s : FC) (j k : Nat) :
@@ -133,8 +175,12 @@ theorem castPl_faceIn (s : FC) (j k : Nat) :
     | some o =>
       have kept := faceH_kept j k o
       simp [kept.2.1, holderOf, kept.2.2.2.1, kept.2.2.2.2]
+  have permissions :
+      (fun player => preparedFor (faceIn s j k).cc.c.ps.s.g player j) =
+        (fun player => preparedFor s.cc.c.ps.s.g player j) :=
+    funext (preparedFor_faceIn s j k)
   unfold castPl
-  rw [identity]
+  rw [identity, permissions]
   rfl
 
 /-- THEOREM (709.3a / 712.8c / 716.3a / 719.3a / 721.3a, general form): only the chosen set of

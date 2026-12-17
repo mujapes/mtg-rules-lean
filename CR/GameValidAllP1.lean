@@ -521,29 +521,6 @@ any other step: nothing. R37: with a new timestamp and the face data (dnTf) -/
 def dnEnter (X : RCtx) (p : TurnPos) (g : Game) : Game :=
   if p.step = .untap then dnTf X (X.dnFlipL X.dnNow g) g else g
 
-def prepareSpellProfile (g : Game) (o : GO) : Option SB.Perm :=
-  let (layout, profile) := CR.CovW1_K11.insetNow g o
-  if layout == Lay.prepare then profile else none
-
-/-- 723.3c: check the objects recorded as phased out before the untap.
-Only those that returned and still have prepared can create a copy. -/
-def phasePrepare (returning : List (Nat × Bool)) (g : Game) : Game :=
-  returning.foldl (fun state entry => PrepareOne.ensureCopy prepareSpellProfile state entry.1) g
-
-theorem phasePrepare_frame {α : Type} (read : Game → α)
-    (append : ∀ (g : Game) (o : GO) (fresh : Nat),
-      read { g with objs := g.objs ++ [o], fresh } = read g)
-    (returning : List (Nat × Bool)) (g : Game) :
-    read (phasePrepare returning g) = read g := by
-  induction returning generalizing g with
-  | nil => rfl
-  | cons entry rest ih =>
-    change read (phasePrepare rest (PrepareOne.ensureCopy prepareSpellProfile g entry.1)) = read g
-    rw [ih]
-    rcases PrepareOne.ensureCopy_cases prepareSpellProfile g entry.1 with same | ⟨_, _, _, same⟩
-    · rw [same]
-    · rw [same, append]
-
 private theorem phasePrepare_one_ok (id : Nat) (c : CS) (h : Inv c)
     (h6 : Valid₆ c.ps.s) :
     let copied := setGame (PrepareOne.ensureCopy prepareSpellProfile c.ps.s.g id) c

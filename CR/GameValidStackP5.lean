@@ -175,8 +175,37 @@ theorem phApply_v6x (e) (s : WG) (h : V6x e s) : V6x e { s with g := phApply s.g
       exact tr _ _ (phOne_v6x e { s with g := { s.g with objs := acc.1, out := acc.2.1, evs := acc.2.2 } } r ha) rfl
   exact tr _ _ (key s.g.phq (s.g.objs, s.g.out, s.g.evs) h) rfl
 
+theorem phasePrepare_v6x (except : Option Nat) (returning : List (Nat × Bool))
+    (s : WG) (h : V6x except s) : V6x except { s with g := phasePrepare returning s.g } := by
+  induction returning generalizing s with
+  | nil => exact h
+  | cons entry rest ih =>
+    let effect := EffI.prepareCopy entry.1 prepareSpellProfile
+    let copied := { s with g := effect.run s.g }
+    have valid : V6x except copied :=
+      v6x_back except s copied (EffI.back effect s.g) (fun _ present _ _ => present) h
+    exact ih copied valid
+
+theorem preparedPhasing_v6x (except : Option Nat) (s : WG) (h : V6x except s) :
+    V6x except { s with g := preparedPhasing s.g } := by
+  have step (request : List Nat × Bool) (g : Game) (valid : V6x except { s with g }) :
+      V6x except { s with g := preparedPhasingStep g request } := by
+    let moved := phOne g request
+    let state := { g with objs := moved.objs, out := moved.out, evs := moved.evs }
+    have afterMove : V6x except { s with g := state } := phOne_v6x except { s with g } request valid
+    change V6x except { s with g := if request.2 then expirePrepareCopies state else phasePrepare g.out state }
+    split
+    · exact fun o member => afterMove o (List.mem_filter.mp member).1
+    · exact phasePrepare_v6x except g.out { s with g := state } afterMove
+  have fold (requests : List (List Nat × Bool)) (g : Game) (valid : V6x except { s with g }) :
+      V6x except { s with g := requests.foldl preparedPhasingStep g } := by
+    induction requests generalizing g with
+    | nil => exact valid
+    | cons request rest ih => exact ih _ (step request g valid)
+  exact fold s.g.phq s.g h
+
 theorem sxoRun_v6x (e) (s : WG) (h : V6x e s) : V6x e (sxoRun s) := by
-  refine sxoRun_pres (V6x e) (fun s h => tfApply_v6x e _ (phApply_v6x e { s with g := { s.g with sxo := [] } } h)) ?_ s h
+  refine sxoRun_pres (V6x e) (fun s h => tfApply_v6x e _ (preparedPhasing_v6x e { s with g := { s.g with sxo := [] } } h)) ?_ s h
   intro t q ht
   have hl := leave_v6x e t q.1 .exile (by decide) ht
   unfold sxoOne; split

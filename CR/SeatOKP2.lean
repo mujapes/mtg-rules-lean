@@ -215,8 +215,36 @@ theorem phApply_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (phApply g)
       · intro x hx; exact map_seats _ _ (keepF _ (fun o => ⟨by simp, by simp⟩)) ha x hx
   exact key g.phq (g.objs, g.out, g.evs) h
 
+theorem preparedPhasing_seats {n : Nat} (g : Game) (h : Seats n g) :
+    Seats n (preparedPhasing g) := by
+  have prepare (returning : List (Nat × Bool)) (state : Game) (valid : Seats n state) :
+      Seats n (phasePrepare returning state) := by
+    induction returning generalizing state with
+    | nil => exact valid
+    | cons entry rest ih =>
+      exact ih _ (EffI.run_seats (.prepareCopy entry.1 prepareSpellProfile) state trivial valid)
+  have step (request : List Nat × Bool) (state : Game) (valid : Seats n state) :
+      Seats n (preparedPhasingStep state request) := by
+    let moved := phOne state request
+    let phased := { state with objs := moved.objs, out := moved.out, evs := moved.evs }
+    have afterMove : Seats n phased := by
+      change Seats n moved
+      unfold moved phOne
+      split <;> intro x hx <;>
+        exact map_seats _ _ (keepF _ (fun o => ⟨by simp, by simp⟩)) valid x hx
+    change Seats n (if request.2 then expirePrepareCopies phased else phasePrepare state.out phased)
+    split
+    · exact fun x member => afterMove x (List.mem_filter.mp member).1
+    · exact prepare state.out phased afterMove
+  have fold (requests : List (List Nat × Bool)) (state : Game) (valid : Seats n state) :
+      Seats n (requests.foldl preparedPhasingStep state) := by
+    induction requests generalizing state with
+    | nil => exact valid
+    | cons request rest ih => exact ih _ (step request state valid)
+  exact fold g.phq g h
+
 theorem sxoRun_seats {n : Nat} (s : WG) (h : Seats n s.g) : Seats n (sxoRun s).g := by
-  refine sxoRun_pres (fun s => Seats n s.g) (fun s h => tfApply_seats _ (phApply_seats { s.g with sxo := [] } h)) ?_ s h
+  refine sxoRun_pres (fun s => Seats n s.g) (fun s h => tfApply_seats _ (preparedPhasing_seats { s.g with sxo := [] } h)) ?_ s h
   intro t q ht
   have hl := leaveStack_seats t q.1 .exile ht
   unfold sxoOne; split
