@@ -446,10 +446,20 @@ def sectorAbility (g : Game) (key : Nat × Nat) : Bool :=
     | none => (g.lki.reverse.find? (·.id == key.1)).any fun source =>
       source.kwp.any (·.1 == KwSector.kwSpaceSculptor)
 
+def sectorAbilityPending (g : Game) (s : WG) : Bool :=
+  s.stack.any (sectorAbility g) ||
+    s.pend.any (fun waiting => sectorAbility g waiting.ab && waitingAccepted s g waiting)
+
+/-- Other Grand Melee stacks may still carry a sculptor's ability. -/
+def concurrentSectorAbilityTag : Nat := 215
+
+def setConcurrentSectorAbility (g : Game) (retained : Bool) : Game :=
+  { g with ext := fun tag =>
+      if tag = concurrentSectorAbilityTag then (if retained then [[1]] else []) else g.ext tag }
+
 def prioritySectorRows (s : WG) : List (List Int) :=
   let layered := lay s.tyOf s.ty s.pt s.g
-  let retained := s.stack.any (sectorAbility layered) ||
-    s.pend.any (fun waiting => sectorAbility layered waiting.ab && waitingAccepted s layered waiting)
+  let retained := sectorAbilityPending layered s || !(s.g.ext concurrentSectorAbilityTag).isEmpty
   (KwSector.refreshSectors layered retained).ext KwSector.secTag
 
 /-- Refresh the priority window's pending-ability protection and
@@ -480,7 +490,7 @@ theorem prioritySectors_retain (s : WG)
     (syncSiegePending s).g.ext KwSector.secTag = s.g.ext KwSector.secTag := by
   rw [syncSiegePending_sector]
   dsimp only at noSculptor ability
-  simp only [prioritySectorRows, ability, Bool.true_or, KwSector.refreshSectors,
+  simp only [prioritySectorRows, sectorAbilityPending, ability, Bool.true_or, KwSector.refreshSectors,
     noSculptor, Bool.false_eq_true, ite_false, ite_true]
   rfl
 

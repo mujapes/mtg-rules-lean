@@ -297,8 +297,9 @@ private def gameInWindow (shared : Game) (window : StackWindow) : Game :=
     tlands := previous.tlands
     landSeats := previous.landSeats
     atkB := previous.atkB
-    ext := fun tag => if tag == concurrentBattleAttacksTag || tag == concurrentSiegeTriggersTag then
-      previous.ext tag else shared.ext tag }
+    ext := fun tag =>
+      if tag == concurrentBattleAttacksTag || tag == concurrentSiegeTriggersTag ||
+          tag == concurrentSectorAbilityTag then previous.ext tag else shared.ext tag }
 
 private def liveAbilityRecords (window : StackWindow) : List (Nat × (Nat × Nat) × List Tgt) :=
   let state := window.state.cc.c.ps.s
@@ -384,7 +385,7 @@ private def storeWindow (state : ConcurrentGame) (marker : Nat) (next : StackWin
   let live := current.fcast.map castPermissionKey
   let previous := state.game.fcast.map castPermissionKey
   let origins := (live.filter fun key => !previous.contains key).map fun key => (key, marker)
-  { game := setConcurrentSiegeTriggers current []
+  { game := setConcurrentSectorAbility (setConcurrentSiegeTriggers current []) false
     windows := state.windows.map fun window =>
       if window.marker.number == marker then next else
         { window with state.cc.c.ps.s.g.atkB := retainBattleAttacks current window.state.cc.c.ps.s.g.atkB }
@@ -403,9 +404,14 @@ private def loadWindow (state : ConcurrentGame) (window : StackWindow) : StackWi
     if onBf o && sbaTriggerSource o && otherWindows.any (fun other =>
       sbaHasLocalPendingTrigger { other.state.cc.c.ps.s with g := gameInWindow state.game other } o) then
       some o.p.id else none
+  let otherSectorAbility := otherWindows.any fun other =>
+    let s := other.state.cc.c.ps.s
+    let game := gameInWindow state.game other
+    sectorAbilityPending (lay s.tyOf s.ty s.pt game) s
+  let g := setConcurrentSiegeTriggers
+    (setOtherBattleAttacks window.state.cc.c.ps.s.g otherCombats) otherSources
   { window with
-    state.cc.c.ps.s.g := setConcurrentSiegeTriggers
-      (setOtherBattleAttacks window.state.cc.c.ps.s.g otherCombats) otherSources
+    state.cc.c.ps.s.g := setConcurrentSectorAbility g otherSectorAbility
     state.cc.c.pools := state.pools
     state.cc.c.snow := state.snow
     state.cc.c.ps.s.efresh := max state.nextAbilityEntry window.state.cc.c.ps.s.efresh
@@ -540,6 +546,31 @@ example :
       (protectedResult.windows.map (·.state.cc.c.ps.s.stack) == [[], [(9, 2)]]) &&
       (protectedResult.game.ext concurrentSiegeTriggersTag).isEmpty &&
       (findBf unprotectedResult.game 9).isNone
+
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let creature : SB.Perm :=
+    { id := 2, ctrl := 0, name := 10, tough := 2, damage := 0, dt := false,
+      legend := false, creatureOrBattle := true, ctype := 2 ^ SB.CT.creature }
+  let source := { creature with id := 9, ctrl := 4, kwp := [(KwSector.kwSpaceSculptor, 0)] }
+  let ext := fun tag => if tag == KwSector.secTag then [[2, 1]] else []
+  let game : Game :=
+    { objs := [{ zone := .battlefield, p := creature }], pls := List.replicate 5 player,
+      fresh := 10, lki := [source], ext }
+  let priority : PS := { s := { g := game }, active := 0, holder := 0, passes := 0 }
+  let window : StackWindow :=
+    { marker := ⟨1, 0, true, 0⟩
+      state := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps := priority, pools := [] } } } }
+  let other : StackWindow :=
+    { marker := ⟨2, 4, true, 0⟩
+      state := { window.state with cc.c.ps.s.stack := [(9, 1)] } }
+  let concurrent : ConcurrentGame := { game, windows := [window, other] }
+  let prepared := loadWindow concurrent window
+  let check (w : StackWindow) := siegePriorityWindow (fun _ => []) 5 0 w.state.cc.c.ps.s
+  let retained := check prepared
+  let cleared := check (loadWindow { concurrent with windows := [window] } window)
+  KwSector.sectorOf retained.g 2 == some 1 && (KwSector.sectorOf cleared.g 2).isNone &&
+    ((storeWindow concurrent 1 prepared).game.ext concurrentSectorAbilityTag).isEmpty
 
 /-- As in ward’s target address, a spell reference uses its object ID
 and an ability reference uses its specific announcement ID. -/
