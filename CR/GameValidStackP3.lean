@@ -544,14 +544,16 @@ the battlefield as the rows say (tapped, +1/+1 counters through the entry machin
 layer-2 row), and the rows that applied write back (ReplStack.outG) -/
 def leaveStack (s : WG) (t : Nat) (z : Zone) : WG :=
   { leaveRaw (lsS s t z) t (lsZ s t z) with
-    g := ReplStack.fin s.g (ReplStack.outZ s.g t (exZ s.g t z)).2 (leaveRaw (lsS s t z) t (lsZ s t z)).g }
+    g := ReplStack.finishLeave s.g t (exZ s.g t z) (ReplStack.outZ s.g t (exZ s.g t z)).2
+      (leaveRaw (lsS s t z) t (lsZ s t z)).g }
 
 /-- leaveStack is the move as written on the hooked game, then only the entry hooks and the extension store
 change -/
 theorem leaveStack_eq (s : WG) (t : Nat) (z : Zone) : ∃ e,
     leaveStack s t z = { leaveRaw (lsS s t z) t (lsZ s t z) with
       g := { (leaveRaw (lsS s t z) t (lsZ s t z)).g with ext := e } } := by
-  obtain ⟨e, he⟩ := ReplStack.fin_eq s.g (ReplStack.outZ s.g t (exZ s.g t z)).2 (leaveRaw (lsS s t z) t (lsZ s t z)).g
+  obtain ⟨e, he, _⟩ := ReplStack.finishLeave_extOnly s.g t (exZ s.g t z)
+    (ReplStack.outZ s.g t (exZ s.g t z)).2 (leaveRaw (lsS s t z) t (lsZ s t z)).g
   exact ⟨e, by unfold leaveStack; rw [he]⟩
 
 theorem lsZ_ne_stack (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) : lsZ s t z ≠ .stack :=
@@ -623,7 +625,30 @@ theorem leaveStack_norow (s : WG) (t : Nat) (z : Zone)
     leaveStack s t z = leaveRaw s t (exZ s.g t z) := by
   obtain ⟨h1, h2⟩ := ReplStack.outZ_none _ _ _ h intrinsic
   unfold leaveStack lsS lsZ; rw [h1, h2]; simp only [ReplStack.hookG_nil]
-  rw [ReplStack.fin_nil _ _ (by unfold leaveRaw; exact moveStackObj_hooks _ _ _)]
+  have idle := (ReplGame.idleReplacements s.g (.move t .stack (exZ s.g t z) {}) h intrinsic).2
+  rw [ReplStack.finishLeave_idle _ _ _ _ _ idle,
+    ReplStack.fin_nil _ _ (by unfold leaveRaw; exact moveStackObj_hooks _ _ _)]
+
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let card : GO :=
+    { zone := .stack, owner := 1, p :=
+      { id := 2, ctrl := 0, name := 19, tough := 0, damage := 0, dt := false,
+        legend := false, creatureOrBattle := false, ctype := 2 ^ SB.CT.artifact } }
+  let g : Game :=
+    { objs := [card], pls := [player, player], fresh := 3,
+      ext := fun tag => if tag == ReplGame.astrotoriumBackTag then [[2]] else [] }
+  let s : WG := { g, stack := [(2, 0)] }
+  let result := counterWG s 2
+  let blocked :=
+    { g with ext := fun tag =>
+      if tag == ReplGame.rTag then [[-1, 0, 19, 2, -1, Int.ofNat card.p.ctype, 11, 0, 0, -1, 0]]
+      else g.ext tag }
+  let fallback := leaveStack { s with g := blocked } 2 .battlefield
+  result.stack.isEmpty && (objById result.g 3).any (fun found => found.zone == .command) &&
+    result.g.ext ReplGame.attractionJunkyardTag == [[1, 3]] &&
+    ((leaveStack s 2 .command).g.ext ReplGame.attractionJunkyardTag).isEmpty &&
+    fallback.g.ext ReplGame.attractionJunkyardTag == [[1, 3]]
 
 theorem counter_inv (s : WG) (t : Nat) (h12 : Valid12 s.g) (hw : WinOK s) :
     Valid12 (counterWG s t).g ∧ WinOK (counterWG s t) :=

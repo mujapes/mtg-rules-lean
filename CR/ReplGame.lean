@@ -1089,19 +1089,6 @@ theorem withPreparedEntries_single (g : Game) (effect : EffI) (id : Nat)
   rw [lookL_run, arrived]
   rfl
 
-def markJunkyardArrival (old start : Nat) (g : Game) : Game :=
-  match (g.evs.drop start).findSome? (fun
-      | Event.zone id next _ .command => if id == old then some next else none
-      | _ => none) with
-  | none => g
-  | some next =>
-    match objById g next with
-    | none => g
-    | some card =>
-      if card.zone != .command then g else
-        { g with ext := fun tag => if tag == attractionJunkyardTag then
-            g.ext tag ++ [[Int.ofNat card.owner, Int.ofNat next]] else g.ext tag }
-
 theorem markJunkyardArrival_book (old start : Nat) : BookOnly (markJunkyardArrival old start) := by
   intro g
   unfold markJunkyardArrival
@@ -1110,18 +1097,6 @@ theorem markJunkyardArrival_book (old start : Nat) : BookOnly (markJunkyardArriv
   · split
     · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
     · split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
-
-theorem markJunkyardArrival_extOnly (old start : Nat) (g : Game) :
-    ∃ ext, markJunkyardArrival old start g = { g with ext } ∧
-      ∀ tag ≠ attractionJunkyardTag, ext tag = g.ext tag := by
-  unfold markJunkyardArrival
-  split
-  · exact ⟨g.ext, rfl, fun _ _ => rfl⟩
-  · split
-    · exact ⟨g.ext, rfl, fun _ _ => rfl⟩
-    · split
-      · exact ⟨g.ext, rfl, fun _ _ => rfl⟩
-      · exact ⟨_, rfl, fun tag other => by simp [other]⟩
 
 def attractionJunkyard (owner : Nat) (g : Game) : List Nat :=
   (g.ext attractionJunkyardTag).filterMap fun

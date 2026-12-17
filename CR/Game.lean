@@ -4044,6 +4044,31 @@ def costProhibited (g : Game) (e : REv) : Bool :=
   | .prohibited => true
   | _ => false
 
+def markJunkyardArrival (old start : Nat) (g : Game) : Game :=
+  match (g.evs.drop start).findSome? (fun
+      | Event.zone id next _ .command => if id == old then some next else none
+      | _ => none) with
+  | none => g
+  | some next =>
+    match objById g next with
+    | none => g
+    | some card =>
+      if card.zone != .command then g else
+        { g with ext := fun tag => if tag == attractionJunkyardTag then
+            g.ext tag ++ [[Int.ofNat card.owner, Int.ofNat next]] else g.ext tag }
+
+theorem markJunkyardArrival_extOnly (old start : Nat) (g : Game) :
+    ∃ ext, markJunkyardArrival old start g = { g with ext } ∧
+      ∀ tag ≠ attractionJunkyardTag, ext tag = g.ext tag := by
+  unfold markJunkyardArrival
+  split
+  · exact ⟨g.ext, rfl, fun _ _ => rfl⟩
+  · split
+    · exact ⟨g.ext, rfl, fun _ _ => rfl⟩
+    · split
+      · exact ⟨g.ext, rfl, fun _ _ => rfl⟩
+      · exact ⟨_, rfl, fun tag other => by simp [other]⟩
+
 end CR.ReplGame
 
 namespace CR.Gm

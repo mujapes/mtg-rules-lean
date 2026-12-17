@@ -48,7 +48,11 @@ theorem only_on_stack (s : WG) (t : Nat) (z : Zone)
     exact absurd (List.find?_eq_none.1 h o ho) (by simpa using hq)
   obtain ⟨h1, h2⟩ := ReplStack.out_absent s.g t (exZ s.g t z) ha
   unfold leaveStack lsS lsZ; rw [h1, h2]; simp only [ReplStack.hookG_nil]
-  rw [ReplStack.fin_nil _ _ (by unfold leaveRaw; exact moveStackObj_hooks _ _ _)]
+  have unmoved : (leaveRaw s t (exZ s.g t z)).g.evs = s.g.evs := by
+    unfold leaveRaw moveStackObj
+    simp [h]
+  rw [ReplStack.finishLeave_no_move _ _ _ _ _ unmoved,
+    ReplStack.fin_nil _ _ (by unfold leaveRaw; exact moveStackObj_hooks _ _ _)]
   unfold leaveRaw moveStackObj; simp only; rw [h]
 
 /-- THEOREM (118.9b): with no alternative cost chosen (and no additional cost), the spell costs its mana cost -/

@@ -14,6 +14,13 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.
 /-- the variant structure of a game: teams, shared life/poison, emperors -/
 def _root_.CR.Gm.Game.tk (g : Game) : Option (Nat → Nat) × Bool × Option (Nat → Nat) := (g.team, g.tshare, g.emp)
 
+theorem finishLeave_tk (before : Game) (spell : Nat) (destination : Zone)
+    (m : ReplOne.EntM) (after : Game) :
+    (ReplStack.finishLeave before spell destination m after).tk = after.tk := by
+  obtain ⟨_, shape, _⟩ := ReplStack.finishLeave_extOnly before spell destination m after
+  rw [shape]
+  rfl
+
 theorem tk_with {g : Game} : g.tk = (g.team, g.tshare, g.emp) := rfl
 
 theorem prim_tk (src : Nat) (g : Game) (p : Prim) : Game.tk (prim src g p) = Game.tk g := by
@@ -241,7 +248,7 @@ theorem dropC_tk (c : CS) : (dropC c).ps.s.g.tk = c.ps.s.g.tk := by
 
 syntax "gtk" : tactic
 macro_rules | `(tactic| gtk) => `(tactic| first | rfl | (split <;> gtk) |
-  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack, GameValidStack.leaveRaw, GameValidStack.lsS, ReplStack.fin, ReplStack.hookG, ReplStack.outG,
+  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack, GameValidStack.leaveRaw, GameValidStack.lsS, finishLeave_tk, ReplStack.fin, ReplStack.hookG, ReplStack.outG,
     moveStackObj, counterWG, attachT, attachG_tk, attachPG_tk, runPrims_tk, moveFirst_tk, moveBf_tk, setTap_tk,
     putOnto_tk, step_tk, tapAll_tk, sacAll_tk, retAll_tk, exGy_tk, exileCastCosts_tk, TMove.apply, editG, setGame, damageStep, enter, untapStepG, cleanupG, drawG, damageStepR_tk, discG_tk, discTeamG_tk] <;> gtk))
 

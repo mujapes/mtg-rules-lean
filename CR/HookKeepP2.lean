@@ -32,12 +32,19 @@ theorem outG_ext23 (g : Game) (t : Nat) (z : Zone) : (ReplStack.outG g t z).ext 
 theorem leaveStack_hk (s : WG) (t : Nat) (z : Zone) : WK s (leaveStack s t z) := by
   have h1 := moveStackObj_hk (lsS s t z).g t (lsZ s t z)
   have h0 : (lsS s t z).g.ext 23 = s.g.ext 23 := outG_ext23 _ _ _
-  unfold leaveStack ReplStack.fin; split
-  · refine ⟨h1.1, h1.2.1, ?_⟩
-    show s.g.ext 23 <+: (ReplGame.ctlRow s.g.fresh ((ReplStack.outZ s.g t (exZ s.g t z)).2.ctl - 1) (leaveRaw (lsS s t z) t (lsZ s t z)).g).ext 23
+  unfold leaveStack
+  obtain ⟨rows, shape, preserved⟩ := ReplStack.finishLeave_extOnly s.g t (exZ s.g t z)
+    (ReplStack.outZ s.g t (exZ s.g t z)).2 (leaveRaw (lsS s t z) t (lsZ s t z)).g
+  rw [shape]
+  refine ⟨h1.1, h1.2.1, ?_⟩
+  show s.g.ext 23 <+: rows 23
+  rw [preserved 23 (by decide)]
+  unfold ReplStack.fin
+  split
+  · show s.g.ext 23 <+: (ReplGame.ctlRow s.g.fresh ((ReplStack.outZ s.g t (exZ s.g t z)).2.ctl - 1) (leaveRaw (lsS s t z) t (lsZ s t z)).g).ext 23
     unfold ReplGame.ctlRow; simp only [show (23 : Nat) ≠ lsTag by decide, ite_false]
     rw [← h0]; exact h1.2.2
-  · exact ⟨h1.1, h1.2.1, h0 ▸ h1.2.2⟩
+  · exact h0 ▸ h1.2.2
 
 theorem counterWG_hk (s : WG) (t : Nat) : WK s (counterWG s t) := by
   unfold counterWG; split

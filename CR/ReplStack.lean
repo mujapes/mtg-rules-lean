@@ -116,6 +116,66 @@ theorem fin_eq (g0 : Game) (m : EntM) (g : Game) : ∃ e, fin g0 m g = { g with 
   · exact ⟨_, rfl⟩
   · exact ⟨_, rfl⟩
 
+private def stackJunkyardCard (before : Game) (spell : Nat) (destination : Zone) : Option Nat :=
+  if battlefieldEntryProhibited before spell destination then
+    attractionJunkyardMove (writeMoveRows before spell destination) (.move spell .stack .graveyard {})
+  else attractionJunkyardMove before (.move spell .stack destination {})
+
+/-- Complete a stack move and record a junkyard arrival only if the
+intrinsic Attraction rule supplied the successful command destination. -/
+def finishLeave (before : Game) (spell : Nat) (destination : Zone) (m : EntM) (after : Game) : Game :=
+  let moved := fin before m after
+  match stackJunkyardCard before spell destination with
+  | some card => markJunkyardArrival card before.evs.length moved
+  | none => moved
+
+theorem finishLeave_extOnly (before : Game) (spell : Nat) (destination : Zone) (m : EntM)
+    (after : Game) : ∃ ext, finishLeave before spell destination m after = { after with ext } ∧
+      ∀ tag ≠ attractionJunkyardTag, ext tag = (fin before m after).ext tag := by
+  obtain ⟨base, shape⟩ := fin_eq before m after
+  cases found : stackJunkyardCard before spell destination with
+  | none => exact ⟨base, by simpa [finishLeave, found] using shape, fun tag _ => by rw [shape]⟩
+  | some card =>
+    obtain ⟨ext, changed, preserved⟩ :=
+      markJunkyardArrival_extOnly card before.evs.length (fin before m after)
+    refine ⟨ext, ?_, preserved⟩
+    simp only [finishLeave, found]
+    rw [changed, shape]
+
+@[simp] theorem finishLeave_ctleffs (before : Game) (spell : Nat) (destination : Zone)
+    (m : EntM) (after : Game) :
+    (finishLeave before spell destination m after).ctleffs = after.ctleffs := by
+  obtain ⟨_, shape, _⟩ := finishLeave_extOnly before spell destination m after
+  rw [shape]
+
+@[simp] theorem finishLeave_outside (before : Game) (spell : Nat) (destination : Zone)
+    (m : EntM) (after : Game) :
+    (finishLeave before spell destination m after).outside = after.outside := by
+  obtain ⟨_, shape, _⟩ := finishLeave_extOnly before spell destination m after
+  rw [shape]
+
+@[simp] theorem finishLeave_fcast (before : Game) (spell : Nat) (destination : Zone)
+    (m : EntM) (after : Game) :
+    (finishLeave before spell destination m after).fcast = after.fcast := by
+  obtain ⟨_, shape, _⟩ := finishLeave_extOnly before spell destination m after
+  rw [shape]
+
+theorem finishLeave_idle (before : Game) (spell : Nat) (destination : Zone) (m : EntM)
+    (after : Game) (idle : traceG before (.move spell .stack destination {}) = []) :
+    finishLeave before spell destination m after = fin before m after := by
+  have allowed : costProhibited before (.move spell .stack destination {}) = false := by
+    unfold costProhibited costEvent
+    rw [idle]
+    cases replG before (.move spell .stack destination {}) <;> rfl
+  simp [finishLeave, stackJunkyardCard, attractionJunkyardMove, idle, battlefieldEntryProhibited, allowed]
+
+theorem finishLeave_no_move (before : Game) (spell : Nat) (destination : Zone) (m : EntM)
+    (after : Game) (noMove : after.evs = before.evs) :
+    finishLeave before spell destination m after = fin before m after := by
+  have log : (fin before m after).evs = before.evs := by unfold fin; split <;> exact noMove
+  cases found : stackJunkyardCard before spell destination <;>
+    simp [finishLeave, found, markJunkyardArrival, log]
+
 @[simp] theorem hookG_nil (g : Game) (t : Nat) : hookG g t {} = g := by
   unfold hookG; cases g; simp only [Game.mk.injEq, true_and, and_true]; funext k; simp
 
