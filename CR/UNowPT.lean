@@ -419,6 +419,13 @@ def pBase (base : Nat → Int × Int) (g : Game) (v : M CV) : M PV := fun j => (
 def uAll (tb : Nat → TyV) (base : Nat → Int × Int) (ptab : Nat → List PAb) (g : Game) (o : GO) : M PV :=
   uPT (objIds g) (pRows ptab g) (pBase base g (uNow tb g o))
 
+/-- 604.7: changing the last-known object records leaves the live layer
+pass unchanged, including the static power and toughness rows. -/
+theorem uAll_ignores_lki (tb : Nat → TyV) (base : Nat → Int × Int)
+    (ptab : Nat → List PAb) (g : Game) (o : GO) (last : List SB.Perm) :
+    uAll tb base ptab { g with lki := last } o = uAll tb base ptab g o := by
+  rfl
+
 def stationOffBattlefield (g : Game) (o : GO) : Bool :=
   !onBf o && (stationForms g).any (fun form => form.name == (l1k g o).name)
 

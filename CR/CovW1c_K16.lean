@@ -78,6 +78,16 @@ theorem protNow_exists (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hp : 
     · rw [if_neg (by simpa using hna)]; exact hpick
   · rw [if_neg (by simpa using hna)]; exact hpick
 
+/-- 310.9: an unattacked battle with an eligible player has a single
+protector in the live combat reader, and that player is eligible. -/
+theorem eligible_protector (g : Game) (prot : Nat → Option Nat) (battle candidate : Nat)
+    (seated : candidate < g.pls.length) (allowed : protOK g battle candidate = true)
+    (unattacked : (allAttackedBattleIds g).contains battle = false) :
+    ∃ player, defOf g prot (.battle battle) = some player ∧ protOK g battle player = true := by
+  obtain ⟨player, found⟩ := Option.isSome_iff_exists.mp
+    (protNow_exists g prot battle candidate seated allowed unattacked)
+  exact ⟨player, found, protNow_ok g prot battle player found⟩
+
 /-- SCHEMA (310.12a, 704.5y): the protector of a Siege is an opponent of its controller, in the game -/
 theorem siege_opponent (g : Game) (prot : Nat → Option Nat) (b p : Nat) (q : SB.Perm)
     (hq : permOf g b = some q) (hs : q.siege = true) (h : protNow g prot b = some p) :

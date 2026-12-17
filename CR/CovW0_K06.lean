@@ -20,4 +20,15 @@ theorem prim_off_bf (src : Nat) (g : Game) (p : Prim) (o : GO) (ho : o ∈ g.obj
     | (simp only [cdmRec, setLife]; exact ho)
     | (simp only [setLife]; exact ho)
     | exact ho
+/-- 403.2: an instruction composed entirely of ordinary primitives
+preserves every object outside the battlefield. -/
+theorem prims_off_bf (src : Nat) (g : Game) (ps : List Prim) (o : GO)
+    (present : o ∈ g.objs) (outside : o.zone ≠ .battlefield) :
+    o ∈ ((EffI.prims src ps).run g).objs := by
+  change o ∈ (runPrims src g ps).objs
+  induction ps generalizing g with
+  | nil => exact present
+  | cons p rest ih =>
+    exact ih (prim src g p) (prim_off_bf src g p o present outside)
+
 end CR.CovW0_K06
