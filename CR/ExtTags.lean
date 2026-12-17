@@ -120,6 +120,8 @@ def tags : List Nat := [
   CR.Gm.concurrentBattleAttacksTag,
   CR.Gm.concurrentSiegeTriggersTag,
   CR.Gm.adventurePlayTag,
+  CR.GameValidStack.reboundConfigTag,
+  CR.GameValidStack.reboundReceiptTag,
   CR.Gm.concurrentSectorAbilityTag,
   CR.GameValidAll.fusedResolutionTag,
   CR.GameValidAll.fusedTargetTag,

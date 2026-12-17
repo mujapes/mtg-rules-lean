@@ -132,7 +132,8 @@ theorem effF_hk (tbl dest) (hT : ∀ y, HKD (tbl y).1) (x) (s : WG) : WK s (effF
       obtain ⟨_, _, _, frame⟩ := resolveSpellExit_frame s.g post x.1 (dest x.1)
       rw [frame]
       simp only [WK, HK, destination, resolveSpellMove,
-        if_neg (show KwSneak.sneakTgtTag ≠ adventurePlayTag by decide)]
+        if_neg (show KwSneak.sneakTgtTag ≠ adventurePlayTag by decide),
+        if_neg (show KwSneak.sneakTgtTag ≠ reboundReceiptTag by decide)]
       exact ⟨rfl, rfl, List.prefix_refl _⟩
     exact ((effCC_hk tbl hT x s).trans (sxoRun_hk _)).trans
       ((leaveStack_hk post x.1 destination).trans keep)

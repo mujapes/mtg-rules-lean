@@ -597,6 +597,22 @@ private theorem adventure_not_omen (g : Game) (spell : Nat)
   have layout : resolvingInset g spell = some Lay.adventure := beq_iff_eq.mp adventure
   simp [resolvingOmen, layout, Lay.adventure, Lay.omen]
 
+@[simp] def reboundConfigTag : Nat := 224
+@[simp] def reboundReceiptTag : Nat := 225
+
+/-- 702.88a: check the actual source zone of the spell instance and
+the live rebound ability it has on the stack. -/
+def reboundApplies (g : Game) (spell : Nat) (destination : Zone) : Bool :=
+  destination == .graveyard && !(g.ext reboundConfigTag).isEmpty &&
+    !resolvingAdventure g spell && !resolvingOmen g spell && !spellUsesFaceDownProfile g spell &&
+    (objById g spell).any (fun o => o.zone == .stack && o.owner == o.p.ctrl && !o.copy && !o.token &&
+      (kwP6 g o).any (fun ability => (g.ext reboundConfigTag).any fun
+        | [flag, _] => flag == Int.ofNat ability.1
+        | _ => false)) &&
+    g.evs.any (fun
+      | .zone _ id .hand .stack => id == spell
+      | _ => false)
+
 /-- A face-down spell resolves as a permanent. An Adventure goes into
 exile and an Omen goes into its owner's library. The moves still go
 through replacement effects. -/
@@ -604,7 +620,16 @@ def spellResolutionZone (g : Game) (spell : Nat) (destination : Zone) : Zone :=
   if spellUsesFaceDownProfile g spell then .battlefield
   else if destination == .graveyard && resolvingAdventure g spell then .exile
   else if destination == .graveyard && resolvingOmen g spell then .library
+  else if reboundApplies g spell destination then .exile
   else safeZ destination
+
+theorem spellResolutionZone_rebound (g : Game) (spell : Nat) (destination : Zone)
+    (eligible : reboundApplies g spell destination = true) :
+    spellResolutionZone g spell destination = .exile := by
+  have faces := eligible
+  simp only [reboundApplies, Bool.and_eq_true, Bool.not_eq_true'] at faces
+  obtain ⟨⟨⟨⟨⟨⟨_, _⟩, adventure⟩, omen⟩, up⟩, _⟩, _⟩ := faces
+  simp [spellResolutionZone, adventure, omen, up, eligible]
 
 theorem spellResolutionZone_ne_stack (g : Game) (spell : Nat) (destination : Zone) :
     spellResolutionZone g spell destination ≠ .stack := by
@@ -615,7 +640,9 @@ theorem spellResolutionZone_ne_stack (g : Game) (spell : Nat) (destination : Zon
     · decide
     · split
       · decide
-      · exact safeZ_ne _
+      · split
+        · decide
+        · exact safeZ_ne _
 
 theorem spellResolutionZone_ne_outside (g : Game) (spell : Nat) (destination : Zone) :
     spellResolutionZone g spell destination ≠ .outside := by
@@ -626,14 +653,13 @@ theorem spellResolutionZone_ne_outside (g : Game) (spell : Nat) (destination : Z
     · decide
     · split
       · decide
-      · exact safeZ_out _
+      · split
+        · decide
+        · exact safeZ_out _
 
 theorem spellResolutionZone_battlefield (g : Game) (spell : Nat) :
     spellResolutionZone g spell .battlefield = .battlefield := by
-  unfold spellResolutionZone
-  split
-  · rfl
-  · rfl
+  simp [spellResolutionZone, reboundApplies, safeZ]
 
 /-- Grant play permission only when this resolution's own stack exit
 actually exiles the original card. A copy receives no permission. -/
@@ -673,10 +699,37 @@ theorem omenResolutionShuffle_event (before leaving g : Game) (spell : Nat) (sou
     · rfl
   · rfl
 
+/-- Record the exiled identity and the event boundary at the end of
+the successful resolution. A redirected or prevented move has no receipt. -/
+def reboundExitRows (before leaving after : Game) (spell : Nat) (destination : Zone) : List (List Int) :=
+  if reboundApplies before spell destination then
+    let arrival := (after.evs.drop leaving.evs.length).findSome? fun
+      | .zone old entered .stack .exile => if old == spell then some entered else none
+      | _ => none
+    match objById leaving spell, arrival with
+    | some source, some entered =>
+      [Int.ofNat source.p.ctrl, Int.ofNat entered, Int.ofNat after.evs.length] ::
+        after.ext reboundReceiptTag
+    | _, _ => after.ext reboundReceiptTag
+  else after.ext reboundReceiptTag
+
+theorem reboundExitRows_arrived (before leaving after : Game) (spell entered : Nat)
+    (destination : Zone) (source : GO)
+    (eligible : reboundApplies before spell destination = true)
+    (found : objById leaving spell = some source)
+    (arrival : ((after.evs.drop leaving.evs.length).findSome? fun
+      | .zone old fresh .stack .exile => if old == spell then some fresh else none
+      | _ => none) = some entered) :
+    reboundExitRows before leaving after spell destination =
+      [Int.ofNat source.p.ctrl, Int.ofNat entered, Int.ofNat after.evs.length] ::
+        after.ext reboundReceiptTag := by
+  simp only [reboundExitRows, eligible, ite_true, found, arrival]
+
 def resolveSpellMove (before : Game) (s : WG) (spell : Nat) (destination : Zone) : WG :=
   let moved := leaveStack s spell (spellResolutionZone before spell destination)
   let ext := fun tag =>
     if tag = adventurePlayTag then adventureExitRows before s.g moved.g spell destination
+    else if tag = reboundReceiptTag then reboundExitRows before s.g moved.g spell destination
     else moved.g.ext tag
   { moved with g := { moved.g with ext } }
 
@@ -755,20 +808,33 @@ theorem resolveSpellExit_permission (before : Game) (s : WG) (spell : Nat) (sour
 
 theorem resolveSpellExit_other (before : Game) (s : WG) (spell : Nat) (destination : Zone)
     (ordinary : destination ≠ .graveyard ∨
-      resolvingAdventure before spell = false ∧ resolvingOmen before spell = false)
+      resolvingAdventure before spell = false ∧ resolvingOmen before spell = false ∧
+        reboundApplies before spell destination = false)
     (unprepared : destination ≠ .battlefield ∨ before.ext entersPreparedTag = []) :
     resolveSpellExit before s spell destination =
       leaveStack s spell (spellResolutionZone before spell destination) := by
   let moved := leaveStack s spell (spellResolutionZone before spell destination)
+  have noRebound : reboundApplies before spell destination = false := by
+    rcases ordinary with different | ordinary
+    · simp [reboundApplies, different]
+    · exact ordinary.2.2
   have extSame : (fun tag => if tag = adventurePlayTag then
-      adventureExitRows before s.g moved.g spell destination else moved.g.ext tag) = moved.g.ext := by
+      adventureExitRows before s.g moved.g spell destination
+      else if tag = reboundReceiptTag then reboundExitRows before s.g moved.g spell destination
+      else moved.g.ext tag) = moved.g.ext := by
     funext tag
     by_cases equal : tag = adventurePlayTag
     · subst tag
       rcases ordinary with different | noAdventure
       · simp [adventureExitRows, different]
       · simp [adventureExitRows, noAdventure.1]
-    · simp [equal]
+    · have unchanged : reboundExitRows before s.g moved.g spell destination = moved.g.ext reboundReceiptTag := by
+        simp [reboundExitRows, noRebound]
+      rw [if_neg equal, unchanged]
+      split
+      · rename_i same
+        rw [same]
+      · rfl
   change { moved with g := ((spellExitEffect before s.g spell destination).run
     { moved.g with ext := _ }) } = moved
   rw [extSame]
@@ -780,7 +846,7 @@ theorem resolveSpellExit_other (before : Game) (s : WG) (spell : Nat) (destinati
     · simp [intrinsicPrepareEntry, unregistered, EffI.run, runPrims]
   · rcases ordinary with different | ordinary
     · simp [omenResolutionShuffle, different, EffI.run, runPrims]
-    · simp [omenResolutionShuffle, ordinary.2, EffI.run, runPrims]
+    · simp [omenResolutionShuffle, ordinary.2.1, EffI.run, runPrims]
 
 def effF (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone) : (Nat × Nat) → WG → WG :=
   fun x s => let s' := sxoRun (effCC tbl x s)

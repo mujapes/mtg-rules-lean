@@ -2049,9 +2049,9 @@ rule	class	status	theorem	needs	note
 702.87b	none	open		BK/702.87-LevelUp	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 702.87c	behaviour	proved-guarded	ClassGame.levelBar_resolves; ClassGame.level_ignores_counters	BK/702.87-LevelUp	Class levels change through the Class level bar and are independent of level counters.
 702.88	heading	open			cited only in module header Rebound
-702.88a	behaviour	open		BK/702.88-Rebound	cited only in module header KwRecords8 | W2 open: rebound: exile instead of graveyard as it resolves (ext 11 exists for permissions) + upkeep trigger (W3)
+702.88a	behaviour	partial	GameValidStack.spellResolutionZone_rebound; GameValidStack.reboundExitRows_arrived; Rebound.reboundUpkeep_single; Rebound.offerReboundCast_exiled	BK/702.88-Rebound	A resolving spell with a registered live rebound ability can exile the original card if it was cast from its controller's hand. An actual exile records one offer at that player's next upkeep. A countered spell, a spell cast from exile, and an exit redirected away from exile do not create the offer. Choosing among competing self-replacements remains open.
 702.88b	behaviour	proved	CovW2_K22c.rebound_cast	BK/702.88-Rebound	cited only in module header CostCompose | W2: proved
-702.88c	behaviour	open		BK/702.88-Rebound	cited only in module header KwInstances | W2 open: as 702.88a
+702.88c	behaviour	proved-guarded	GameValidStack.reboundExitRows_arrived; Rebound.reboundUpkeep_single	BK/702.88-Rebound	The live keyword query checks for any registered rebound instance. A qualifying exit adds one receipt for the exiled card, so additional instances on that spell do not add upkeep triggers.
 702.89	heading	open			
 702.89a	behaviour	open		BK/702.89-UmbraArmor	cited only in module header UmbraRegen | W1 open: umbra armor: destroy replacement destroying the Aura instead: not in dRep (W6)
 702.89b	none	open			
