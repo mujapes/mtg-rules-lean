@@ -89,12 +89,19 @@ theorem effects_follow (base) (g : Game) (t : Nat) (o : GO)
   unfold tyD; rw [hs]
   exact fold_rekey t g.fresh o (entered g o) ho (by simp [entered, entS_id, entO_id]) g.teffs _ hfr
 
-/-- the printed-types side condition holds for any spell that is neither crewed (only permanents are)
-nor reconfigure-attached: reborn keeps the name and token types -/
-theorem start_entered (base) (g : Game) (o : GO) (hc : o.p.kw.testBit SB.Flag.eotCre = false) (ha : o.p.attached = none) (hcp : g.entCp o = 0) :
+/-- A spell with a single printed type line keeps it as it enters without
+a copy replacement. Spell-only crew and attachment conditions are excluded. -/
+theorem start_entered (base) (g : Game) (o : GO) (hc : o.p.kw.testBit SB.Flag.eotCre = false)
+    (ha : o.p.attached = none) (hcp : g.entCp o = 0) (printed : combinedSplitTypes base o = none) :
     start base (entered g o) = start base o := by
-  simp [entCopyZ_none _ _ _ _ hcp, start, entered, entS, entO, SB.Perm.reborn, SB.Perm.printed, SB.Perm.setF, SB.Perm.clrF, ha, hc, Nat.testBit_or]
-  intro h; simp [SB.Flag.sick, SB.Flag.eotCre] at h; exact absurd h (by decide)
+  have entry : combinedSplitTypes base (entered g o) = none := by
+    simp [combinedSplitTypes, show (entered g o).zone = Zone.battlefield from rfl]
+  simp only [start, entry, printed, Option.getD_none]
+  simp [entCopyZ_none _ _ _ _ hcp, printedTypes, entered, entS, entO,
+    SB.Perm.reborn, SB.Perm.printed, SB.Perm.setF, SB.Perm.clrF, ha, hc, Nat.testBit_or]
+  intro h
+  simp [SB.Flag.sick, SB.Flag.eotCre] at h
+  exact absurd h (by decide)
 
 /-- 400.7 kept: to any other zone (countered, or an instant/sorcery resolving) the effects stay on the
 old id: nothing follows -/
