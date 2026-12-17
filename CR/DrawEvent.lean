@@ -86,6 +86,35 @@ def drawnHandCard (g : Game) (player firstEvent id : Nat) : Option GO :=
     | _ => false
   if events.contains (drawEv player) && moved then findHand g player id else none
 
+/-- 702.94a: use the individual draw's event boundary to distinguish
+the first draw of this turn from another draw or a move into hand. -/
+def firstTurnDrawCard (g : Game) (player start id : Nat) : Option GO :=
+  let first := GameValidAll.turnEventStart g
+  if start < first || (((g.evs.take start).drop first).contains (drawEv player)) then none
+  else match g.evs.drop start with
+    | .zone _ arrived .library .hand :: drawn :: _ =>
+      if arrived == id && drawn == drawEv player then findHand g player id else none
+    | _ => none
+
+theorem firstTurnDrawCard_prior (g : Game) (player start id : Nat)
+    (prior : drawEv player ∈ (g.evs.take start).drop (GameValidAll.turnEventStart g)) :
+    firstTurnDrawCard g player start id = none := by
+  have drawn := List.contains_iff_mem.mpr prior
+  simp only [firstTurnDrawCard, drawn, Bool.or_true, ite_true]
+
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let card (id : Nat) : GO :=
+    { zone := .library, owner := 0, p :=
+      { id, ctrl := 0, name := id, tough := 2, damage := 0, dt := false,
+        legend := false, creatureOrBattle := true } }
+  let initial : Game := { objs := [card 1, card 2], pls := [player], fresh := 3 }
+  let once := (EffI.draw 0).run initial
+  let twice := (EffI.draw 0).run once
+  (firstTurnDrawCard once 0 0 3).isSome && (firstTurnDrawCard twice 0 0 4).isNone &&
+    (firstTurnDrawCard twice 0 once.evs.length 4).isNone &&
+    (firstTurnDrawCard ((EffI.move 1 .hand).run initial) 0 0 3).isNone
+
 /-- 121.6c: the follow-up applies only to the card drawn by the original
 instruction. If a replacement applies, perform the draw instruction
 through the normal replacement step without the follow-up. -/

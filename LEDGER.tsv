@@ -2070,8 +2070,8 @@ rule	class	status	theorem	needs	note
 702.93	heading	open			cited only in module header Undying
 702.93a	behaviour	proved	CovW3_K21.undying_iff	BK/702.93-Undying	cited only in module header KwKinds | W3: dies with no +1/+1 counters (LKI via look-back) -> return with +1/+1 counter (undying_iff, undying_eff)
 702.94	heading	open			cited only in module header Madness
-702.94a	behaviour	open		BK/702.94-Miracle	SWEEP: needs a cast-during-resolution permission with a cost: Game.fcast (608.2g) has no cost and Game.lcast is a lasting permission; miracle's "cast it by paying [cost]" while the trigger resolves needs fcast with a cost
-702.94b	behaviour	open		BK/702.94-Miracle	W3 open: as 702.94a (revealed until the ability leaves the stack: Game.rvl)
+702.94a	behaviour	partial	DrawEvent.firstTurnDrawCard_prior; GameValidAll.resolutionCastCostOf_handOffer; GameValidAll.handResolutionCast_missing	BK/702.94-Miracle	The draw reader matches the first real draw of the turn to the card that entered hand. The resolution cast path can offer a card still in that player's hand at a configured price and leave it there on decline. The automatic reveal choice and its linked trigger remain open.
+702.94b	behaviour	open		BK/702.94-Miracle	The public reveal still needs a lifetime tied to the card remaining in hand and its original Miracle trigger remaining pending or resolving.
 702.95	heading	open			cited only in module header Soulbond
 702.95a	behaviour	proved	CovW3_K21c.soulbond_self	BK/702.95-Soulbond	cited only in module header KwRecords9 | W3 open: soulbond pairing (a pair record lasting while both are creatures under your control): not written in W3 | W3: both soulbond triggers as one kw row (soulbond_self/_other) with the pairing effect (pair_made)
 702.95b	behaviour	proved	CovW3_K21c.pair_made	BK/702.95-Soulbond	cited only in module header KwActs | W3 open: as 702.95a | W3: paired = a live pair row (pairedWith)

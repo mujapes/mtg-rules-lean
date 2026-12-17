@@ -114,6 +114,33 @@ theorem declineMadnessCast_missing (g : Game) (player card : Nat) (missing : obj
     (declineMadnessCast player card).run g = g := by
   simp [declineMadnessCast, missing, EffI.run, runPrims]
 
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let card : GO :=
+    { zone := .hand, owner := 0, p :=
+      { id := 1, ctrl := 0, name := 1, tough := 2, damage := 0, dt := false,
+        legend := false, creatureOrBattle := true, ctype := 1 <<< SB.CT.creature } }
+  let price : Cost := { colored := { r := 1 }, generic := 1 }
+  let initial : Game := { pls := [player, player], objs := [card], fresh := 2 }
+  let offered := (offerHandResolutionCast 0 1 price).run initial
+  let wrongOwner := (offerHandResolutionCast 1 1 price).run initial
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := fun _ => { colored := { u := 4 }, generic := 0 }, sorc := fun _ => true,
+      ab := fun _ => [], mab := fun _ => [], main := false }
+  let priority : PS := { s := { g := offered }, active := 1, holder := 0, passes := 0 }
+  let start (mana : Mana) : FC :=
+    { pos := ⟨1, 1, .upkeep⟩, cc := { c := { pools := [mana, {}], ps := priority } } }
+  let run := lstep rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+    (fun _ => []) (fun _ _ => true) {} false
+  let cast := run (start { r := 1, c := 1 }) (.castC 1 0 0 [])
+  let unpaid := run (start { c := 2 }) (.castC 1 0 0 [])
+  let declined := run (start { r := 1, c := 1 }) (.m .pass)
+  let declineGame := declined.cc.c.ps.s.g
+  wrongOwner.fcast.isEmpty && (objById cast.cc.c.ps.s.g 2).any (·.zone == .stack) &&
+    (cast.cc.c.pools.getD 0 {}).total == 0 && waitF unpaid &&
+    (findHand declineGame 0 1).isSome && (resolutionCastCostOf declineGame 0 1).isNone
+
 private def madnessExample : Game :=
   let card : SB.Perm :=
     { id := 1, name := 1, ctrl := 0, tough := 0, damage := 0, dt := false, legend := false, kwp := [(260, 0), (260, 1)] }

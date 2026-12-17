@@ -509,13 +509,10 @@ private theorem readResolutionCastTerms_roundtrip (player card : Nat) (cost : Co
   obtain ⟨⟨⟩, _, _, ⟨⟩⟩ := cost
   simp [readResolutionCastTerms, resolutionCastCostRow, resolutionManaFields]
 
-/-- A resolving effect can offer an exiled card at a specified cost.
-The cost is scoped to the same immediate-cast permission as the timing exception. -/
-def offerResolutionCast (player card : Nat) (cost : Cost) (fallback : Option Zone)
-    (variableSymbols : Nat := 0) : EffI :=
+private def issuePricedResolutionCast (player card : Nat) (cost : Cost) (fallback : Option Zone)
+    (eligible : Game → Bool) (variableSymbols : Nat) : EffI :=
   .book (fun g =>
-    if liveP g player && (objById g card).any (fun o =>
-        o.zone == .exile && !o.p.nontrad) && !freeFor g player card then
+    if liveP g player && eligible g && !freeFor g player card then
       { g with
         fcast := g.fcast ++ [(player, card, fallback)]
         ext := fun tag => if tag = resolutionCastCostTag then
@@ -523,6 +520,19 @@ def offerResolutionCast (player card : Nat) (cost : Cost) (fallback : Option Zon
     else g) (fun g => by
       dsimp only
       split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+/-- A resolving effect can offer an exiled card at a specified cost.
+The cost is scoped to the same immediate-cast permission as the timing exception. -/
+def offerResolutionCast (player card : Nat) (cost : Cost) (fallback : Option Zone)
+    (variableSymbols : Nat := 0) : EffI :=
+  issuePricedResolutionCast player card cost fallback (fun g =>
+    (objById g card).any (fun o => o.zone == .exile && !o.p.nontrad)) variableSymbols
+
+/-- A resolving ability can offer a specific card in that player's own
+hand at its configured alternative cost. Declining leaves it in hand. -/
+def offerHandResolutionCast (player card : Nat) (cost : Cost) (variableSymbols : Nat := 0) : EffI :=
+  issuePricedResolutionCast player card cost none (fun g =>
+    (findHand g player card).any (fun o => !o.p.nontrad)) variableSymbols
 
 private def resolutionCastTermsOf (g : Game) (player card : Nat) : Option (Cost × Nat) :=
   if freeFor g player card then
@@ -542,10 +552,27 @@ theorem resolutionCastCostOf_offer (g : Game) (player card : Nat) (cost : Cost)
     let offered := (offerResolutionCast player card cost fallback variableSymbols).run g
     resolutionCastCostOf offered player card = some cost ∧
       resolutionCastVariableSymbols offered player card = variableSymbols := by
-  simp only [offerResolutionCast, EffI.run, live, eligible, available, Bool.not_false,
+  simp only [offerResolutionCast, issuePricedResolutionCast, EffI.run, live, eligible, available, Bool.not_false,
     Bool.and_self, ite_true]
   simp [resolutionCastCostOf, resolutionCastVariableSymbols, resolutionCastTermsOf,
     freeFor, List.any_append, readResolutionCastTerms_roundtrip]
+
+theorem resolutionCastCostOf_handOffer (g : Game) (player card : Nat) (cost : Cost)
+    (live : liveP g player = true)
+    (eligible : (findHand g player card).any (fun o => !o.p.nontrad) = true)
+    (available : freeFor g player card = false) (variableSymbols : Nat := 0) :
+    let offered := (offerHandResolutionCast player card cost variableSymbols).run g
+    resolutionCastCostOf offered player card = some cost ∧
+      resolutionCastVariableSymbols offered player card = variableSymbols := by
+  simp only [offerHandResolutionCast, issuePricedResolutionCast, EffI.run, live, eligible, available,
+    Bool.not_false, Bool.and_self, ite_true]
+  simp [resolutionCastCostOf, resolutionCastVariableSymbols, resolutionCastTermsOf,
+    freeFor, List.any_append, readResolutionCastTerms_roundtrip]
+
+theorem handResolutionCast_missing (g : Game) (player card : Nat) (cost : Cost)
+    (missing : findHand g player card = none) (variableSymbols : Nat := 0) :
+    (offerHandResolutionCast player card cost variableSymbols).run g = g := by
+  simp [offerHandResolutionCast, issuePricedResolutionCast, EffI.run, missing]
 
 @[simp] theorem resolutionCastCostOf_closed (g : Game) (player card : Nat) :
     resolutionCastCostOf (dropG g) player card = none := by
