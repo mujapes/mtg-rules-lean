@@ -5,6 +5,8 @@ import CR.Discover
 One general mechanism, used by every "you may cast it (without paying its mana cost)" effect:
 * the resolving effect records a permission `(player, object, fallback zone)` in Game.fcast
   (discover: `Discover.grantFree`, fallback = hand, 701.57a);
+* a resolving copy instruction creates its copy in the original card's zone and gives that
+  identity its own permission. Pending copies survive the state check between casting inputs;
 * core casting (Gm.cast) finds a card in the hand OR an object a permission names (`findCast`,
   any zone but the stack and the battlefield); for a permitted object priority (117.1a) and
   timing (307.1) are ignored (608.2g), everything else of 601.2 is the same: the castC input's

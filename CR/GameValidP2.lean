@@ -436,6 +436,9 @@ def emblemG (g : Game) (pl : Nat) : Game :=
 def drewG (g : Game) (pl : Nat) : Game :=
   { g with pls := g.pls.modify pl fun p => { p with drewEmpty := true } }
 
+/-- 108.2: an object represented by a card is neither a token, a copy, nor an emblem. -/
+def _root_.CR.CardWords.isCard (o : GO) : Bool := !o.token && !o.copy && !o.emblem
+
 /-- 707.12 / 709.3c: copy the card in its current zone under a fresh
 identity. The normal profile and each alternative profile remain distinct. -/
 def castableCardCopy (g : Game) (player : Nat) (source : GO) : GO :=
@@ -450,7 +453,7 @@ def castableCardCopy (g : Game) (player : Nat) (source : GO) : GO :=
 
 def offerFreeCardCopy (g : Game) (player source : Nat) : Option Game := do
   let original ← objById g source
-  if !original.token && !original.copy && !original.emblem && !original.p.nontrad && liveP g player &&
+  if CardWords.isCard original && !original.p.nontrad && liveP g player &&
       original.zone != .stack && original.zone != .battlefield &&
       original.zone != .phased && original.zone != .outside then
     some { g with

@@ -13,9 +13,6 @@ import CR.GameValidP2
 namespace CR.CardWords
 open CR.Gm CR.SB CR.GameValid
 
-/-- 108.2 + 108.2b + 114.5: an object is a card iff it is neither a token, a copy nor an emblem (GO.emblem, R17) -/
-def isCard (o : GO) : Bool := !o.token && !o.copy && !o.emblem
-
 inductive Kind | card | token | copy | emblem deriving DecidableEq
 
 /-- 109.1: the kind of an object (a token copy counts as a token, 111.1/707.10) -/
