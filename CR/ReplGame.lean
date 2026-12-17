@@ -1115,10 +1115,15 @@ theorem replacementDrawsAfter_run (remaining : EffI) (players : List Nat) (g : G
     change EffI.run (rest.foldr _ _) ((replT (.draw player)).run state) = _
     exact ih _
 
+private def objectProfileInRange (g : Game) (protector : Nat → Option Nat) (controller : Nat) (o : GO) : Bool :=
+  if o.zone == .battlefield then
+    let current := UNow.uNow g.tbase g o o.p.id
+    combatSeatInRange g controller current.ctrl ||
+      (current.ty.ctype.testBit SB.CT.battle && (protector o.p.id).any (combatSeatInRange g controller))
+  else combatSeatInRange g controller (holderOf o)
+
 private def primitiveObjectInRange (g : Game) (protector : Nat → Option Nat) (controller id : Nat) : Bool :=
-  (objById g id).any fun o =>
-    combatSeatInRange g controller o.p.ctrl ||
-      (o.p.hasType SB.CT.battle && (protector id).any (combatSeatInRange g controller))
+  (objById g id).any (objectProfileInRange g protector controller)
 
 /-- 801.10/801.13a: test the recipient of a primitive against the
 effect controller's range. A battle may also be reached through its protector. -/
@@ -1140,9 +1145,49 @@ def guardPrimitives (protector : Game → Nat → Option Nat) (controller source
     .seq (guardInstruction (fun g => primitiveRecipientInRange g (protector g) controller part) instruction)
       (guardPrimitives protector controller source keywordAware rest)
 
+/-- Select the first eligible card within range before running its move
+replacement. Keep the first-card instruction for its discard handling. -/
+def rangedFirst (protector : Game → Nat → Option Nat) (controller : Nat)
+    (query : GO → Bool) (destination : Zone) : EffI :=
+  .look (fun g =>
+    match evFirst (fun o => query o && objectProfileInRange g (protector g) controller o) destination g with
+    | some (.move id _ _ _) => id + 1
+    | _ => 0) fun
+      | 0 => .prims 0 []
+      | id + 1 => .first (fun o => o.p.id == id && query o) destination
+
+theorem rangedFirst_selects (protector : Game → Nat → Option Nat) (controller : Nat)
+    (query : GO → Bool) (destination : Zone) (g : Game) (id : Nat) (origin : Zone)
+    (selected : evFirst (fun o => query o && objectProfileInRange g (protector g) controller o) destination g =
+      some (.move id origin destination {})) :
+    (rangedFirst protector controller query destination).run g =
+      (EffI.first (fun o => o.p.id == id && query o) destination).run g := by
+  simp [rangedFirst, EffI.run, selected]
+
+/-- Apply the in-place part of a generic effect only to objects in range.
+The existing bookkeeping step still runs on the resulting game. -/
+def rangedObjectChange (protector : Game → Nat → Option Nat) (controller : Nat)
+    (changeObject : Game → GO → GO) (book : Game → Game)
+    (keeps : ∀ g, Kept (changeObject g)) (onlyBook : BookOnly book) : EffI :=
+  .gen (fun g o => if objectProfileInRange g (protector g) controller o then changeObject g o else o) book
+    (fun g o => by
+      dsimp only
+      split
+      · exact keeps g o
+      · exact ⟨rfl, rfl, rfl, rfl, rfl⟩) onlyBook
+
+theorem rangedObjectChange_keeps_outside (protector : Game → Nat → Option Nat) (controller : Nat)
+    (changeObject : Game → GO → GO) (book : Game → Game) (keeps : ∀ g, Kept (changeObject g))
+    (onlyBook : BookOnly book) (g : Game) (o : GO) (member : o ∈ g.objs)
+    (outside : objectProfileInRange g (protector g) controller o = false) :
+    o ∈ ((rangedObjectChange protector controller changeObject book keeps onlyBook).run g).objs :=
+  List.mem_map.mpr ⟨o, member, by simp [outside]⟩
+
 /-- Test explicit recipients as each instruction executes, including
 instructions selected by continuations and rewritten by replacements. -/
 def guardEffectRange (protector : Game → Nat → Option Nat) (controller : Nat) : EffI → EffI
+  | .first query destination => rangedFirst protector controller query destination
+  | .gen changeObject book keeps onlyBook => rangedObjectChange protector controller changeObject book keeps onlyBook
   | .prims source parts => guardPrimitives protector controller source false parts
   | .primsK source parts => guardPrimitives protector controller source true parts
   | effect@(.leave id _) | effect@(.move id _) | effect@(.tap id _) | effect@(.animate id)
@@ -1176,6 +1221,29 @@ def guardEffectRange (protector : Game → Nat → Option Nat) (controller : Nat
 controller's range. -/
 def rangedReplacement (protector : Game → Nat → Option Nat) (controller : Nat) (effect : EffI) : EffI :=
   guardEffectRange protector controller (replT (guardEffectRange protector controller effect))
+
+#guard
+  let seat : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let face : SB.Perm :=
+    { id := 1, name := 1, ctrl := 2, tough := 2, damage := 0, dt := false, legend := false,
+      creatureOrBattle := true, ctype := 2 ^ SB.CT.creature }
+  let far : GO := { zone := .battlefield, owner := 2, p := face }
+  let near : GO := { zone := .battlefield, owner := 1, p := { face with id := 2, ctrl := 1 } }
+  let before := withCombatRanges
+    { objs := [far, near], pls := List.replicate 4 seat, fresh := 3, ext := fun tag =>
+        if tag == rTag then [[-1, 0, 6, 2, zc .battlefield, zc .exile, 2, zc .hand, 0, -1, 0]] else [] }
+    (fun _ => some 1)
+  let effect := rangedReplacement (fun _ _ => none) 0 (.first (fun _ => true) .exile)
+  let after := effect.run before
+  let controlled := effect.run { before with ctleffs := [(1, 1, .game)] }
+  let change (o : GO) : GO := { o with p := { o.p with tapped := true } }
+  let tapAll := EffI.gen (fun _ => change) id (fun _ _ => ⟨rfl, rfl, rfl, rfl, rfl⟩) id_book
+  let tapped := (rangedReplacement (fun _ _ => none) 0 tapAll).run before
+  (findBf tapped 1).any (fun o => !o.p.tapped) && (findBf tapped 2).any (·.p.tapped) &&
+    (findBf after 1).isSome && (findBf after 2).isNone &&
+    (objById after 3).any (fun o => o.zone == .hand && o.owner == 1) &&
+    (findBf controlled 1).isNone && (findBf controlled 2).isSome &&
+    (objById controlled 3).any (fun o => o.zone == .exile && o.owner == 2)
 
 /-- the lowest tier among the rows applying to event e (none applies: 5, the tier of an ordinary replacement) -/
 def lowTier (g : Game) (e : REv) : Nat := ((cands (rows g) e).head?.map (·.tier)).getD 5

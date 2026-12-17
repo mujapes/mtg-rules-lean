@@ -178,8 +178,12 @@ theorem guardEffectRange_NG (P : Pm → Prop) (protector : Game → Nat → Opti
   | .draw _, h | .emblem _, h | .prepareCopy _ _, h | .offerCopy _ _, h | .bottom _ _, h | .arrange _ _ _ _ _, h | .fromOut _ _ _, h
   | .control _ _, h | .attachP _ _, h | .attach _ _, h | .putOnto _ _, h =>
     guardInstruction_NG P _ _ h
-  | .book _ _, h | .gen _ _ _ _, h | .lose _, h | .token _, h | .tokenOf _, h
-  | .first _ _, h | .delay _ _ _ _ _, h => h
+  | .book _ _, h | .lose _, h | .token _, h | .tokenOf _, h
+  | .delay _ _ _ _ _, h => h
+  | .gen _ _ _ _, h => h
+  | .first _ _, _ => by
+    intro selection
+    cases selection <;> trivial
 
 theorem rangedReplacement_NG (P : Pm → Prop) (protector : Game → Nat → Option Nat) (controller : Nat) (effect : EffI) (h : NG P effect) :
     NG P (rangedReplacement protector controller effect) :=
