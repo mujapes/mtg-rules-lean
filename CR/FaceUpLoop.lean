@@ -174,6 +174,12 @@ theorem revealFailedTurn_only_reveal (g : Game) (source : Nat) :
     (revealFailedTurn g source).evs = g.evs ++ [.ext RevealLoop.revTag [(source : Int)]] :=
   RevealLoop.revealInPlace_event g source
 
+/-- 731.2g: reveal the represented cards without turning the
+merged permanent or any of its components face up. -/
+def revealBlockedTurn (g : Game) (source : Nat) : Game :=
+  let components := (g.objs.filter (fun o => o.partOf == some source)).map (·.p.id)
+  components.foldl RevealLoop.revealOne (revealFailedTurn g source)
+
 theorem revealBlockedTurn_book (source : Nat) : BookOnly (fun g => revealBlockedTurn g source) := by
   intro g
   let original := revealFailedTurn g source

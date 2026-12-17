@@ -131,7 +131,13 @@ theorem enters_with_printed (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y ∈
     simp only [StickerClock.renewSelected_objs, List.mem_append, List.mem_filter, List.mem_singleton] at hy
     rcases hy with ⟨hy, _⟩ | rfl
     · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
-    · exact ⟨o, hm, hp.2, by rw [entCopyZ_none _ _ _ _ (hcp o), entS_loy _ _ _ _ (by rw [hp.1]; exact hH)]; simp [entO], by rw [entCopyZ_none _ _ _ _ (hcp o), entS_def]; simp [entO]⟩
+    · refine ⟨o, hm, hp.2, ?_, ?_⟩
+      · simp only [stackMovedCard]
+        rw [entCopyZ_none _ _ _ _ (hcp o), entS_loy _ _ _ _ (by rw [hp.1]; exact hH)]
+        simp [entO]
+      · simp only [stackMovedCard]
+        rw [entCopyZ_none _ _ _ _ (hcp o), entS_def]
+        simp [entO]
 
 /-- THEOREM (306.5b): with printed loyalty L, it enters with exactly L loyalty counters -/
 theorem pw_enters_with_L (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y ∈ (moveStackObj g t z).objs)
@@ -149,7 +155,9 @@ theorem pw_enters_with_L (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y ∈ (m
     rcases hy with ⟨hy, _⟩ | rfl
     · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
     · obtain ⟨h1, h2⟩ := hL o hm hp.1
-      rw [entCopyZ_none _ _ _ _ (hcp o), entS_loy _ _ _ _ (by rw [hp.1]; exact hH), entS_def]; simp [entO, SB.Perm.printed, h1, h2]
+      simp only [stackMovedCard]
+      rw [entCopyZ_none _ _ _ _ (hcp o), entS_loy _ _ _ _ (by rw [hp.1]; exact hH), entS_def]
+      simp [entO, SB.Perm.printed, h1, h2]
 
 /-- THEOREM (306.5c/120.3c, 310.4c/120.3h): damage to a planeswalker (not a creature) removes
 that many loyalty counters and marks no damage; to a Siege, that many defense counters -/
