@@ -241,8 +241,20 @@ theorem turn_skipped (g : Game) (pl : Nat) (h : replG g (.skip pl turnCode) = no
     skipNow g pl .untap = true ∧ mkTurn g pl ∈ (skipWb g pl .untap).ext skTag := by
   have ht : turnSkip g pl .untap = true := by simp [turnSkip, h, skd]
   refine ⟨by simp [skipNow, ht], ?_⟩
-  simp only [skipWb, if_true]; unfold ReplGame.marks
-  simp [ht, phaseLast]; split <;> simp
+  by_cases existing : turnMarked g pl = true
+  · have member : mkTurn g pl ∈ g.ext skTag := List.contains_iff_mem.mp existing
+    simp [skipWb, ReplGame.marks, winningSkipCode, existing, member, phaseLast, thenOf]
+  · simp [skipWb, ReplGame.marks, winningSkipCode, existing, ht, phaseLast, phaseCode, phaseOf, turnCode, h, thenOf]
+
+theorem whole_turn_preempts_narrower_skip (g : Game) (player : Nat) (step : Step)
+    (unmarked : turnMarked g player = false) (skipped : turnSkip g player step = true) :
+    winningSkipCode g player step = some turnCode := by
+  simp [winningSkipCode, unmarked, skipped]
+
+theorem marked_turn_preserves_replacements (g : Game) (player : Nat) (step : Step)
+    (skipped : turnMarked g player = true) :
+    (skipWb g player step).ext rTag = g.ext rTag := by
+  simp [skipWb, winningSkipCode, skipped, ReplGame.wbG, rTag, skTag]
 
 /-- THEOREM (614.10): every step of a turn or phase whose skip started is skipped -/
 theorem marked_skipped (g : Game) (pl : Nat) (st : Step) (h : marked g pl st = true) : skipNow g pl st = true := by
@@ -314,7 +326,7 @@ open CR CR.Gm CR.GameValid CR.GameValidAll CR.ReplGame
 
 /-- no mark survives clrSk -/
 theorem clrSk_unmarked (g : Game) (pl : Nat) (st : Step) : marked (clrSk g) pl st = false := by
-  simp [marked, clrSk]
+  simp [marked, turnMarked, phaseMarked, clrSk]
 
 theorem clrSk_marks (g : Game) : (clrSk g).ext skTag = [] := by simp [clrSk]
 

@@ -24,14 +24,42 @@ def extraTurnE (pl : Nat) : EffI :=
 
 theorem extraTurnE_run (pl : Nat) (g : Game) : ((extraTurnE pl).run g).xturns = pl :: g.xturns := rfl
 
+/-- 805.8: for one extra turn granted to each selected player by a single
+effect, shared turns add one turn per affected team. The input order is
+the order of creation. Separate effects still add separate turns. -/
+def extraTurnForPlayers (players : List Nat) : EffI :=
+  .book (fun g =>
+    let representatives :=
+      if teamTurns g then players.eraseDupsBy (fun a b => teamOf g a == teamOf g b) else players.eraseDups
+    { g with xturns := representatives.reverse ++ g.xturns })
+    (fun g => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+theorem extraTurnForPlayers_shared (g : Game) (players : List Nat) (shared : teamTurns g = true) :
+    ((extraTurnForPlayers players).run g).xturns =
+      (players.eraseDupsBy (fun a b => teamOf g a == teamOf g b)).reverse ++ g.xturns := by
+  simp [extraTurnForPlayers, EffI.run, shared]
+
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let g : Game :=
+    { objs := [], pls := List.replicate 4 player, fresh := 0,
+      team := some (· / 2), sharedTurnOption := true, xturns := [0] }
+  let batch := (extraTurnForPlayers [1, 3, 0, 2]).run g
+  let next := (extraTurnE 0).run batch
+  let departure := { batch with pls := [player, player, player, { player with lost := true }] }
+  batch.xturns == [3, 1, 0] && xtNext 4 batch == some 3 &&
+    next.xturns == [0, 3, 1, 0] && xtNext 4 next == some 0 &&
+    (advanceG 4 departure false ⟨1, 0, .cleanup⟩).active == 2
+
 /-- THEOREM (500.7): the next turn goes to the player owed the most recent extra turn (still in) -/
 theorem next_is_extra (n : Nat) (g : Game) (a : Bool) (p : TurnPos) (pl : Nat)
-    (hu : (advance n a p).step = .untap) (hx : xtNext n g = some pl) : (advanceG n g a p).active = pl := by
+    (hu : (advance n a p).step = .untap) (hx : xtNext n g = some pl)
+    {seat : Nat} (chosen : extraTurnSeat n g pl = some seat) : (advanceG n g a p).active = seat := by
   have hn : p.step ≠ .upkeep := by
     intro h
     simp [advance, h] at hu
     split at hu <;> contradiction
-  simp [advanceG, hn, hu, hx]
+  simp [advanceG, hn, hu, hx, chosen]
 
 /-- THEOREM (102.1/800.4a): nobody owed an extra turn: the normal next seat -/
 theorem next_normal (n : Nat) (g : Game) (a : Bool) (p : TurnPos)
@@ -67,8 +95,14 @@ theorem granted_extra_team (n : Nat) (g : Game) (a : Bool) (p : TurnPos) (pl sea
     (hl : (g.pls[seat]?).any (fun player => !player.lost) = true) :
     seatAllowed g (advanceG n ((extraTurnE pl).run g) a p).active seat = true ↔
       teamOf g pl = teamOf g seat := by
-  rw [next_is_extra n _ a p pl hu (lifo n g pl hok)]
-  exact seatAllowed_shared_iff g pl seat hs hl
+  cases selected : extraTurnSeat n ((extraTurnE pl).run g) pl with
+  | none => simp [xtOK, selected] at hok
+  | some representative =>
+    rw [next_is_extra n _ a p pl hu (lifo n g pl hok) selected,
+      seatAllowed_shared_iff _ _ _ hs hl]
+    have same := (extraTurnSeat_live n ((extraTurnE pl).run g) pl representative selected).2.2
+    change teamOf g representative = teamOf g pl at same
+    rw [same]
 
 /-- 805.8: a live teammate's skip replacement participates in the shared
 turn, phase, or step. The selected replacement can belong to either seat. -/
@@ -82,13 +116,21 @@ theorem shared_skip_selected (g : Game) (p : TurnPos) (seat : Nat)
     · simp [he]
     · apply List.mem_cons_of_mem
       simp [skipTeammates, hs, ht, he, hl]
-  unfold skipReplacement
-  cases hr : (p.active :: skipTeammates g p.active).find?
-      (fun s => ReplGame.skipNow g s p.step) with
-  | none =>
-    have hn := List.find?_eq_none.mp hr seat hm
-    simp [hskip] at hn
+  simp only [skipReplacement, hs, ite_true]
+  cases (p.active :: skipTeammates g p.active).find?
+      (fun s => ReplGame.turnMarked g s || ReplGame.turnSkip g s p.step) with
   | some _ => rfl
+  | none =>
+    cases (p.active :: skipTeammates g p.active).find?
+        (fun s => ReplGame.phaseMarked g s p.step || ReplGame.phaseSkip g s p.step) with
+    | some _ => rfl
+    | none =>
+      cases hr : (p.active :: skipTeammates g p.active).find?
+          (fun s => ReplGame.skipNow g s p.step) with
+      | none =>
+        have hn := List.find?_eq_none.mp hr seat hm
+        simp [hskip] at hn
+      | some _ => rfl
 
 /-- THEOREM (800.4a): an extra turn owed to a player who has left the game is skipped -/
 theorem extra_left_skipped (n : Nat) (g : Game) (pl : Nat) (rest : List Nat) (hl : g.xturns = pl :: rest)

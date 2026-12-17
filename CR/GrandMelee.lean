@@ -732,7 +732,7 @@ handoff, when spacing determines whether they begin or are deferred. -/
 def closeMarkedWindow (rules : Rules) (context : RCtx) (state : ConcurrentGame)
     (window : StackWindow) : ConcurrentGame :=
   let g := gameInWindow state.game window
-  match xtNext rules.table.n g with
+  match (xtNext rules.table.n g).bind (extraTurnSeat rules.table.n g) with
   | none => closeOrResumeNormal rules context state window
   | some player =>
     let rest := (g.xturns.dropWhile (fun seat => !xtOK rules.table.n g seat)).drop 1

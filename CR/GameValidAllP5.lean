@@ -38,13 +38,14 @@ theorem advanceG_active_lt (n : Nat) (hn : 0 < n) (g : Game) (a : Bool) (p : Tur
   · simpa [advanceG, ho] using h
   simp only [advanceG, ho, ite_false]
   split
-  · show (xtNext n g).getD (nextSeat n g p.active) < n
+  · change ((xtNext n g).bind (extraTurnSeat n g)).getD (nextSeat n g p.active) < n
     cases hx : xtNext n g with
     | none => exact nextSeat_lt n hn g p.active
     | some pl =>
-      have := List.find?_some hx
-      simp only [xtOK, Bool.and_eq_true, decide_eq_true_eq] at this
-      exact this.1
+      have available := List.find?_some hx
+      cases chosen : extraTurnSeat n g pl with
+      | none => simp [xtOK, chosen] at available
+      | some seat => simpa [chosen] using (extraTurnSeat_live n g pl seat chosen).1
   · exact advance_active_lt n hn a p h
 
 /-- THEOREM (800.4a): a new turn never goes to a player who has left while anyone is still in
@@ -61,11 +62,12 @@ theorem advanceG_in (n : Nat) (g : Game) (a : Bool) (p : TurnPos) (hu : (advance
   simp only [advanceG, ho, ite_false, hs, ite_true]
   cases hx : xtNext n g with
   | some pl =>
-    have := List.find?_some hx
-    simp only [xtOK, Bool.and_eq_true] at this
-    exact this.2
+    have available := List.find?_some hx
+    cases chosen : extraTurnSeat n g pl with
+    | none => simp [xtOK, chosen] at available
+    | some seat => simpa [chosen] using (extraTurnSeat_live n g pl seat chosen).2.1
   | none =>
-  simp only [Option.getD]
+  change (g.pls[nextSeat n g p.active]?).any (fun x => !x.lost) = true
   have fallback : (g.pls[(p.active + 1 +
       (nextSeatOffset n g p.active (fun _ => true)).getD 0) % n]?).any
         (fun x => !x.lost) = true := by

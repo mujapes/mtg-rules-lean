@@ -859,14 +859,42 @@ theorem nextSeat_opposing (n : Nat) (g : Game) (cur : Nat) (hs : teamTurns g = t
   obtain ⟨k, hk, hteam⟩ := opposingOffset_some n g cur h
   simpa [nextSeat, hs, hk] using hteam
 
-/-- 500.7 (R31, GAPS 337 (4)): the player owed the most recently created extra turn who is still in
-the game (800.4a: an extra turn of a player who left is skipped) -/
-def xtOK (n : Nat) (g : Game) (pl : Nat) : Bool := decide (pl < n) && (g.pls[pl]?).any (fun x => !x.lost)
+/-- If a shared-turn recipient leaves, a live teammate can still
+represent the team that was granted the turn. -/
+def extraTurnSeat (n : Nat) (g : Game) (player : Nat) : Option Nat :=
+  if player < n then
+    if (g.pls[player]?).any (fun seat => !seat.lost) then some player
+    else if teamTurns g then
+      (List.range n).find? fun seat =>
+        (g.pls[seat]?).any (fun state => !state.lost) && teamOf g seat == teamOf g player
+    else none
+  else none
 
+theorem extraTurnSeat_live (n : Nat) (g : Game) (player seat : Nat)
+    (chosen : extraTurnSeat n g player = some seat) :
+    seat < n ∧ (g.pls[seat]?).any (fun state => !state.lost) = true ∧ teamOf g seat = teamOf g player := by
+  unfold extraTurnSeat at chosen
+  split at chosen
+  · rename_i bounded
+    split at chosen
+    · rename_i live
+      cases chosen
+      exact ⟨bounded, live, rfl⟩
+    · split at chosen
+      · have valid := List.find?_some chosen
+        simp only [Bool.and_eq_true, beq_iff_eq] at valid
+        exact ⟨List.mem_range.mp (List.mem_of_find?_eq_some chosen), valid⟩
+      · contradiction
+  · contradiction
+
+def xtOK (n : Nat) (g : Game) (pl : Nat) : Bool := (extraTurnSeat n g pl).isSome
+
+/-- The first pending grant that can still be represented. Keep its
+original recipient to consume the corresponding queue entry. -/
 def xtNext (n : Nat) (g : Game) : Option Nat := g.xturns.find? (xtOK n g)
 def advanceG (n : Nat) (g : Game) (attacked : Bool) (p : TurnPos) : TurnPos :=
   let q := if sharedPoison g = true ∧ p.turn = 1 ∧ p.step = .upkeep then
     { p with step := .main1 } else advance n attacked p
-  if q.step = .untap then { q with active := (xtNext n g).getD (nextSeat n g p.active) } else q   -- 500.7 (R31): an extra turn first
+  if q.step = .untap then { q with active := ((xtNext n g).bind (extraTurnSeat n g)).getD (nextSeat n g p.active) } else q   -- 500.7 (R31): an extra turn first
 
 end CR.GameValidAll

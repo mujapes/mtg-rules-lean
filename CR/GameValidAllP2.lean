@@ -108,10 +108,15 @@ def skipTeammates (g : Game) (active : Nat) : List Nat :=
     (mates g active).filter (fun seat => seat != active && (g.pls[seat]?).any (fun pl => !pl.lost))
   else []
 
-/-- The seat whose replacement skips this step. Test the representative first,
-then the remaining eligible team seats in seat order. -/
+/-- Resolve a shared turn or phase skip before any narrower skip.
+Seats with competing replacements of the same scope use seat order. -/
 def skipReplacement (g : Game) (p : TurnPos) : Option Nat :=
-  (p.active :: skipTeammates g p.active).find? (fun seat => ReplGame.skipNow g seat p.step)
+  if teamTurns g then
+    let seats := p.active :: skipTeammates g p.active
+    let turn := seats.find? (fun seat => ReplGame.turnMarked g seat || ReplGame.turnSkip g seat p.step)
+    let phase := seats.find? (fun seat => ReplGame.phaseMarked g seat p.step || ReplGame.phaseSkip g seat p.step)
+    turn.orElse (fun _ => phase.orElse (fun _ => seats.find? (fun seat => ReplGame.skipNow g seat p.step)))
+  else if ReplGame.skipNow g p.active p.step then some p.active else none
 
 def skipWriteSeat (g : Game) (p : TurnPos) : Nat :=
   (skipReplacement g p).getD p.active
@@ -276,6 +281,25 @@ def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
     skippedUntap.ps.stepDone && PlayerControl.choiceController skippedUntap.ps.s.g 0 == 1 &&
     after.pos.turn == 4 && after.pos.active == 0 && PlayerControl.choiceController after.ps.s.g 0 == 1 &&
     PlayerControl.choicePolicy after.ps.s.g 0 == some 7
+
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let rules : Rules :=
+    { table := ⟨4, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := fun _ => ⟨{}, 0, 0, {}⟩, sorc := fun _ => false,
+      ab := fun _ => [], mab := fun _ => [], main := false }
+  let untapSkip : List Int := [-1, 0, 9, 0, Int.ofNat (stepCode .untap), -1, 0, 0, 0, -1, 1]
+  let turnSkip : List Int := [-1, 0, 9, 1, Int.ofNat ReplGame.turnCode, -1, 0, 0, 0, -1, 1]
+  let g : Game :=
+    { objs := [], pls := List.replicate 4 player, fresh := 0,
+      team := some (· / 2), sharedTurnOption := true,
+      ext := fun tag => if tag == ReplGame.rTag then [untapSkip, turnSkip] else [] }
+  let previous : FS :=
+    { pos := ⟨1, 2, .cleanup⟩, ps := { s := { g := g }, active := 2, holder := 2, passes := 0 } }
+  let skipped := advStepX rules {} false previous
+  let upkeep := advStepX rules {} false skipped
+  skipped.pos.active == 0 && skipped.ps.stepDone && upkeep.ps.stepDone &&
+    ReplGame.turnMarked upkeep.ps.s.g 1 && upkeep.ps.s.g.ext ReplGame.rTag == [untapSkip]
 
 /-- 603.2d/603.2h on the loop (R26, GAPS 332): the abilities this batch triggers, once-each-turn ones whose
 action was taken this turn removed, then each extra-trigger effect in force adds its copies (TrigMulti) -/

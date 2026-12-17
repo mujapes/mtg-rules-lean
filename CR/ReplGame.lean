@@ -1350,8 +1350,12 @@ def skTag : Nat := 90
 def mkTurn (g : Game) (pl : Nat) : List Int := [(pl : Int), 0, 0, (g.cleanups : Int)]
 def mkPhase (g : Game) (pl : Nat) (st : Step) : List Int := [(pl : Int), 1, (phaseOf st : Int), (g.cleanups : Int)]
 
-/-- a turn / phase of pl whose skip started (614.10: it is skipped as a whole) -/
-def marked (g : Game) (pl : Nat) (st : Step) : Bool := (g.ext skTag).any fun r => r == mkTurn g pl || r == mkPhase g pl st
+def turnMarked (g : Game) (pl : Nat) : Bool := (g.ext skTag).contains (mkTurn g pl)
+
+def phaseMarked (g : Game) (pl : Nat) (st : Step) : Bool := (g.ext skTag).contains (mkPhase g pl st)
+
+/-- A previously skipped turn or phase still covers this step. -/
+def marked (g : Game) (pl : Nat) (st : Step) : Bool := turnMarked g pl || phaseMarked g pl st
 
 /-- R10 (614.10b): the outcome of the one step on a skip event means "skipped": replaced by nothing, or by the
 skip-then-act result (.act src 2) -/
@@ -1373,26 +1377,44 @@ or its turn by nothing (one-shot "skip your next ..." rows included: the step ad
 def skipNow (g : Game) (pl : Nat) (st : Step) : Bool :=
   skd (replG g (.skip pl (stepCode st))) || marked g pl st || turnSkip g pl st || phaseSkip g pl st
 
-/-- the store after a skipped step: the skip marks (a turn / phase skip starts: marked; its last step:
-unmarked) -/
+/-- 614.7 and 614.10a: a containing turn or phase is considered first.
+A step that never starts cannot use up its own pending replacement. -/
+def winningSkipCode (g : Game) (pl : Nat) (st : Step) : Option Nat :=
+  if turnMarked g pl then none
+  else if turnSkip g pl st then some turnCode
+  else if phaseMarked g pl st then none
+  else if phaseSkip g pl st then some (phaseCode st)
+  else if skd (replG g (.skip pl (stepCode st))) then some (stepCode st)
+  else none
+
+/-- Preserve a skip mark through its last step and only record a
+follow-up from the replacement that skipped the enclosing unit. -/
 def marks (g : Game) (pl : Nat) (st : Step) : List (List Int) :=
+  let skip := winningSkipCode g pl st
   let l0 := g.ext skTag
-  let l1 := if turnSkip g pl st then l0 ++ [mkTurn g pl] else l0
-  let l2 := if phaseSkip g pl st then l1 ++ [mkPhase g pl st] else l1
+  let l1 := if skip == some turnCode then l0 ++ [mkTurn g pl] else l0
+  let l2 := if skip == some (phaseCode st) then l1 ++ [mkPhase g pl st] else l1
   let l3 := if phaseLast st then l2.filter (· != mkPhase g pl st) else l2
   let l4 := if st == .cleanup then l3.filter (· != mkTurn g pl) else l3
-  -- R10 (614.10b): a skip-then-act row that skipped this step, its phase or its turn leaves a pending action row
-  -- [-1, src] (cleared with the marks by the first step taken, ReplGame.clrSk, after it runs: thenG)
-  l4 ++ thenOf (replG g (.skip pl (stepCode st))) ++ (if st == .untap then thenOf (replG g (.skip pl turnCode)) else [])
-    ++ (if phaseFirst st then thenOf (replG g (.skip pl (phaseCode st))) else [])
+  l4 ++ thenOf (skip.bind fun code => replG g (.skip pl code))
 
-/-- 614.10a: the write-back of a skipped step (one-shot "skip your next ..." step, phase and turn rows are used
-up by the occurrence they skip; the next one waits) and the skip marks -/
+/-- Only the replacement that skipped the unit is consumed. -/
 def skipWb (g : Game) (pl : Nat) (st : Step) : Game :=
-  let tr := traceG g (.skip pl (stepCode st)) ++ (if turnSkip g pl st then traceG g (.skip pl turnCode) else [])
-    ++ (if phaseSkip g pl st then traceG g (.skip pl (phaseCode st)) else [])
+  let tr := ((winningSkipCode g pl st).map fun code => traceG g (.skip pl code)).getD []
   { g with ext := fun s => if s = skTag then marks g pl st else (wbG tr g).ext s }
 
+#guard
+  let turnRow : List Int := [-1, 0, 9, 0, Int.ofNat turnCode, -1, 0, 0, 0, -1, 1]
+  let untapRow : List Int := [-1, 0, 9, 0, Int.ofNat (stepCode .untap), -1, 0, 0, 0, -1, 1]
+  let upkeepRow : List Int := [-1, 0, 9, 0, Int.ofNat (stepCode .upkeep), -1, 0, 0, 0, -1, 1]
+  let begin : Game := { objs := [], pls := [], fresh := 0, ext := fun key =>
+    if key == rTag then [turnRow, untapRow, upkeepRow] else [] }
+  let turnSkipped := skipWb begin 0 .untap
+  let upkeepSkipped := skipWb turnSkipped 0 .upkeep
+  let cleanup := skipWb upkeepSkipped 0 .cleanup
+  turnSkipped.ext rTag == [untapRow, upkeepRow] &&
+    upkeepSkipped.ext rTag == [untapRow, upkeepRow] &&
+    (skipWb cleanup 0 .untap).ext rTag == [upkeepRow]
 
 /-- R9 (614.10, item E): the skip marks cleared. Applied when a step is NOT skipped: a step that is taken
 means no turn or phase skip of its player is in progress (a marked turn / phase skips every step of it),
