@@ -99,6 +99,22 @@ def withLevelBar (R : Rules) (name level : Nat) (cost : Cost) : Rules :=
             else if kind = 2 then .prims 0 [] else R.eff key)
       else R.eff key }
 
+def classSubtype : Nat := 9017
+
+/-- 303.6: a printed Class type line enables the Class card configuration.
+The resulting bar uses its printed ability even after a type change. -/
+def configureClassLevelBar (R : Rules) (printed : Nat → TyV) (name level : Nat)
+    (cost : Cost) : Rules :=
+  let line := printed name
+  if line.ctype.testBit SB.CT.enchantment && line.subs.contains classSubtype then
+    withLevelBar R name level cost
+  else R
+
+theorem class_configuration_requires_subtype (R : Rules) (printed : Nat → TyV)
+    (name level : Nat) (cost : Cost) (missing : classSubtype ∉ (printed name).subs) :
+    configureClassLevelBar R printed name level cost = R := by
+  simp [configureClassLevelBar, missing]
+
 /-- 717.2c: gaining a Class level starts by activating the registered
 level bar at its own ability index and paying its mana cost. -/
 theorem levelBar_activation (R : Rules) (name level : Nat) (cost : Cost) :
@@ -186,10 +202,15 @@ theorem levelBarActivation_enabled (R : Rules) (name index level : Nat)
       { ps := { s := { g }, active := 0, holder := 0, passes := 0 }, pools := [{}, {}] } } }
     (CR.GameValidAll.fcstepF R (fun _ => none) (fun _ => none) (fun _ => .graveyard)
       (fun _ => []) (fun _ _ => true) {} false start (.m (.act 0 2 0 []))).cc.c.ps.s.stack
+  let classLine := fun _ => ⟨2 ^ SB.CT.enchantment, false, [classSubtype]⟩
+  let otherLine := fun _ => ⟨2 ^ SB.CT.enchantment, false, []⟩
+  let barCost : Cost := ⟨{}, 0, 0, {}⟩
   let boost : Sab := levelBarStatic 2 (fun _ source =>
     [(source.p.id, .ptMod, fun pt => (pt.1 + 1, pt.2))])
   let table := fun name => if name == 19 then [boost] else []
-  (staticEffs table game).isEmpty &&
+  ((configureClassLevelBar rules classLine 19 2 barCost).ab 19).length == 2 &&
+    ((configureClassLevelBar rules otherLine 19 2 barCost).ab 19).length == 1 &&
+    (staticEffs table game).isEmpty &&
     !(staticEffs table { game with objs := [reached] }).isEmpty &&
     (run gated game).isEmpty &&
     run gated { game with objs := [reached] } == [(2, 1)] &&

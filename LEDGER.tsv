@@ -671,7 +671,7 @@ rule	class	status	theorem	needs	note
 303.4k	behaviour	proved-guarded	FaceUpLoop.auraTurnChoice_legal; FaceUpLoop.turnUpAura_attaches	Auras	A configured turn-face-up effect checks the resulting Aura’s enchant restriction and protection before choosing a permanent or player. The same attachment only keeps the turn-face-up timestamp.
 303.4m	behaviour	proved-guarded	CardTypes.withAttachedTarget_run; UNowPT.attachedBonus_target	Auras	An enchanted-object or enchanted-player reference reads the current link on the source. The source’s Aura subtype is not required.
 303.5	behaviour	proved-guarded	GameValidAll.sagaOn_subtype	S303-Enchantments	The precombat lore action checks the live Saga subtype separately from chapter abilities. The Saga entry and sacrifice rules are tracked under 715.
-303.6	behaviour	open		S303-Enchantments	W3 open: cross-reference to 717 (Class subtype), no behaviour of its own
+303.6	behaviour	proved-guarded	ClassGame.class_configuration_requires_subtype	S303-Enchantments	The Class-level bar configuration checks the printed enchantment type and Class subtype before installing the registered ability.
 303.7	none	open	CommandTypes.role_tie_same_ctrl	S303-Enchantments	R101 (d) subtype exists
 303.7a	behaviour	proved	RoleSBA.older_role_dies		
 304.1	behaviour	proved	CovW2_K03.instant_timing	S304-Instants	W0b -> W2: missing hook: needs a fcstep .castC theorem that an instant cast from hand by the priority holder is put on the stack (Casting.instant_any_time is not on the loop) | W2: proved
