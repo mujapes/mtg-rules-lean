@@ -2308,8 +2308,8 @@ rule	class	status	theorem	needs	note
 702.157b	behaviour	open		BK/702.157-Squad	cited only in module header KwInstancesPaid | W2 open: squad paid any number of times per instance: adds are chosen at most once (Nodup)
 702.158	heading	open			cited only in module header KwSector
 702.158a	behaviour	open		BK/702.158-SpaceSculptor	W3 open: space sculptor / sector designations: KwSector rows exist; the SBA 704.5u that assigns sectors is not in the SBA round (Gm.applies/step)
-702.158b	behaviour	proved	KwSector.assign_only_bf		
-702.158c	behaviour	proved	KwSector.assign_all		
+702.158b	behaviour	partial	KwSector.assign_only_bf; KwSector.assign_keeps	BK/702.158-SpaceSculptor	Existing permanent designations survive new assignments. Keeping designations for a sculptor’s outstanding ability after its source leaves remains open.
+702.158c	behaviour	proved	KwSector.assign_all; KwSector.sectorChoiceRank_groups; KwSector.sectorChoiceCards_ordered		The sector effect assigns unassigned creatures in controller order, with players without a sculptor choosing first and APNAP order within each group.
 702.158d	behaviour	proved	KwSector.inSector_iff		
 702.158e	behaviour	proved	KwSector.same_symm		
 702.159	heading	open			cited only in module header KwVisitLoop

@@ -5,7 +5,7 @@ import CR.ExtStore
 A sector designation (alpha 0, beta 1, gamma 2) is a record per permanent (rows [id, sector]; the
 latest row of an id counts; a cleared store = no designations). `sc o` = card data "has space
 sculptor"; `ch i` = the sector the choosing player picks for creature i (a player choice, 702.158c;
-the order in which players choose changes only who chooses, not the result for a given choice).
+players without a sculptor choose before the other controllers).
 
 * 702.158c: with a space sculptor permanent on the battlefield, every creature on the battlefield
   without a sector gets one (assign_all); creatures that had one keep it (assign_keeps)
@@ -26,14 +26,59 @@ def sectorOf (g : Game) (i : Nat) : Option Nat :=
 
 def sculptorOn (sc : GO → Bool) (g : Game) : Bool := g.objs.any fun o => onBf o && sc o
 
-/-- the creatures needing a sector now -/
-def needing (g : Game) : List Nat :=
-  (g.objs.filter fun o => onBf o && o.p.isCreature && (sectorOf g o.p.id).isNone).map (·.p.id)
+private def needsSector (g : Game) (o : GO) : Bool :=
+  onBf o && o.p.isCreature && (sectorOf g o.p.id).isNone
 
-/-- 702.158c: give each of them the chosen sector (all read from the state before) -/
+/-- The creatures needing a sector now. -/
+def needing (g : Game) : List Nat :=
+  (g.objs.filter (needsSector g)).map (·.p.id)
+
+def controlsSculptor (sc : GO → Bool) (g : Game) (player : Nat) : Bool :=
+  g.objs.any fun o => onBf o && o.p.ctrl == player && sc o
+
+/-- Controllers without a sculptor choose before those who control one.
+Within each group choices are in active-player, nonactive-player order. -/
+def sectorChoiceRank (sc : GO → Bool) (g : Game) (player : Nat) : Nat :=
+  let seats := max 1 g.pls.length
+  (if controlsSculptor sc g player then seats else 0) + rank seats g.apl player
+
+theorem sectorChoiceRank_groups (sc : GO → Bool) (g : Game) (first second : Nat)
+    (without : controlsSculptor sc g first = false)
+    (withSculptor : controlsSculptor sc g second = true) :
+    sectorChoiceRank sc g first < sectorChoiceRank sc g second := by
+  unfold sectorChoiceRank
+  simp only [without, withSculptor, Bool.false_eq_true, ite_false, ite_true, Nat.zero_add]
+  have firstRank : rank (max 1 g.pls.length) g.apl first < max 1 g.pls.length :=
+    Nat.mod_lt _ (Nat.lt_of_lt_of_le (by decide) (Nat.le_max_left _ _))
+  exact Nat.lt_of_lt_of_le firstRank (Nat.le_add_right _ _)
+
+def sectorChoiceCards (sc : GO → Bool) (g : Game) : List GO :=
+  (g.objs.filter (needsSector g)).mergeSort
+    (fun a b => decide (sectorChoiceRank sc g a.p.ctrl ≤ sectorChoiceRank sc g b.p.ctrl))
+
+def sectorChoiceOrder (sc : GO → Bool) (g : Game) : List Nat :=
+  (sectorChoiceCards sc g).map (·.p.id)
+
+theorem sectorChoiceOrder_perm (sc : GO → Bool) (g : Game) :
+    (sectorChoiceOrder sc g).Perm (needing g) :=
+  (List.mergeSort_perm _ _).map _
+
+theorem sectorChoiceCards_ordered (sc : GO → Bool) (g : Game) :
+    (sectorChoiceCards sc g).Pairwise
+      (fun a b => sectorChoiceRank sc g a.p.ctrl ≤ sectorChoiceRank sc g b.p.ctrl) := by
+  let key := fun (o : GO) => sectorChoiceRank sc g o.p.ctrl
+  have sorted := List.pairwise_mergeSort (le := fun a b : GO => decide (key a ≤ key b))
+    (fun a b c hab hbc => by simp only [decide_eq_true_eq] at *; omega)
+    (fun a b => by simp; omega) (g.objs.filter (needsSector g))
+  exact sorted.imp (fun ordered => by simpa using ordered)
+
+/-- 702.158c: give each creature its chosen sector in the rule's
+controller order. Existing sector designations remain in place. -/
 def assign (sc : GO → Bool) (ch : Nat → Nat) (g : Game) : Game :=
   if sculptorOn sc g then
-    { g with ext := fun t => if t = secTag then g.ext t ++ (needing g).map (fun (i : Nat) => [(i : Int), ((ch i % 3 : Nat) : Int)]) else g.ext t }
+    { g with ext := fun t => if t = secTag then
+        g.ext t ++ (sectorChoiceOrder sc g).map (fun (i : Nat) => [(i : Int), ((ch i % 3 : Nat) : Int)])
+      else g.ext t }
   else g
 
 /-- 702.158b: no space sculptor left: the designations end -/
@@ -60,24 +105,64 @@ theorem sector_book (sc ch) (g : Game) : ((assignE sc ch).run g).objs = g.objs �
   constructor <;> (show g.objs.map (fun o => o) = g.objs; simp)
 
 theorem rows_assign (sc ch) (g : Game) (h : sculptorOn sc g = true) :
-    Ext.get (assign sc ch g) secTag = Ext.get g secTag ++ (needing g).map (fun (i : Nat) => [(i : Int), ((ch i % 3 : Nat) : Int)]) := by
+    Ext.get (assign sc ch g) secTag = Ext.get g secTag ++ (sectorChoiceOrder sc g).map (fun (i : Nat) => [(i : Int), ((ch i % 3 : Nat) : Int)]) := by
   simp [assign, h, Ext.get]
 
 /-- THEOREM (702.158c): every creature that needed a sector has one afterwards -/
 theorem assign_all (sc ch) (g : Game) (h : sculptorOn sc g = true) (i : Nat) (hi : i ∈ needing g) :
     (sectorOf (assign sc ch g) i).isSome = true := by
   unfold sectorOf; rw [rows_assign sc ch g h]
-  have hm : [(i : Int), ((ch i % 3 : Nat) : Int)] ∈ (Ext.get g secTag ++ (needing g).map (fun (i : Nat) => [(i : Int), ((ch i % 3 : Nat) : Int)])).filter
+  have hm : [(i : Int), ((ch i % 3 : Nat) : Int)] ∈ (Ext.get g secTag ++ (sectorChoiceOrder sc g).map (fun (i : Nat) => [(i : Int), ((ch i % 3 : Nat) : Int)])).filter
       (fun r => r.head? == some (i : Int)) := by
-    simp only [List.mem_filter, List.mem_append, List.mem_map]; exact ⟨.inr ⟨i, hi, rfl⟩, by simp⟩
-  cases hl : ((Ext.get g secTag ++ (needing g).map (fun (i : Nat) => [(i : Int), ((ch i % 3 : Nat) : Int)])).filter
+    have selected : i ∈ sectorChoiceOrder sc g := (sectorChoiceOrder_perm sc g).mem_iff.mpr hi
+    simp only [List.mem_filter, List.mem_append, List.mem_map]
+    exact ⟨.inr ⟨i, selected, rfl⟩, by simp⟩
+  cases hl : ((Ext.get g secTag ++ (sectorChoiceOrder sc g).map (fun (i : Nat) => [(i : Int), ((ch i % 3 : Nat) : Int)])).filter
       (fun r => r.head? == some (i : Int))).getLast? with
   | none => rw [List.getLast?_eq_none_iff] at hl; rw [hl] at hm; cases hm
   | some r => rfl
 
+/-- Existing assignments are never overwritten by a later assignment round. -/
+theorem assign_keeps (sc ch) (g : Game) (present : sculptorOn sc g = true)
+    (id old : Nat) (assigned : sectorOf g id = some old) :
+    sectorOf (assign sc ch g) id = some old := by
+  have excluded : id ∉ needing g := by
+    intro pending
+    simp only [needing, List.mem_map, List.mem_filter] at pending
+    obtain ⟨card, ⟨_, check⟩, same⟩ := pending
+    simp [needsSector, same, assigned] at check
+  have skipped : ((sectorChoiceOrder sc g).map
+      (fun (i : Nat) => [(i : Int), ((ch i % 3 : Nat) : Int)])).filter
+      (fun r => r.head? == some (id : Int)) = [] := by
+    apply List.filter_eq_nil_iff.mpr
+    intro row included
+    obtain ⟨i, chosen, rfl⟩ := List.mem_map.mp included
+    have differs : i ≠ id := fun equal => excluded
+      ((sectorChoiceOrder_perm sc g).mem_iff.mp (equal ▸ chosen))
+    simp
+    omega
+  unfold sectorOf at assigned ⊢
+  rw [rows_assign sc ch g present, List.filter_append, skipped, List.append_nil]
+  exact assigned
+
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let printed : SB.Perm :=
+    { id := 1, ctrl := 0, name := 10, tough := 2, damage := 0, dt := false,
+      legend := false, creatureOrBattle := true, ctype := 2 ^ SB.CT.creature }
+  let permanent (id controller : Nat) : GO :=
+    { zone := .battlefield, p := { printed with id, ctrl := controller } }
+  let sculptor := fun o : GO => o.p.id == 15
+  let g : Game :=
+    { objs := [permanent 1 0, permanent 2 2, permanent 3 1, permanent 15 0],
+      pls := [player, player, player], fresh := 16, apl := 0 }
+  let assigned := (assignE sculptor (fun id => id % 3)).run g
+  (assigned.ext secTag).map List.head? == [some 3, some 2, some 1, some 15] &&
+    sectorOf assigned 2 == some 2 && sectorOf assigned 3 == some 0
+
 /-- THEOREM (702.158b): only creatures on the battlefield (permanents) are given one -/
 theorem assign_only_bf (g : Game) (i : Nat) (hi : i ∈ needing g) : ∃ o ∈ g.objs, o.p.id = i ∧ onBf o = true := by
-  simp only [needing, List.mem_map, List.mem_filter, Bool.and_eq_true] at hi
+  simp only [needing, needsSector, List.mem_map, List.mem_filter, Bool.and_eq_true] at hi
   obtain ⟨o, ⟨ho, ⟨⟨hb, _⟩, _⟩⟩, rfl⟩ := hi; exact ⟨o, ho, rfl, hb⟩
 
 /-- THEOREM (702.158b): no space sculptor: no permanent has a sector any more -/
