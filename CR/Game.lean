@@ -1687,15 +1687,25 @@ def stickerAbilityLine (g : Game) (record : List Int) : Option (List Int) := do
     some [holder, abRk, 0, Int.ofNat template, record.getD 4 0, -1, Int.ofNat index]
   else none
 
+def classLevels (p : SB.Perm) : List Nat := p.des.filterMap fun
+  | .classLevel level => some level
+  | _ => none
+
 def levelGrantTag : Nat := 141
 
-/-- A level bar registers its leveler name, inclusive lower and optional
-upper bounds, and the ability table entry it supplies. -/
+/-- Leveler rows check level counters against an inclusive range.
+Class rows end in `[0, 1]` and check the Class designation against a minimum. -/
 def levelAbilityLine (g : Game) (o : GO) : List Int → Option (List Int)
   | [name, low, high, template, index] =>
     let levels := (o.p.ctrs.count SB.CK.level : Int)
     if onBf o && !(g.out.any (·.1 == o.p.id)) && (l1 g o.p).name == name.toNat &&
       0 ≤ low && low ≤ levels && (high < 0 || levels ≤ high) then
+      some [(o.p.id : Int), abRk, 0, template, (o.p.ts : Int), -1, index]
+    else none
+  | [name, low, template, index, 0, 1] =>
+    let level := (classLevels o.p).head?.getD 1
+    if onBf o && !(g.out.any (·.1 == o.p.id)) && (l1 g o.p).name == name.toNat &&
+      0 ≤ low && low ≤ (level : Int) then
       some [(o.p.id : Int), abRk, 0, template, (o.p.ts : Int), -1, index]
     else none
   | _ => none

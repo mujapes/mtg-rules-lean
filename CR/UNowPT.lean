@@ -873,10 +873,7 @@ theorem levelAbilityLines_erase (g : Game) : levelAbilityLines (erase g) = level
     have name : (l1 (erase g) (eraseO o).p).name = (l1 g o.p).name :=
       congrArg (·.name) (l1_erase g o.p)
     unfold levelAbilityLine
-    split
-    · rw [name]
-      rfl
-    · rfl
+    split <;> first | (rw [name]; rfl) | rfl
   unfold levelAbilityLines
   rw [show (erase g).ext levelGrantTag = g.ext levelGrantTag by rfl]
   split

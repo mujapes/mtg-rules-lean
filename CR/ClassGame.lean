@@ -22,7 +22,7 @@ namespace CR.ClassGame
 open CR CR.Gm CR.GameValid
 
 /-- the class levels a permanent is designated with (at most one when only gainE sets them) -/
-def lvls (p : SB.Perm) : List Nat := p.des.filterMap fun d => match d with | .classLevel n => some n | _ => none
+abbrev lvls (p : SB.Perm) : List Nat := UNow.classLevels p
 
 /-- 717.2d: a permanent with no level is treated as level 1 -/
 def levelOf (p : SB.Perm) : Nat := (lvls p).head?.getD 1
@@ -50,7 +50,7 @@ by
     cases d <;> first | rfl | (rename_i n; have := h n hd.1; subst this; simp at hd)
   have hn : (p.des.filter (· != SB.Desig.classLevel l)).filterMap
       (fun d => match d with | .classLevel n => some n | _ => none) = [] := List.filterMap_eq_nil_iff.mpr h0
-  unfold levelOf lvls desF
+  unfold levelOf lvls UNow.classLevels desF
   simp only [Bool.false_eq_true, ite_false, ite_true]
   split
   · rename_i hc
@@ -66,7 +66,7 @@ by
 
 /-- 400.7: a permanent that changes zones is a new object with no level (level 1 again) -/
 theorem reborn_level (p : SB.Perm) : levelOf p.reborn = 1 := by
-  simp [levelOf, lvls, SB.Perm.reborn, SB.Perm.printed, SB.Perm.setF, SB.Perm.clrF]
+  simp [levelOf, lvls, UNow.classLevels, SB.Perm.reborn, SB.Perm.printed, SB.Perm.setF, SB.Perm.clrF]
 
 /-- 717.2a: gaining a level is only possible from level N-1 (no skipping), with sorcery timing -/
 theorem canGain_iff (sorc : Bool) (p : SB.Perm) (N : Nat) :
@@ -171,6 +171,34 @@ theorem levelBarStatic_enabled (level : Nat) (ability : Sab) (g : Game) (source 
 theorem levelBarStatic_disabled (level : Nat) (ability : Sab) (g : Game) (source : GO)
     (lower : levelOf source.p < level) : levelBarStatic level ability g source = [] := by
   simp [levelBarStatic, ClassLevel.has, Nat.not_le.mpr lower]
+
+/-- Register the printed ability instance supplied by a Class level.
+The layer-six table reads the designation, independently of level counters. -/
+def classLevelGrant (name level template index : Nat) : List Int :=
+  [Int.ofNat name, Int.ofNat level, Int.ofNat template, Int.ofNat index, 0, 1]
+
+theorem classLevelGrant_below (g : Game) (o : GO) (name level template index : Nat)
+    (lower : levelOf o.p < level) :
+    UNow.levelAbilityLine g o (classLevelGrant name level template index) = none := by
+  have below : ¬ level ≤ (UNow.classLevels o.p).head?.getD 1 := Nat.not_le.mpr lower
+  simp [UNow.levelAbilityLine, classLevelGrant, below]
+
+#guard
+  let p : SB.Perm :=
+    { id := 2, ctrl := 0, name := 19, tough := 0, damage := 0, dt := false, legend := false }
+  let card : GO := { p := p, zone := .battlefield }
+  let g : Game := { objs := [card], pls := [], fresh := 3, ext := fun tag =>
+    if tag == UNow.levelGrantTag then [classLevelGrant 19 2 20 0] else [] }
+  let counterOnly := { p with ctrs := [SB.CK.level, SB.CK.level] }
+  let reached := { p with des := [.classLevel 2] }
+  let table := fun n => if n == 20 then [42] else []
+  let abilities (p : SB.Perm) := abNow table { g with objs := [{ card with p }] } p
+  let removed :=
+    { g with
+      objs := [{ card with p := reached }]
+      ext := fun tag => if tag == lsTag then [[2, 13, 1, 0, 4, -1, 0]] else g.ext tag }
+  (abilities p).isEmpty && (abilities counterOnly).isEmpty && abilities reached == [42] &&
+    (abNow table removed reached).isEmpty
 
 /-- 717.2a: an activated ability associated with a level bar must
 also meet the ordinary activation restrictions. -/
