@@ -107,7 +107,7 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
         (.prims src []) (replacePrimitive_NG P src) trivial ps
   | .draw pl, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .leave t z, _ => departureReturns_NG P _
-      (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+      (attractionArrival_NG P _ _ (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial))
   | .move t z, _ => departureReturns_NG P _
       (preparedEntries_NG P _ (attractionArrival_NG P _ _
         (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)))
@@ -115,7 +115,7 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .destroy t rz, _ => departureReturns_NG P _
       (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .sacrifice t rz, _ => departureReturns_NG P _
-      (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+      (attractionArrival_NG P _ _ (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial))
   | .token p, _ => replToken_NG P p
   | .tokenOf pk, _ => by
     intro p

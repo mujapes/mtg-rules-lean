@@ -123,7 +123,7 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
         (.prims src []) (replacePrimitive_HKD src) trivial ps
   | .draw pl, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .leave t z, _ => departureReturns_HKD _
-      (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+      (attractionArrival_HKD _ _ (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial))
   | .move t z, _ => departureReturns_HKD _
       (preparedEntries_HKD _ (attractionArrival_HKD _ _
         (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)))
@@ -131,7 +131,7 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .destroy t rz, _ => departureReturns_HKD _
       (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .sacrifice t rz, _ => departureReturns_HKD _
-      (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+      (attractionArrival_HKD _ _ (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial))
   | .token p, _ => replToken_HKD p
   | .tokenOf pk, _ => by
     intro p

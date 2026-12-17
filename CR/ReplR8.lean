@@ -119,7 +119,7 @@ def evInstr : EffI → Option ((Game → Option REv) × (REv → EffI))
   | .move t z => some (evMove t z, dkG (fun i z => .move i z) (fun _ => .move t z))
   | .destroy t rz => some (fun g => (findBf g t).bind fun o => if o.p.has SB.Flag.indestr then none else some (.destroy t),
       dkG (fun i z => .destroy i (fun _ => z)) (fun _ => .destroy t rz))
-  | .sacrifice t rz => some (fun g => (findBf g t).map fun o => .move t .battlefield (finAfter o (rz .graveyard)) {},
+  | .sacrifice t rz => some (evSacrifice t rz,
       dkG (fun i z => .sacrifice i (fun _ => z)) (fun _ => .sacrifice t rz))
   | .putOnto t h => some (evMove t .battlefield, dkG (fun i z => if z = .battlefield then .putOnto i h else .move i z) (fun _ => .putOnto t h))
   | .putOntoC t => some (evMove t .battlefield, dkG (fun i z => if z = .battlefield then .putOntoC i else .move i z) (fun _ => .putOntoC t))
@@ -136,7 +136,9 @@ def finishEventInstruction (instruction effect : EffI) : EffI :=
   | .move id zone => finishLinkedReturns (withPreparedEntries (withAttractionArrival (evMove id zone) effect))
   | .first choose zone => finishLinkedReturns (withPreparedEntries
       (withAttractionArrival (ordinaryFirstEvent choose zone) effect))
-  | .leave _ _ | .destroy _ _ | .sacrifice _ _ => finishLinkedReturns effect
+  | .leave id zone => finishLinkedReturns (withAttractionArrival (evMove id zone) effect)
+  | .sacrifice id dest => finishLinkedReturns (withAttractionArrival (evSacrifice id dest) effect)
+  | .destroy _ _ => finishLinkedReturns effect
   | .putOnto id _ | .putOntoC id => withPreparedEntries (withAttractionArrival (evMove id .battlefield) effect)
   | _ => effect
 
@@ -154,7 +156,8 @@ linked returns or intrinsic prepared designation. -/
 def eventFinishingIdle (instruction : EffI) (g : Game) : Prop :=
   match instruction with
   | .move _ _ | .first _ _ => noReturns g ∧ g.ext intrinsicPreparedTag = [] ∧ g.ext astrotoriumBackTag = []
-  | .leave _ _ | .destroy _ _ | .sacrifice _ _ => noReturns g
+  | .leave _ _ | .sacrifice _ _ => noReturns g ∧ g.ext astrotoriumBackTag = []
+  | .destroy _ _ => noReturns g
   | .putOnto _ _ | .putOntoC _ => g.ext intrinsicPreparedTag = [] ∧ g.ext astrotoriumBackTag = []
   | _ => True
 
@@ -171,6 +174,7 @@ theorem finishEventInstruction_run (I effect : EffI) (g : Game) (idle : eventFin
     first
     | exact finishLinkedReturns_run effect g idle
     | exact (withPreparedEntries_idle g _ idle.1).trans (withAttractionArrival_idle _ _ g idle.2)
+    | exact (finishLinkedReturns_run _ g idle.1).trans (withAttractionArrival_idle _ _ g idle.2)
     | exact (finishLinkedReturns_run _ g idle.1).trans
         ((withPreparedEntries_idle g _ idle.2.1).trans (withAttractionArrival_idle _ _ g idle.2.2))
 

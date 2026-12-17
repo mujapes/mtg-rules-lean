@@ -3813,6 +3813,38 @@ def replG (g : Game) (e : REv) : Option REv :=
   | none => (repl (pickG g) (rows g) e).1
   | some rule => (attractionReplacement g e rule).1
 
+/-- 718.6a: the junkyard is a face-up pile of cards in command, indexed
+by owner and the new object identity produced by the move. -/
+def attractionJunkyardTag : Nat := 222
+
+theorem astrotorium_move_to_graveyard (g : Game) (card : GO) (origin : Zone)
+    (found : objById g card.p.id = some card) (marked : hasAstrotoriumBack g card = true) :
+    let event := REv.move card.p.id origin .graveyard {}
+    ∃ rule, attractionRule g event = some rule ∧ rule.applies event = true ∧
+      rule.rewrite event = some (.move card.p.id origin .command {}) := by
+  dsimp only
+  simp only [attractionRule, found, Option.any_some, marked, ite_true, Option.some.injEq]
+  exact ⟨_, rfl, by simp <;> rfl, rfl⟩
+
+private def toZone : REv → Option Zone
+  | .move _ _ destination _ => some destination
+  | _ => none
+
+def attractionJunkyardMove (g : Game) (event : REv) : Option Nat := do
+  let intrinsic ← attractionRule g event
+  let ordinary := rows g
+  let (result, attributed) ← (traceG g event).foldl (fun state (tag, _, _) => do
+    let (previous, attributed) ← state
+    let selected ← if tag == intrinsic.tag then some intrinsic else ordinary.find? (·.tag == tag)
+    let next ← selected.rewrite previous
+    return (next, tag == intrinsic.tag || (attributed && toZone previous == toZone next)))
+    (some (event, false))
+  if attributed then
+    match result with
+    | .move card _ .command _ => some card
+    | _ => none
+  else none
+
 theorem replG_ordinary (g : Game) (e : REv) (ordinary : attractionRule g e = none) :
     replG g e = (repl (pickG g) (rows g) e).1 := by
   simp [replG, ordinary]
@@ -4408,6 +4440,18 @@ def sbaGraveyardOrderRows (g : Game) (moves : List Event) (objects : List GO) : 
         [(new : Int), (g.fresh : Int), (graveyardRank g card.owner old : Int)]
     | _ => none
 
+/-- 718.6a: state-based moves have a separate event batch. Record a
+junkyard arrival only when the replacement produced that actual move. -/
+def sbaJunkyardRows (g : Game) (moves : List Event) (objects : List GO) : List (List Int) :=
+  moves.filterMap fun
+    | .zone old new .battlefield .command => do
+      let source ← objById g old
+      let arrived ← objects.find? (fun card => card.p.id == new && card.zone == .command)
+      if ReplGame.attractionJunkyardMove g (sbaE g source) == some old then
+        some [Int.ofNat arrived.owner, Int.ofNat new]
+      else none
+    | _ => none
+
 def sbaExt (g : Game) (moves : List Event) (objects : List GO) (start : Nat) (order : List Nat) : Nat → List (List Int) :=
   let ext := (ReplGame.wbG (sbaTr g) g).ext
   fun tag =>
@@ -4415,6 +4459,7 @@ def sbaExt (g : Game) (moves : List Event) (objects : List GO) (start : Nat) (or
     else if tag = regeneratedTag then ext tag ++ sbaRegenerated g
     else if tag = sbaGraveyardTag then sbaGraveyardRows g moves
     else if tag = graveyardOrderTag then sbaGraveyardOrderRows g moves objects ++ ext tag
+    else if tag = ReplGame.attractionJunkyardTag then ext tag ++ sbaJunkyardRows g moves objects
     else descentExt g.tbase g.cleanups ext objects moves tag
 
 theorem sbaExt_graveyardCount (g : Game) (moves : List Event) (objects : List GO)
@@ -4483,6 +4528,26 @@ theorem step_graveyard_order_rows (g : Game) (applied : applies g = true) :
       sbaGraveyardOrderRows g result.2.1 result.1 ++
         (ReplGame.wbG (sbaTr g) g).ext graveyardOrderTag := by
   simp [step, applied, sbaExt, StickerTrace.tag, regeneratedTag, sbaGraveyardTag, graveyardOrderTag]
+
+theorem step_junkyard_arrivals (g : Game) (applied : applies g = true) :
+    let result := run (bfView g) g.fresh g.objs
+    (step g).ext ReplGame.attractionJunkyardTag =
+      g.ext ReplGame.attractionJunkyardTag ++ sbaJunkyardRows g result.2.1 result.1 := by
+  simp [step, applied, sbaExt, StickerTrace.tag, regeneratedTag, sbaGraveyardTag,
+    graveyardOrderTag, ReplGame.attractionJunkyardTag, ReplGame.wbG, ReplGame.rTag] <;> split <;> rfl
+
+#guard
+  let seat : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let attraction : GO :=
+    { zone := .battlefield, owner := 1, p :=
+      { id := 2, ctrl := 0, name := 20, tough := 0, damage := 0, dt := false, legend := false,
+        creatureOrBattle := true, ctype := 2 ^ SB.CT.creature + 2 ^ SB.CT.artifact } }
+  let game : Game :=
+    { objs := [attraction], pls := [seat, seat], fresh := 3,
+      ext := fun tag => if tag == ReplGame.astrotoriumBackTag then [[2]] else [] }
+  let state := step game
+  state.sevs.contains (.zone 2 3 .battlefield .command) &&
+    state.ext ReplGame.attractionJunkyardTag == [[1, 3]]
 
 theorem step_sticker_rows (g : Game) (applied : applies g = true) :
     let r := run (bfView g) g.fresh g.objs

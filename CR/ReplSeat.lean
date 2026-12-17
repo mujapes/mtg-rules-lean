@@ -78,7 +78,7 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
         (.prims src []) (replacePrimitive_seat n src) trivial ps
   | .draw pl, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .leave t z, _ => departureReturns_seat n _
-      (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+      (attractionArrival_seat n _ _ (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial))
   | .move t z, _ => departureReturns_seat n _
       (preparedEntries_seat n _ (attractionArrival_seat n _ _
         (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)))
@@ -86,7 +86,7 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .destroy t rz, _ => departureReturns_seat n _
       (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .sacrifice t rz, _ => departureReturns_seat n _
-      (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+      (attractionArrival_seat n _ _ (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial))
   | .token p, h => fun count => ⟨trivial, rep_seat n _ h count⟩
   | .tokenOf pk, h => by
     intro g

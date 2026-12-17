@@ -1089,38 +1089,6 @@ theorem withPreparedEntries_single (g : Game) (effect : EffI) (id : Nat)
   rw [lookL_run, arrived]
   rfl
 
-/-- 718.6a: the junkyard is a face-up pile of cards in command, indexed
-by owner and the new object identity produced by the move. -/
-def attractionJunkyardTag : Nat := 222
-
-theorem astrotorium_move_to_graveyard (g : Game) (card : GO) (origin : Zone)
-    (found : objById g card.p.id = some card) (marked : hasAstrotoriumBack g card = true) :
-    let event := REv.move card.p.id origin .graveyard {}
-    ∃ rule, attractionRule g event = some rule ∧ rule.applies event = true ∧
-      rule.rewrite event = some (.move card.p.id origin .command {}) := by
-  dsimp only
-  simp only [attractionRule, found, Option.any_some, marked, ite_true, Option.some.injEq]
-  exact ⟨_, rfl, by simp <;> rfl, rfl⟩
-
-private def toZone : REv → Option Zone
-  | .move _ _ destination _ => some destination
-  | _ => none
-
-private def attractionJunkyardMove (g : Game) (event : REv) : Option Nat := do
-  let intrinsic ← attractionRule g event
-  let ordinary := rows g
-  let (result, attributed) ← (traceG g event).foldl (fun state (tag, _, _) => do
-    let (previous, attributed) ← state
-    let selected ← if tag == intrinsic.tag then some intrinsic else ordinary.find? (·.tag == tag)
-    let next ← selected.rewrite previous
-    return (next, tag == intrinsic.tag || (attributed && toZone previous == toZone next)))
-    (some (event, false))
-  if attributed then
-    match result with
-    | .move card _ .command _ => some card
-    | _ => none
-  else none
-
 def markJunkyardArrival (old start : Nat) (g : Game) : Game :=
   match (g.evs.drop start).findSome? (fun
       | Event.zone id next _ .command => if id == old then some next else none
@@ -1216,11 +1184,15 @@ ordinary first-card move branch. -/
 def ordinaryFirstEvent (choose : GO → Bool) (destination : Zone) (g : Game) : Option REv :=
   if (markedMadness choose destination g).isSome then none else evFirst choose destination g
 
+def evSacrifice (id : Nat) (destination : Zone → Zone) (g : Game) : Option REv :=
+  (findBf g id).map fun o => .move id .battlefield (finAfter o (destination .graveyard)) {}
+
 /-- Wrap each event-producing instruction in the replacement step. -/
 def replT : EffI → EffI
   | .prims src ps => ps.foldr (fun q acc => .seq (replacePrimitive src q) acc) (.prims src [])   -- R8 core item 5: each primitive as written runs on the keyword-aware path
   | .draw pl => evT (fun _ => some (.draw pl)) (dkG (fun i z => .move i z) (fun _ => .draw pl)) (.draw pl)
-  | .leave t z => withPhaseReturns (withExileReturns (evT (evMove t z) (dkG (fun i z => .leave i z) (fun _ => .leave t z)) (.leave t z)))
+  | .leave t z => withPhaseReturns (withExileReturns (withAttractionArrival (evMove t z)
+      (evT (evMove t z) (dkG (fun i z => .leave i z) (fun _ => .leave t z)) (.leave t z))))
   | .move t z => withPhaseReturns (withExileReturns (withPreparedEntries (withAttractionArrival (evMove t z)
       (evT (evMove t z) (dkG (fun i z => .move i z) (fun _ => .move t z)) (.move t z)))))
   | .first q z => withPhaseReturns (withExileReturns (withPreparedEntries
@@ -1228,9 +1200,9 @@ def replT : EffI → EffI
   | .destroy t rz => withPhaseReturns (withExileReturns (evT
       (fun g => (findBf g t).bind fun o => if o.p.has SB.Flag.indestr then none else some (.destroy t))
       (dkG (fun i z => .destroy i (fun _ => z)) (fun _ => .destroy t rz)) (.destroy t rz)))
-  | .sacrifice t rz => withPhaseReturns (withExileReturns
-      (evT (fun g => (findBf g t).map fun o => .move t .battlefield (finAfter o (rz .graveyard)) {})
-        (dkG (fun i z => .sacrifice i (fun _ => z)) (fun _ => .sacrifice t rz)) (.sacrifice t rz)))
+  | .sacrifice t rz => withPhaseReturns (withExileReturns (withAttractionArrival (evSacrifice t rz)
+      (evT (evSacrifice t rz)
+        (dkG (fun i z => .sacrifice i (fun _ => z)) (fun _ => .sacrifice t rz)) (.sacrifice t rz))))
   | .token p => replToken p
   | .tokenOf pk => .lookToken pk fun
       | none => .book id id_book
@@ -1289,10 +1261,11 @@ def replT : EffI → EffI
       ext := fun tag => if tag == astrotoriumBackTag then [[2]] else [] }
   let discarded := (replT (.move 2 .graveyard)).run game
   let selected := (replT (.first (fun o => o.p.id == 2) .graveyard)).run game
+  let sacrificed := (replT (.sacrifice 2 id)).run game
   let ordinaryCommand := (replT (.move 2 .command)).run game
   let movedAgain := (replT (.move 3 .exile)).run discarded
   attractionJunkyard 1 discarded == [3] && attractionJunkyard 1 selected == [3] &&
-    (attractionJunkyard 0 discarded).isEmpty &&
+    attractionJunkyard 1 sacrificed == [3] && (attractionJunkyard 0 discarded).isEmpty &&
     (attractionJunkyard 1 ordinaryCommand).isEmpty && (attractionJunkyard 1 movedAgain).isEmpty
 
 private theorem replT_lookN (read : Game → List Nat) (next : List Nat → EffI)
