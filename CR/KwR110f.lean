@@ -12,10 +12,10 @@ ceases to exist, no new object, no zone event), and its presence makes the SBA c
 namespace CR.KwR110f
 open CR CR.Gm
 
-theorem act_gone (V : SB.G) (o : GO) (hb : onBf o = false) (hc : ceases o = true) : act V o = none := by
+theorem act_gone (V : SB.G) (o : GO) (hb : onBf o = false) (hc : ceasesOn V o = true) : act V o = none := by
   simp [act, hb, hc]
 
-theorem applies_of (g : Game) (o : GO) (ho : o ∈ g.objs) (hc : ceases o = true) : Gm.applies g = true := by
+theorem applies_of (g : Game) (o : GO) (ho : o ∈ g.objs) (hc : ceasesOn (bfView g) o = true) : Gm.applies g = true := by
   simp only [Gm.applies, Bool.or_eq_true]; exact .inl (.inr (List.any_eq_true.mpr ⟨o, ho, hc⟩))
 
 /-- the object is dropped by the SBA run: run on o :: l is run on l -/
@@ -27,12 +27,14 @@ theorem token_ceases (V : SB.G) (g : Game) (o : GO) (ho : o ∈ g.objs) (ht : o.
     Gm.applies g = true ∧ act V o = none := by
   have hc : ceases o = true := by simp [ceases, ht, hz, hp]
   have hb : onBf o = false := by simp [onBf, hz]
-  exact ⟨applies_of g o ho hc, act_gone V o hb hc⟩
+  exact ⟨applies_of g o ho (by simpa [ht] using hc), act_gone V o hb (by simpa [ht] using hc)⟩
 
 theorem copy_ceases_step (V : SB.G) (g : Game) (o : GO) (ho : o ∈ g.objs) (hc : o.copy = true)
-    (hs : o.zone ≠ .stack) (hz : o.zone ≠ .battlefield) (hp : o.zone ≠ .phased) :
+    (hs : o.zone ≠ .stack) (hz : o.zone ≠ .battlefield) (hp : o.zone ≠ .phased)
+    (unlinked : o.prepareSource = none) :
     Gm.applies g = true ∧ act V o = none := by
   have hc' : ceases o = true := by simp [ceases, hc, hz, hp, hs]
   have hb : onBf o = false := by simp [onBf, hz]
-  exact ⟨applies_of g o ho hc', act_gone V o hb hc'⟩
+  exact ⟨applies_of g o ho (by simpa [ceasesOn_unlinked, unlinked] using hc'),
+    act_gone V o hb (by simpa [ceasesOn_unlinked, unlinked] using hc')⟩
 end CR.KwR110f

@@ -54,6 +54,7 @@ structure GO where
   partOf : Option Nat := none   -- W1b (GO.parts, 713.4, 713.8, 731.2, 731.3): this card is a component of the melded or merged permanent with id i (that object carries the characteristics, 713.4/731.2); a component sits in zone .phased, which every reader of the battlefield already treats as not there, and goes to the zone the permanent went to when it leaves the battlefield (the SBA round, Gm.act)
   lay : Nat := 0             -- R96: the card's layout (Gm.Lay: 0 = ordinary, split, fuse split, flip, nonmodal DFC, modal DFC, adventurer, omen, prototype, preparation, meld)
   copiedInset : Option CopiedInset := none
+  preparedLink : Option (Nat × Nat) := none  -- source permanent and original exile-copy identity
 
 /-- 603.7 a delayed triggered ability waiting in the game: controller, source, which of the source's
 triggered abilities it is (its effect), lasting (stated duration, 603.7b), born (Game.evs length when
@@ -3723,9 +3724,29 @@ theorem namesMatch_equivalent (g : Game) (a b : Nat) (an : a ≠ 0) (bn : b ≠ 
 /-- R7: the SBA view without the rows (sbaE reads it; bfView adds the rows' decisions) -/
 def bfView0 (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, nameClass := nameClass g, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := allAttackedBattleIds g, partDest := partDestOf g, team := teamOf g, worldInRange := battlefieldPermanentInRange g }   -- W1b
 
+def preparedDesignation : SB.Desig := .other 7233
+
+def GO.prepareSource (o : GO) : Option Nat := do
+  if o.token || !o.copy || o.zone != .exile then none else
+    let (source, original) ← o.preparedLink
+    if o.p.id == original then some source else none
+
 /-- 704.5d / 704.5e -/
 def ceases (o : GO) : Bool :=
   (o.token && o.zone != .battlefield && o.zone != .phased) || (o.copy && o.zone != .stack && o.zone != .battlefield && o.zone != .phased)   -- 702.26d (R32): phased-out tokens and copies continue to exist
+
+/-- 723.3c: an exiled prepare copy survives while its linked permanent
+remains on the battlefield with the prepared designation. -/
+def ceasesOn (V : G) (o : GO) : Bool :=
+  ceases o && !o.prepareSource.any (fun source =>
+    V.bf.any (fun p => p.id == source && p.des.contains preparedDesignation))
+
+@[simp] theorem ceasesOn_token (V : G) (o : GO) (token : o.token = true) : ceasesOn V o = ceases o := by
+  simp [ceasesOn, GO.prepareSource, token]
+
+theorem ceasesOn_unlinked (V : G) (o : GO) (unlinked : o.prepareSource = none) :
+    ceasesOn V o = ceases o := by
+  simp [ceasesOn, unlinked]
 
 /-- a death can be replaced to exile, hand or library; anything else stays the graveyard -/
 def deathZ : Zone → Zone
@@ -3916,12 +3937,12 @@ def act (V : G) (o : GO) : Option GO :=
       else if V.dout o.p.id == 3 && dmgOnly V o && o.p.ctrs.contains SB.CK.shield then some { o with p := { o.p with ctrs := o.p.ctrs.erase SB.CK.shield } }
       else some { o with zone := sbaZ o (V.dout o.p.id), cvo := none, rgn := [], partOf := none, p := (leaveP o { o.p with ctrl := o.owner }).reborn }   -- W1: 400.7/707.2/712.6a (leaveP)
     else some { o with p := fixP V o.p }
-  else if ceases o then none
+  else if ceasesOn V o then none
   else match pdest V o with
     | some z => some { o with zone := z, partOf := none, p := ({ o.p with ctrl := o.owner }).reborn }
     | none => some o
 
-def applies (g : Game) : Bool := SB.applies (bfView g) || g.objs.any ceases || g.objs.any (partGo (bfView g))
+def applies (g : Game) : Bool := SB.applies (bfView g) || g.objs.any (ceasesOn (bfView g)) || g.objs.any (partGo (bfView g))
 
 theorem applies_retire (g : Game) : applies (retireBattleAttacks g) = applies g := by
   simp only [applies, bfView_retire]
@@ -4234,7 +4255,7 @@ theorem pdest_spec (V : G) (o : GO) (z : Zone) (h : pdest V o = some z) :
   · rw [if_neg hz] at h; cases h
 
 /-- W1b: the objects an SBA round touches -/
-def touch (V : G) (o : GO) : Bool := (onBf o && (dies V o.p || chg V o.p)) || ceases o || partGo V o
+def touch (V : G) (o : GO) : Bool := (onBf o && (dies V o.p || chg V o.p)) || ceasesOn V o || partGo V o
 
 theorem w_regen (p : Perm) : w { p with damage := 0, dt := false, tapped := true } = w p := by simp [w]
 
@@ -4288,7 +4309,7 @@ theorem act_le (V : G) (o : GO) : mo (act V o) ≤ m o := by
       simp only [mo, m, onBf]; simp [ceases, hz]; have := dT_fix V o.p; omega
   · unfold act
     rw [if_neg hb]
-    by_cases hc : ceases o = true
+    by_cases hc : ceasesOn V o = true
     · rw [if_pos hc]; simp [mo]
     · rw [if_neg hc]
       cases hp : pdest V o with
@@ -4305,7 +4326,7 @@ theorem act_lt (V : G) (o : GO) (h : touch V o = true) : mo (act V o) < m o := b
   unfold act
   by_cases hb : onBf o = true
   · have hz : o.zone = .battlefield := by simpa [onBf] using hb
-    have hc : ceases o = false := by simp [ceases, hz]
+    have hc : ceasesOn V o = false := by simp [ceasesOn, ceases, hz]
     have hpg : partGo V o = false := by simp [partGo, hb]
     rw [if_pos hb]
     by_cases hd : dies V o.p = true
@@ -4316,8 +4337,11 @@ theorem act_lt (V : G) (o : GO) (h : touch V o = true) : mo (act V o) < m o := b
       have := w_fix_lt V o.p hch
       simp only [mo, m, onBf]; simp [ceases, hz]; have := dT_fix V o.p; omega
   · rw [if_neg hb]
-    by_cases hc : ceases o = true
-    · rw [if_pos hc]; simp only [mo, m, hc, if_true]; omega
+    by_cases hc : ceasesOn V o = true
+    · have raw : ceases o = true := by
+        simp only [ceasesOn, Bool.and_eq_true] at hc
+        exact hc.1
+      rw [if_pos hc]; simp only [mo, m, raw, if_true]; omega
     · rw [if_neg hc]
       have hg : partGo V o = true := by simp [touch, hb, hc] at h; exact h
       have hb2 : onBf o = false := by simpa using hb
@@ -4423,12 +4447,13 @@ def sys : SBASys Game where
   dec := dec
   idle := fun g h => by unfold step; rw [if_neg (by simp [h])]
 
-/-- 704.5d/e after the loop: no token outside the battlefield, no spell copy outside the
-stack, and the battlefield view satisfies every SBA.lean conclusion. -/
+/-- 704.5d/e after the loop: all remaining tokens and copies satisfy the
+zone and lifetime checks, and the battlefield view satisfies the SBAs. -/
 theorem settled (g : Game) :
-    (sbaFix sys g).objs.all (fun o => !ceases o) = true ∧ SB.applies (bfView (sbaFix sys g)) = false := by
+    (sbaFix sys g).objs.all (fun o => !ceasesOn (bfView (sbaFix sys g)) o) = true ∧ SB.applies (bfView (sbaFix sys g)) = false := by
   have := sbaFix_done sys g
-  simp only [sys, applies, Bool.or_eq_false_iff] at this
+  change applies (sbaFix sys g) = false at this
+  simp only [applies, Bool.or_eq_false_iff] at this
   refine ⟨?_, this.1.1⟩
   simp only [List.all_eq_true, Bool.not_eq_true']
   intro o ho; simpa using List.any_eq_false.mp this.1.2 o ho

@@ -115,7 +115,7 @@ theorem run_keeps_stack (V : SB.G) : ∀ (f : Nat) (l : List GO) (o : GO), o ∈
     simp only [run]
     rcases List.mem_cons.mp h with rfl | h
     · have ha : Gm.act V o = some o := by
-        simp [Gm.act, onBf, hz, ceases, ht, pdest]
+        simp [Gm.act, onBf, hz, ceasesOn, ceases, ht, pdest]
       rw [ha]; simp
     · have ih := run_keeps_stack V f xs o h hz ht
       have ih' := run_keeps_stack V (f+1) xs o h hz ht
@@ -332,6 +332,8 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .choose pl k imp d n f o, g, h => EffI.keeps (o (pickC g pl k imp d n f)) g h
   | .look r k, g, h => EffI.keeps (k (r g)) g h
   | .lookToken r k, g, h => EffI.keeps (k (r g)) g h
+  | .prepareCopy source profile, g, _ =>
+      fun o ho hz => ⟨o, PrepareOne.ensureCopy_mem profile g source o ho, rfl, hz⟩
   | .emblem pl, g, _ => fun o ho hz => ⟨o, by simp [EffI.run, emblemG, ho], rfl, hz⟩
   | .bottom pl q, g, _ => fun o ho hz =>
       ⟨o, commitReorder_keep _ _ _ _ (botObjs_perm g pl q) ho (by rw [hz]; decide), rfl, hz⟩

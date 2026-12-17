@@ -482,7 +482,7 @@ theorem component_follows (g : Game) (o : GO) (i : Nat) (z : Zone) (ho : o ∈ g
   have hpd : pdest (bfView g) o = some z := by
     simp [pdest, hz, hp, bfView, partDestNow, hd, hzb, hzs, hzo]
   have ha : Gm.act (bfView g) o = some { o with zone := z, partOf := none, p := ({ o.p with ctrl := o.owner }).reborn } := by
-    simp [Gm.act, hb, hc, hpd]
+    simp [Gm.act, hb, ceasesOn, hc, hpd]
   refine ⟨ha, ?_, ?_⟩
   · unfold Gm.applies; simp only [Bool.or_eq_true]
     exact .inr (List.any_eq_true.mpr ⟨o, ho, by simp [partGo, hb, hpd]⟩)
@@ -499,7 +499,7 @@ theorem component_same_round (g : Game) (o h : GO) (i : Nat) (z : Zone) (ho : o 
   have hb : onBf o = false := by simp [onBf, hz]
   have hpd : pdest (bfView g) o = some z := by
     simp [pdest, hz, hp, bfView, partDestNow, hnd, hh, hd, hzb, hzs, hzo]
-  simp [Gm.act, hb, hc, hpd]
+  simp [Gm.act, hb, ceasesOn, hc, hpd]
 
 /-- where the permanent went is read from its own zone event (moves by effects, SBA moves) -/
 theorem dest_of_event (g : Game) (i n : Nat) (z : Zone) (h : g.evs = [.zone i n .battlefield z]) (hs : g.sevs = []) :

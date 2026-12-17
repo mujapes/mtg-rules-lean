@@ -346,9 +346,8 @@ theorem order_not_others (g : Game) (pl : Nat) (rk) (k : Nat × Nat)
     (setOrd g pl rk).tord k = g.tord k := by
   simp only [setOrd]; split <;> simp only [hc, Bool.false_eq_true, ite_false]
 
-/-- 704.5d/e: on a settled board no token is outside the battlefield and no copy of a card
-or spell is outside the stack/battlefield (they have ceased to exist) -/
-theorem settled_no_ceased (g : Game) (h : Gm.applies g = false) : ∀ o ∈ g.objs, ceases o = false := by
+/-- 704.5d/e: a settled board satisfies the lifetime checks for tokens and copies. -/
+theorem settled_no_ceased (g : Game) (h : Gm.applies g = false) : ∀ o ∈ g.objs, ceasesOn (bfView g) o = false := by
   intro o ho
   simp only [Gm.applies, Bool.or_eq_false_iff, List.any_eq_false] at h
   simpa using h.1.2 o ho
