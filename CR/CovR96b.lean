@@ -10,11 +10,46 @@ what is on the stack, what the spell becomes when it leaves the stack, what a co
 General forms are in CR/CovR96a; here each is tied to the layout whose rule states it.
 Quantified over every rules record, state and input; no card names.
 
-Not claimed (GAPS 370): 716.3d and the matching Omen rule (where the resolving spell goes: the loop's `dest` is not
-layout-aware), a prototyped permanent leaving the battlefield (719.4 for permanents), the exile-copy lifetime for prepared permanents.
+The Adventure and Omen resolution destinations are implemented in GameValidStackP4.
+This file also supplies the profile readers used by effects that inspect an inset.
 -/
 namespace CR.CovR96b
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.CovR96a
+
+/-- Read the printed inset for a face-up object independently of the
+profile selected for casting or currently used on the stack. -/
+private def insetProfile (layout : Nat) (g : Game) (o : GO) : Option SB.Perm :=
+  if o.lay == layout && !downNow g o.p.id then o.alt[0]? else none
+
+private theorem insetProfile_showAlt (layout : Nat) (g : Game) (o : GO) (face : Nat) :
+    insetProfile layout g (o.showAlt face) = insetProfile layout g o := by
+  rw [insetProfile, insetProfile, (showAlt_data o face).2.2.1,
+    (showAlt_data o face).2.1, (showAlt_kept face o).1]
+
+/-- 716.2a: the reader for effects that refer to an object that has an
+Adventure. The card and its Adventure spell both expose the inset. -/
+def adventureProfile (g : Game) (o : GO) : Option SB.Perm :=
+  insetProfile Lay.adventure g o
+
+theorem adventureProfile_faceUp (g : Game) (o : GO) (layout : o.lay = Lay.adventure)
+    (up : downNow g o.p.id = false) : adventureProfile g o = o.alt[0]? := by
+  simp [adventureProfile, insetProfile, layout, up]
+
+theorem adventureProfile_showAlt (g : Game) (o : GO) (face : Nat) :
+    adventureProfile g (o.showAlt face) = adventureProfile g o :=
+  insetProfile_showAlt Lay.adventure g o face
+
+/-- 721.2a: the reader for effects that refer to an object that has an Omen. -/
+def omenProfile (g : Game) (o : GO) : Option SB.Perm :=
+  insetProfile Lay.omen g o
+
+theorem omenProfile_faceUp (g : Game) (o : GO) (layout : o.lay = Lay.omen)
+    (up : downNow g o.p.id = false) : omenProfile g o = o.alt[0]? := by
+  simp [omenProfile, insetProfile, layout, up]
+
+theorem omenProfile_showAlt (g : Game) (o : GO) (face : Nat) :
+    omenProfile g (o.showAlt face) = omenProfile g o :=
+  insetProfile_showAlt Lay.omen g o face
 
 /-- THEOREM (709.2 / 716.2c / 721.2c / 723.2c, one statement for every layout): a card printed with
 several sets of characteristics is ONE card. Choosing a set makes no second object anywhere: the
@@ -241,11 +276,11 @@ theorem has_prepare_always (g : Game) (o : GO) (k : Nat) (hl : o.lay = Lay.prepa
 /-- 723.2a: select the inset characteristics independently of the
 characteristics currently displayed by the preparation card. -/
 def prepareProfile (g : Game) (o : GO) : Option SB.Perm :=
-  if o.lay == Lay.prepare && !downNow g o.p.id then o.alt[0]? else none
+  insetProfile Lay.prepare g o
 
 theorem prepareProfile_faceUp (g : Game) (o : GO) (layout : o.lay = Lay.prepare)
     (up : downNow g o.p.id = false) : prepareProfile g o = o.alt[0]? := by
-  simp [prepareProfile, layout, up]
+  simp [prepareProfile, insetProfile, layout, up]
 
 def preparedDesignation : SB.Desig := .other 7233
 
