@@ -1119,7 +1119,7 @@ private def objectProfileInRange (g : Game) (protector : Nat → Option Nat) (co
   if o.zone == .battlefield then
     let current := UNow.uNow g.tbase g o o.p.id
     combatSeatInRange g controller current.ctrl ||
-      (current.ty.ctype.testBit SB.CT.battle && (protector o.p.id).any (combatSeatInRange g controller))
+      (o.p.hasType SB.CT.battle && (protector o.p.id).any (combatSeatInRange g controller))
   else combatSeatInRange g controller (holderOf o)
 
 private def primitiveObjectInRange (g : Game) (protector : Nat → Option Nat) (controller id : Nat) : Bool :=
