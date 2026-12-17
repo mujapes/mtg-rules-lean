@@ -112,7 +112,7 @@ theorem adventure_choice (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) 
       faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j k) (.castC j md x tg alt adds dv fd)) ∧
     (o.showAlt 0).p = wear n o.p ∧ (o.showAlt 1).p = wear f o.p :=
   ⟨two_choices R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n f k hd ho hn (Or.inl hl) hb hk h1,
-   showAlt_zero o n hn, showAlt_alt o 0 f (by simp [hb])⟩
+   showAlt_zero o n hn (by simp [hl, Lay.adventure, Lay.fuse]), showAlt_alt o 0 f (by simp [hb])⟩
 
 /-- THEOREM (716.3a): casting an adventurer card as an Adventure, only the alternative
 characteristics are evaluated to see if it can be cast: the announcement check failing for the
@@ -166,7 +166,7 @@ theorem omen_choice (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg :
       faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j k) (.castC j md x tg alt adds dv fd)) ∧
     (o.showAlt 0).p = wear n o.p ∧ (o.showAlt 1).p = wear f o.p :=
   ⟨two_choices R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n f k hd ho hn (Or.inr (Or.inl hl)) hb hk h1,
-   showAlt_zero o n hn, showAlt_alt o 0 f (by simp [hb])⟩
+   showAlt_zero o n hn (by simp [hl, Lay.omen, Lay.fuse]), showAlt_alt o 0 f (by simp [hb])⟩
 
 /-- THEOREM (721.3a): casting an omen card as an Omen, only the alternative characteristics are
 evaluated to see if it can be cast. -/
@@ -200,7 +200,7 @@ theorem omen_normal_elsewhere (g : Game) (t : Nat) (z : Zone) (o : GO) (n : SB.P
               p := wear n (({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn) } ∈ (moveStackObj g t z).objs) ∧
     (wear n (({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn)).name = n.name ∧
     (o.showAlt 0).p = wear n o.p :=
-  ⟨off_stack_normal g t z o n hf hn hz, rfl, showAlt_zero o n hn⟩
+  ⟨off_stack_normal g t z o n hf hn hz, rfl, showAlt_zero o n hn (by simp [_hl, Lay.omen, Lay.fuse])⟩
 
 /-- THEOREM (721.3c + 721.2b): if an Omen spell is copied, the copy is also an Omen, with the
 alternative characteristics in use; the alternative set is among the values copied. -/
@@ -255,7 +255,7 @@ theorem prepare_never_alt (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat)
     (s.cc.c.ps.s.g.faceCh j = 0 → fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) =
         faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j 0) (.castC j md x tg alt adds dv fd)) ∧
       (o.showAlt 0).p = wear n o.p) := by
-  refine ⟨fun k hk => ?_, fun hk => ⟨?_, showAlt_zero o n hn⟩⟩
+  refine ⟨fun k hk => ?_, fun hk => ⟨?_, showAlt_zero o n hn (by simp [hl, Lay.prepare, Lay.fuse])⟩⟩
   · exact cast_refused R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn
       (by simp [forceTransformed, disturbTransformed, transformCastCard, hl, Lay.prepare, Lay.tdfc])
       (by simp [announcedFace, faceOK, hk, hl, Lay.prepare, Lay.tdfc, Lay.split, Lay.fuse, Lay.mdfc, Lay.adventure, Lay.omen, Lay.prototype])

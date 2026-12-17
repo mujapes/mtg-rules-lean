@@ -395,12 +395,46 @@ def GO.altUp (o : GO) : Bool :=
   | some n => o.p.name != n.name
   | none => false
 
+/-- 702.102b: combine the colors, supertypes, and keyword abilities printed on both halves.
+The shared name remains the key for the ordered pair of spells. -/
+def fusePrinted (normal left right : Perm) : Perm :=
+  { normal with color := left.color ||| right.color
+                sup := left.sup ||| right.sup
+                legend := left.legend || right.legend
+                kw := left.kw ||| right.kw
+                kwp := left.kwp ++ right.kwp }
+
+def GO.castNormal (o : GO) : Perm :=
+  match o.nrm, o.alt with
+  | some normal, left :: right :: _ =>
+    wear (if o.lay == Lay.fuse then fusePrinted normal left right else normal) o.p
+  | _, _ => nrmP o o.p
+
+theorem GO.castNormal_other (o : GO) (layout : o.lay ≠ Lay.fuse) :
+    o.castNormal = nrmP o o.p := by
+  unfold GO.castNormal
+  split
+  · simp_all [layout, nrmP]
+  · rfl
+
+@[simp] theorem GO.castNormal_id (o : GO) : o.castNormal.id = o.p.id := by
+  unfold GO.castNormal nrmP
+  split
+  · rfl
+  · split <;> rfl
+
+@[simp] theorem GO.castNormal_ctrl (o : GO) : o.castNormal.ctrl = o.p.ctrl := by
+  unfold GO.castNormal nrmP
+  split
+  · rfl
+  · split <;> rfl
+
 /-- 709.3/712.8b/716.3/719.3/721.3: o with its k-th alternative set of characteristics in use (k = 0,
 or no such set: its normal set) -/
 def GO.showAlt (k : Nat) (o : GO) : GO :=
   match k, o.alt[k - 1]? with
   | k' + 1, some f => { o with p := wear f o.p }
-  | _, _ => { o with p := nrmP o o.p }
+  | _, _ => { o with p := o.castNormal }
 
 
 /-! ## R9 (core item 2, A): the entry rules are rule code, not Game fields
@@ -1173,7 +1207,7 @@ theorem GO.showAlt_insetValues (face : Nat) (o : GO) :
   unfold GO.showAlt
   split
   · rfl
-  · cases normal : o.nrm <;> simp [GO.insetValues, nrmP, normal, wear]
+  · simp [GO.insetValues]
 
 /-- Snapshot the source's copiable inset for a new copy effect. -/
 def copyInsetValues (g : Game) (source : GO) (target : Nat) : CopiedInset :=
@@ -1258,12 +1292,31 @@ def isMask : Nat := 2 ^ SB.CT.instant ||| 2 ^ SB.CT.sorcery
 def applyT (e : TEff) (cur : TyV) : TyV :=
   if e.set then { e.v with ctype := e.v.ctype ||| (cur.ctype &&& isMask) } else ⟨cur.ctype ||| e.v.ctype, cur.cre || e.v.cre, cur.subs.filter (fun x => !e.drop x) ++ e.v.subs⟩
 
+/-- A printed or copy-exception type line takes precedence over the card table. -/
+def printedTypes (base : Nat → TyV) (p : Perm) : TyV :=
+  match p.tyP with
+  | some t => ⟨t.1, t.2.1, t.2.2⟩
+  | none => base p.name
+
+def splitPrintedTypes (left right : TyV) : TyV :=
+  ⟨left.ctype ||| right.ctype, left.cre || right.cre, (left.subs ++ right.subs).eraseDups⟩
+
+/-- 709.4c and 702.102b: derive the combined printed types where the shared
+profile is in use. A Room on the battlefield uses its own door rules. -/
+def combinedSplitTypes (base : Nat → TyV) (o : GO) : Option TyV := do
+  let normal ← o.nrm
+  let left ← o.alt[0]?
+  let right ← o.alt[1]?
+  if o.p.tyP.isNone && o.p.name == normal.name &&
+      (o.zone != .battlefield && o.zone != .phased) &&
+      (o.lay == Lay.fuse || (o.lay == Lay.split && o.zone != .stack)) then
+    some (splitPrintedTypes (printedTypes base left) (printedTypes base right))
+  else none
+
 /-- printed types (Perm.tyP, else by name), 702.151b reconfigure, plus 702.122a crew's "becomes a creature until end of turn" (Flag.eotCre, set
 by EffI.animate and cleared at cleanup) so layer 4 never undoes a crew -/
 def start (base : Nat → TyV) (o : GO) : TyV :=
-  let b : TyV := match o.p.tyP with
-    | some t => ⟨t.1, t.2.1, t.2.2⟩      -- 111.4: a token's types come from the effect that made it
-    | none => base o.p.name
+  let b := (combinedSplitTypes base o).getD (printedTypes base o.p)
   -- 702.151b: an attached reconfigure permanent isn't a creature
   let cre := b.cre && !(o.p.reconf && o.p.attached.isSome)
   ⟨b.ctype, cre || o.p.kw.testBit Flag.eotCre, b.subs⟩

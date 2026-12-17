@@ -76,21 +76,40 @@ theorem showAlt_alt (o : GO) (k : Nat) (f : SB.Perm) (h : o.alt[k]? = some f) : 
   simp [GO.showAlt, h]
 
 /-- the normal set in use -/
-theorem showAlt_zero (o : GO) (n : SB.Perm) (h : o.nrm = some n) : (o.showAlt 0).p = wear n o.p := by
-  simp [GO.showAlt, nrmP, h]
+theorem showAlt_zero (o : GO) (n : SB.Perm) (h : o.nrm = some n)
+    (layout : o.lay ≠ Lay.fuse) : (o.showAlt 0).p = wear n o.p := by
+  simp [GO.showAlt, GO.castNormal_other o layout, nrmP, h]
+
+/-- 702.102b: the fused announcement carries the printed colors and
+supertypes of both halves. -/
+theorem fused_printed_color_supertype (o : GO) (normal left right : SB.Perm)
+    (layout : o.lay = Lay.fuse) (normalFace : o.nrm = some normal)
+    (halves : o.alt = [left, right]) :
+    (o.showAlt 0).p.color = (left.color ||| right.color) ∧
+      (o.showAlt 0).p.sup = (left.sup ||| right.sup) := by
+  simp [GO.showAlt, GO.castNormal, layout, normalFace, halves, fusePrinted, wear]
+
+/-- A fused stack spell obtains its card types from both half profiles. -/
+theorem fused_stack_printed_types (base : Nat → TyV) (o : GO) (normal left right : SB.Perm)
+    (layout : o.lay = Lay.fuse) (stack : o.zone = .stack) (normalFace : o.nrm = some normal)
+    (halves : o.alt = [left, right]) (combined : o.p.name = normal.name)
+    (byName : o.p.tyP = none) :
+    combinedSplitTypes base o = some (splitPrintedTypes (printedTypes base left) (printedTypes base right)) := by
+  simp [combinedSplitTypes, layout, stack, normalFace, halves, combined, byName]
 
 /-- 712.6: the two printed profiles are applied independently. -/
 theorem double_face_profiles (o : GO) (front back : SB.Perm)
-    (normal : o.nrm = some front) (alternate : o.alt[0]? = some back) :
+    (normal : o.nrm = some front) (alternate : o.alt[0]? = some back)
+    (layout : o.lay ≠ Lay.fuse) :
     (o.showAlt 0).p = wear front o.p ∧ (o.showAlt 1).p = wear back o.p :=
-  ⟨showAlt_zero o front normal, showAlt_alt o 0 back alternate⟩
+  ⟨showAlt_zero o front normal layout, showAlt_alt o 0 back alternate⟩
 
 /-- the choice changes nothing but the set in use: the card data stays -/
 theorem showAlt_data (o : GO) (k : Nat) : (o.showAlt k).nrm = o.nrm ∧ (o.showAlt k).alt = o.alt ∧ (o.showAlt k).lay = o.lay ∧
     (o.showAlt k).zone = o.zone ∧ (o.showAlt k).owner = o.owner ∧ (o.showAlt k).p.id = o.p.id := by
   unfold GO.showAlt; split
   · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-  · unfold nrmP; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · exact ⟨rfl, rfl, rfl, rfl, rfl, GO.castNormal_id o⟩
 
 /-- the hand card the cast finds in that state is the card with the chosen set in use -/
 theorem hand_faceIn (s : FC) (j k pl : Nat) (o : GO) (h : findHand s.cc.c.ps.s.g pl j = some o) :
@@ -141,7 +160,7 @@ private theorem preparedFor_faceIn (s : FC) (j k player : Nat) :
     · unfold GO.showAlt
       split
       · rfl
-      · cases h : o.nrm <;> simp [GO.prepareSource, nrmP, h, wear]
+      · simp [GO.prepareSource]
     · rfl
   unfold preparedFor objById
   change (((g.objs.map (faceH j k)).find? (fun o => o.p.id == j)).bind
@@ -575,13 +594,19 @@ theorem mdfc_land_must_be_land (R ctr cpy dest tgt legal X a) (s : FC) (j : Nat)
   let startFace : SB.Perm :=
     { id := 1, name := 10, ctrl := 0, tough := 0, damage := 0, dt := false,
       legend := false, ctype := 2 ^ SB.CT.sorcery }
-  let left := { startFace with name := 11 }
-  let right := { startFace with name := 12 }
+  let left := { startFace with name := 11, color := 1, sup := 2 }
+  let right := { startFace with name := 12, color := 4, sup := 4 }
   let fused : GO :=
     { zone := .hand, p := startFace, nrm := some startFace, alt := [left, right], lay := Lay.fuse }
   let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
   let ext := fun tag : Nat => if tag = fusedResolutionTag then ([[10, 11, 12, 1, 2]] : List (List Int)) else []
-  let board : Game := { objs := [fused], pls := [player, player], fresh := 2, ext }
+  let printedType (name : Nat) : TyV :=
+    if name == 11 then ⟨2 ^ SB.CT.sorcery, false, [7]⟩
+    else if name == 12 then ⟨2 ^ SB.CT.instant, false, [8]⟩ else ⟨0, false, []⟩
+  let board : Game := { objs := [fused], pls := [player, player], fresh := 2, ext, tbase := printedType }
+  let combinedType (g : Game) (o : GO) : Bool :=
+    let types := tyGT g o
+    types.ctype == (2 ^ SB.CT.sorcery ||| 2 ^ SB.CT.instant) && types.subs == [7, 8]
   let halfDone (half spell : Nat) := Event.ext 79 [(half : Int), (spell : Int)]
   let log (event : Event) : EffI :=
     .book (fun g => { g with evs := g.evs ++ [event] }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
@@ -669,6 +694,12 @@ theorem mdfc_land_must_be_land (R ctr cpy dest tgt legal X a) (s : FC) (j : Nat)
     repeatedTarget.cc.c.ps.s.stack.isEmpty &&
     repeatedTarget.cc.c.ps.s.g.fresh == start.cc.c.ps.s.g.fresh &&
     spell.cc.c.ps.s.stack == [(2, 0)] && (spell.cc.c.pools.head?).any (·.c == 0) &&
+    (objById spell.cc.c.ps.s.g 2).any
+      (fun o => colNow spell.cc.c.ps.s.g o.p == 5 && o.p.sup == 6 && combinedType spell.cc.c.ps.s.g o) &&
+    (objById copied.cc.c.ps.s.g 3).any
+      (fun o => colNow copied.cc.c.ps.s.g o.p == 5 && o.p.sup == 6 && combinedType copied.cc.c.ps.s.g o) &&
+    (objById foreignHalf.cc.c.ps.s.g 2).any
+      (fun o => colNow foreignHalf.cc.c.ps.s.g o.p == 1 && o.p.sup == 2) &&
     halfEvents resolved == [halfDone 1 2, halfDone 2 2] &&
     copied.cc.c.ps.s.stack == [(3, 0), (2, 0)] &&
     copyResolved.cc.c.ps.s.stack == [(2, 0)] &&

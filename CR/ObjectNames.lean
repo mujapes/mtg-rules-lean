@@ -10,8 +10,7 @@ private def namesOfRoom (o : GO) : List Nat :=
 
 /-- 709.4c: when the combined split profile is in use, the card
 contributes every printed type and every printed ability of both halves. -/
-def splitPrintedTypes (left right : TyV) : TyV :=
-  ⟨left.ctype ||| right.ctype, left.cre || right.cre, (left.subs ++ right.subs).eraseDups⟩
+abbrev splitPrintedTypes := CR.Gm.splitPrintedTypes
 
 def splitPrintedAbilities {α : Type} (lookup : Nat → List α) (left right : CR.SB.Perm) : List α :=
   lookup left.name ++ lookup right.name
@@ -19,7 +18,7 @@ def splitPrintedAbilities {α : Type} (lookup : Nat → List α) (left right : C
 theorem split_printed_type (left right : TyV) (kind : Nat) :
     (splitPrintedTypes left right).ctype.testBit kind = true ↔
       left.ctype.testBit kind = true ∨ right.ctype.testBit kind = true := by
-  simp [splitPrintedTypes, Nat.testBit_or]
+  simp [splitPrintedTypes, CR.Gm.splitPrintedTypes, Nat.testBit_or]
 
 theorem split_printed_ability {α : Type} (lookup : Nat → List α) (left right : CR.SB.Perm)
     (ability : α) : ability ∈ splitPrintedAbilities lookup left right ↔
@@ -32,7 +31,7 @@ def registerSplitProfiles (g : Game) (o : GO) : Game :=
   match o.nrm, o.alt with
   | some normal, left :: right :: _ =>
     if o.lay == Lay.split || o.lay == Lay.fuse then
-      let combined := splitPrintedTypes (g.tbase left.name) (g.tbase right.name)
+      let combined := splitPrintedTypes (printedTypes g.tbase left) (printedTypes g.tbase right)
       { g with tbase := fun name => if name = normal.name then combined else g.tbase name }
     else g
   | _, _ => g
@@ -41,14 +40,14 @@ theorem registered_split_type (g : Game) (o : GO) (normal left right : CR.SB.Per
     (rest : List CR.SB.Perm) (layout : o.lay = Lay.split)
     (normalFace : o.nrm = some normal) (alternatives : o.alt = left :: right :: rest) :
     (registerSplitProfiles g o).tbase normal.name =
-      splitPrintedTypes (g.tbase left.name) (g.tbase right.name) := by
+      splitPrintedTypes (printedTypes g.tbase left) (printedTypes g.tbase right) := by
   simp [registerSplitProfiles, layout, normalFace, alternatives]
 
 theorem registered_fused_type (g : Game) (o : GO) (normal left right : CR.SB.Perm)
     (layout : o.lay = Lay.fuse) (normalFace : o.nrm = some normal)
     (halves : o.alt = [left, right]) :
     (registerSplitProfiles g o).tbase normal.name =
-      splitPrintedTypes (g.tbase left.name) (g.tbase right.name) := by
+      splitPrintedTypes (printedTypes g.tbase left) (printedTypes g.tbase right) := by
   simp [registerSplitProfiles, layout, normalFace, halves]
 
 def nameSettingTag : Nat := 201

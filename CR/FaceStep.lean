@@ -29,7 +29,7 @@ theorem showAlt_kept (k : Nat) (o : GO) : (o.showAlt k).p.id = o.p.id ∧ (o.sho
     (o.showAlt k).token = o.token ∧ (o.showAlt k).owner = o.owner ∧ (o.showAlt k).p.ctrl = o.p.ctrl := by
   unfold GO.showAlt; split
   · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-  · unfold nrmP; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · exact ⟨GO.castNormal_id o, rfl, rfl, rfl, GO.castNormal_ctrl o⟩
 
 theorem faceH_kept (j k : Nat) : Kept (faceH j k) := by
   intro o; unfold faceH; split
