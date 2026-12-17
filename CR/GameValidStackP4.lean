@@ -9,6 +9,7 @@ import CR.GameValidStackP2
 import CR.GameValidStackP3
 import CR.Phasing
 import CR.StickerClock
+import CR.ActEv
 -- part 4 of CR.GameValidStack (lines 992-1324 of the pre-split file; kernel/notes/module-splits.md)
 
 namespace CR.GameValidStack
@@ -441,16 +442,32 @@ theorem sxoOne_T2 (s : WG) (e : Nat × Option Cost) (h : T2 s) : T2 (sxoOne s e)
 theorem sxoRun_T2 (s : WG) (h : T2 s) : T2 (sxoRun s) :=
   sxoRun_pres T2 (fun s h => tfApply_T2 _ (phApply_T2 { s with g := { s.g with sxo := [] } } h)) sxoOne_T2 s h
 
+/-- The layout of a resolving face-up spell using an inset profile. -/
+def resolvingInset (g : Game) (spell : Nat) : Option Nat := do
+  if spellUsesFaceDownProfile g spell then none else
+    let card ← objById g spell
+    if card.zone == .stack && card.altUp then some card.lay else none
+
 /-- 716.3d: a spell resolving with its Adventure characteristics. -/
 def resolvingAdventure (g : Game) (spell : Nat) : Bool :=
-  !spellUsesFaceDownProfile g spell && (objById g spell).any fun o =>
-    o.zone == .stack && o.lay == Lay.adventure && o.altUp
+  resolvingInset g spell == some Lay.adventure
 
-/-- A face-down spell resolves as a permanent. An Adventure card
-resolves into exile. Both moves still go through replacement effects. -/
+/-- 721.3d: a spell resolving with its Omen characteristics. -/
+def resolvingOmen (g : Game) (spell : Nat) : Bool :=
+  resolvingInset g spell == some Lay.omen
+
+private theorem adventure_not_omen (g : Game) (spell : Nat)
+    (adventure : resolvingAdventure g spell = true) : resolvingOmen g spell = false := by
+  have layout : resolvingInset g spell = some Lay.adventure := beq_iff_eq.mp adventure
+  simp [resolvingOmen, layout, Lay.adventure, Lay.omen]
+
+/-- A face-down spell resolves as a permanent. An Adventure goes into
+exile and an Omen goes into its owner's library. The moves still go
+through replacement effects. -/
 def spellResolutionZone (g : Game) (spell : Nat) (destination : Zone) : Zone :=
   if spellUsesFaceDownProfile g spell then .battlefield
   else if destination == .graveyard && resolvingAdventure g spell then .exile
+  else if destination == .graveyard && resolvingOmen g spell then .library
   else safeZ destination
 
 theorem spellResolutionZone_ne_stack (g : Game) (spell : Nat) (destination : Zone) :
@@ -460,7 +477,9 @@ theorem spellResolutionZone_ne_stack (g : Game) (spell : Nat) (destination : Zon
   · decide
   · split
     · decide
-    · exact safeZ_ne _
+    · split
+      · decide
+      · exact safeZ_ne _
 
 theorem spellResolutionZone_ne_outside (g : Game) (spell : Nat) (destination : Zone) :
     spellResolutionZone g spell destination ≠ .outside := by
@@ -469,7 +488,9 @@ theorem spellResolutionZone_ne_outside (g : Game) (spell : Nat) (destination : Z
   · decide
   · split
     · decide
-    · exact safeZ_out _
+    · split
+      · decide
+      · exact safeZ_out _
 
 theorem spellResolutionZone_battlefield (g : Game) (spell : Nat) :
     spellResolutionZone g spell .battlefield = .battlefield := by
@@ -490,12 +511,62 @@ def adventureExitRows (before leaving after : Game) (spell : Nat) (destination :
     | none => after.ext adventurePlayTag
   else after.ext adventurePlayTag
 
-def resolveSpellExit (before : Game) (s : WG) (spell : Nat) (destination : Zone) : WG :=
+/-- The Omen's owner shuffles after the stack exit, including when a
+replacement redirects the card. The copy's shuffle still happens before SBAs. -/
+def omenResolutionShuffle (before leaving : Game) (spell : Nat) (destination : Zone) : EffI :=
+  if destination == .graveyard && resolvingOmen before spell then
+    match objById leaving spell with
+    | some o => .seq (.bottom o.owner (fun _ => true)) (ActEv.actEv 13 o.owner 1)
+    | none => .prims 0 []
+  else .prims 0 []
+
+/-- The owner's library shuffle is logged after the resolving spell's
+instructions and stack exit, even when the Omen was a spell copy. -/
+theorem omenResolutionShuffle_event (before leaving g : Game) (spell : Nat) (source : GO)
+    (omen : resolvingOmen before spell = true) (found : objById leaving spell = some source) :
+    ((omenResolutionShuffle before leaving spell .graveyard).run g).evs =
+      g.evs ++ [.ext ActEv.evTag [13, (source.owner : Int), 1]] := by
+  simp [omenResolutionShuffle, omen, found, EffI.run, ActEv.actEv_run, commitReorder]
+
+@[simp] theorem omenResolutionShuffle_ext (before leaving g : Game) (spell : Nat) (destination : Zone) :
+    ((omenResolutionShuffle before leaving spell destination).run g).ext = g.ext := by
+  unfold omenResolutionShuffle
+  split
+  · split
+    · simp [EffI.run, ActEv.actEv_run, commitReorder]
+    · rfl
+  · rfl
+
+def resolveSpellMove (before : Game) (s : WG) (spell : Nat) (destination : Zone) : WG :=
   let moved := leaveStack s spell (spellResolutionZone before spell destination)
   let ext := fun tag =>
     if tag = adventurePlayTag then adventureExitRows before s.g moved.g spell destination
     else moved.g.ext tag
   { moved with g := { moved.g with ext } }
+
+def resolveSpellExit (before : Game) (s : WG) (spell : Nat) (destination : Zone) : WG :=
+  let moved := resolveSpellMove before s spell destination
+  effOf (fun _ => omenResolutionShuffle before s.g spell destination) (spell, 0) moved
+
+/-- Shuffle can reorder or reidentify library cards and log its
+completion. It does not change the rest of the spell exit state. -/
+theorem resolveSpellExit_frame (before : Game) (s : WG) (spell : Nat) (destination : Zone) :
+    let moved := resolveSpellMove before s spell destination
+    ∃ objects fresh events, resolveSpellExit before s spell destination =
+      { moved with g := { moved.g with objs := objects, fresh, evs := events } } := by
+  let moved := resolveSpellMove before s spell destination
+  let effect := omenResolutionShuffle before s.g spell destination
+  let after := effect.run moved.g
+  refine ⟨after.objs, after.fresh, after.evs, ?_⟩
+  change { moved with g := after } =
+    { moved with g := { moved.g with objs := after.objs, fresh := after.fresh, evs := after.evs } }
+  dsimp only [after, effect]
+  unfold omenResolutionShuffle
+  split
+  · split
+    · simp [EffI.run, ActEv.actEv_run, commitReorder]
+    · rfl
+  · rfl
 
 /-- The permission belongs to the resolving spell's controller and
 identifies the card's new exile object. -/
@@ -508,10 +579,11 @@ theorem resolveSpellExit_permission (before : Game) (s : WG) (spell : Nat) (sour
     adventureFor (resolveSpellExit before s spell .graveyard).g source.p.ctrl s.g.fresh = true := by
   dsimp only at moved
   simp only [List.contains_iff_mem] at moved
-  simp [resolveSpellExit, adventureFor, adventureExitRows, adventure, found, card.1, card.2, moved]
+  simp [resolveSpellExit, effOf, resolveSpellMove, adventureFor, adventureExitRows, adventure, found, card.1, card.2, moved]
 
 theorem resolveSpellExit_other (before : Game) (s : WG) (spell : Nat) (destination : Zone)
-    (ordinary : destination ≠ .graveyard ∨ resolvingAdventure before spell = false) :
+    (ordinary : destination ≠ .graveyard ∨
+      resolvingAdventure before spell = false ∧ resolvingOmen before spell = false) :
     resolveSpellExit before s spell destination =
       leaveStack s spell (spellResolutionZone before spell destination) := by
   let moved := leaveStack s spell (spellResolutionZone before spell destination)
@@ -522,10 +594,14 @@ theorem resolveSpellExit_other (before : Game) (s : WG) (spell : Nat) (destinati
     · subst tag
       rcases ordinary with different | noAdventure
       · simp [adventureExitRows, different]
-      · simp [adventureExitRows, noAdventure]
+      · simp [adventureExitRows, noAdventure.1]
     · simp [equal]
-  change { moved with g := { moved.g with ext := _ } } = moved
+  change { moved with g := ((omenResolutionShuffle before s.g spell destination).run
+    { moved.g with ext := _ }) } = moved
   rw [extSame]
+  rcases ordinary with different | ordinary
+  · simp [omenResolutionShuffle, different, EffI.run, runPrims]
+  · simp [omenResolutionShuffle, ordinary.2, EffI.run, runPrims]
 
 def effF (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone) : (Nat × Nat) → WG → WG :=
   fun x s => let s' := sxoRun (effCC tbl x s)
@@ -537,7 +613,8 @@ theorem effF_adventure_exile (tbl dest) (x : Nat × Nat) (s : WG)
     (spell : isSpell x = true) (up : spellUsesFaceDownProfile s.g x.1 = false)
     (adventure : resolvingAdventure s.g x.1 = true) (graveyard : dest x.1 = .graveyard) :
     (effF tbl dest x s).g.objs = (leaveStack (sxoRun (effCC tbl x s)) x.1 .exile).g.objs := by
-  simp [effF, spell, resolveSpellExit, spellResolutionZone, up, adventure, graveyard]
+  simp [effF, spell, resolveSpellExit, effOf, resolveSpellMove, omenResolutionShuffle, adventure_not_omen _ _ adventure,
+    spellResolutionZone, up, adventure, graveyard, EffI.run, runPrims]
 
 #guard
   let front : SB.Perm :=
@@ -563,13 +640,47 @@ theorem effF_adventure_exile (tbl dest) (x : Nat × Nat) (s : WG)
     (objById copied.g 3).any (fun o => o.zone == .exile && ceases o) &&
     (objById redirected.g 3).any (·.zone == .hand) && !adventureFor redirected.g 0 3
 
+#guard
+  let dragon : SB.Perm :=
+    { id := 2, name := 1, ctrl := 1, tough := 4, damage := 0, dt := false, legend := false,
+      creatureOrBattle := true, ctype := 2 ^ SB.CT.creature }
+  let inset := { dragon with name := 2, creatureOrBattle := false, ctype := 2 ^ SB.CT.sorcery }
+  let omen : GO :=
+    { zone := .stack, p := inset, owner := 0, nrm := some dragon, alt := [inset], lay := Lay.omen }
+  let library : GO := { zone := .library, p := { dragon with id := 1, name := 3, ctrl := 0 } }
+  let onStack (o : GO) : WG :=
+    let order := fun id : Nat => if id == 3 then 0 else 1
+    { g := { objs := [library, o], pls := [], fresh := 3, rnd := order }, stack := [(2, 0)] }
+  let effect := effF (fun _ => (.prims 0 [], none, none)) (fun _ => .graveyard) (2, 0)
+  let shuffled := effect (onStack omen)
+  let copied := effect (onStack { omen with copy := true })
+  let cast := onStack omen
+  let countered := counterWG cast 2
+  let redirect : Nat → List (List Int) := fun tag => if tag == ReplGame.rTag then
+    [[-1, 0, 6, 2, ReplGame.zc .stack, ReplGame.zc .library, 2, ReplGame.zc .graveyard, 0, -1, 0]]
+    else []
+  let redirected := effect { cast with g := { cast.g with ext := redirect } }
+  let shuffleEvent := Event.ext ActEv.evTag [13, 0, 1]
+  (shuffled.g.objs.filter (isZ .library 0)).map (·.p.id) == [3, 1] &&
+    (objById shuffled.g 3).any (fun o => o.zone == .library && o.p.name == 1) &&
+    shuffled.g.evs.contains shuffleEvent && copied.g.evs.contains shuffleEvent &&
+    (objById copied.g 3).any ceases &&
+    (objById redirected.g 3).any (·.zone == .graveyard) && redirected.g.evs.contains shuffleEvent &&
+    (objById countered.g 3).any (·.zone == .graveyard) && !countered.g.evs.contains shuffleEvent
+
 theorem effF_T2 (tbl dest) : ∀ x s, T2 s → T2 (effF tbl dest x s) := by
   intro x s h
   have h1 := sxoRun_T2 _ (effCC_T2 tbl x s h)
   unfold effF; split
-  · simpa only [resolveSpellExit, T2, Valid12, Valid₁, Valid₂, WinOK, Valid₄, Valid₅] using
-      leave_inv (sxoRun (effCC tbl x s)) x.1 (spellResolutionZone s.g x.1 (dest x.1))
-        (spellResolutionZone_ne_stack _ _ _) (spellResolutionZone_ne_outside _ _ _) h1.1 h1.2
+  · let post := sxoRun (effCC tbl x s)
+    let z := spellResolutionZone s.g x.1 (dest x.1)
+    let prepared := resolveSpellMove s.g post x.1 (dest x.1)
+    have movedOK := leave_inv post x.1 z (spellResolutionZone_ne_stack _ _ _)
+      (spellResolutionZone_ne_outside _ _ _) h1.1 h1.2
+    have preparedOK : T2 prepared := by
+      simpa only [prepared, resolveSpellMove, T2, Valid12, Valid₁, Valid₂, WinOK, Valid₄, Valid₅]
+        using movedOK
+    exact effOf_T2 (fun _ => omenResolutionShuffle s.g post.g x.1 (dest x.1)) (x.1, 0) prepared preparedOK
   · exact h1
 
 def TMove.applyF (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone) : TMove → CS → CS

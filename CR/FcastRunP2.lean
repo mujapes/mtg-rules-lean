@@ -131,7 +131,10 @@ theorem sxoRun_fr (s : WG) : FR P s (sxoRun s) :=
 
 theorem effF_fr (tbl dest) (hT : ∀ y, NG P (tbl y).1) (x) (s : WG) : FR P s (effF tbl dest x s) := by
   unfold effF; split
-  · simpa only [resolveSpellExit, FR] using
+  · obtain ⟨_, _, _, frame⟩ :=
+      resolveSpellExit_frame s.g (sxoRun (effCC tbl x s)) x.1 (dest x.1)
+    rw [frame]
+    simpa only [resolveSpellMove, FR] using
       (leaveStack_fr (sxoRun (effCC tbl x s)) x.1 (spellResolutionZone s.g x.1 (dest x.1))).after ((sxoRun_fr _).after (effCC_fr tbl hT x s))
   · exact (sxoRun_fr _).after (effCC_fr tbl hT x s)
 

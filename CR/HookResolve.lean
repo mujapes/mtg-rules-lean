@@ -6,9 +6,9 @@ set_option linter.deprecated false
 resolveTopPrepared / gpassPrepared with the spell-leaving effect effF: the game after the pass is exactly
 `window (wsys abil)` (117.5: SBAs + triggers) applied to `leaveStack s' x.1 z`, where
 s' = sxoRun (effCC tbl x {s with stack := rest}) (608.2: the spell's own effect, then
-replacement/sxo follow-ups) and z = safeZ (dest x.1) (608.3: permanent spell → battlefield),
-redirected to exile only by an ext-11 row (exZ). So the moveStackObj in R58 run_resolve is
-applied to s'.g (the game after the spell's own effect), and "followed by" = window.
+replacement/sxo follow-ups). The exit uses the resolving profile, replacement
+effects and any completion action before the priority window. The spell moves
+on the game after its own effect.
 General: all tables, all destinations, all states.
 -/
 namespace CR.HookResolve

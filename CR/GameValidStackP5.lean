@@ -189,9 +189,18 @@ theorem effF_v6 (tbl dest) (s : WG) (x : Nat × Nat) (rest : List (Nat × Nat)) 
     (h : Valid₆ s) : Valid₆ (effF tbl dest x { s with stack := rest }) := by
   have hp := pop_v6x s x rest hst h
   unfold effF; split
-  · rename_i hs; rw [if_pos hs] at hp
-    simpa only [resolveSpellExit, Valid₆] using
-      leave_self_v6 _ _ _ (spellResolutionZone_ne_stack _ _ _) (sxoRun_v6x _ _ (effCC_v6x _ tbl x _ hp))
+  · rename_i hs
+    rw [if_pos hs] at hp
+    let start := { s with stack := rest }
+    let post := sxoRun (effCC tbl x start)
+    let prepared := resolveSpellMove s.g post x.1 (dest x.1)
+    have afterMove : Valid₆ prepared := by
+      simpa only [prepared, resolveSpellMove, Valid₆] using
+        leave_self_v6 post x.1 (spellResolutionZone s.g x.1 (dest x.1))
+          (spellResolutionZone_ne_stack _ _ _) (sxoRun_v6x _ _ (effCC_v6x _ tbl x _ hp))
+    exact (v6_iff _).2 (effOf_v6x none
+      (fun _ => omenResolutionShuffle s.g post.g x.1 (dest x.1))
+      (x.1, 0) prepared ((v6_iff _).1 afterMove))
   · rename_i hs; rw [if_neg hs] at hp
     exact (v6_iff _).2 (sxoRun_v6x _ _ (effCC_v6x _ tbl x _ hp))
 

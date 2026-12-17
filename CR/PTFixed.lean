@@ -63,7 +63,7 @@ theorem sxoRun_pt (s : WG) : (sxoRun s).pt = s.pt :=
 
 theorem effF_pt (tbl dest) (x) (s : WG) : (effF tbl dest x s).pt = s.pt := by
   unfold effF; split
-  · simp only [resolveSpellExit]
+  · simp only [resolveSpellExit, effOf, resolveSpellMove]
     rw [leaveStack_pt, sxoRun_pt]; exact effCC_pt tbl x s
   · exact (sxoRun_pt _).trans (effCC_pt tbl x s)
 

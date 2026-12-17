@@ -110,7 +110,10 @@ theorem sxoRun_ar (s : WG) : AR s (sxoRun s) :=
 
 theorem effF_ar (tbl dest) (x) (s : WG) : AR s (effF tbl dest x s) := by
   unfold effF; split
-  · simpa only [resolveSpellExit, AR] using
+  · obtain ⟨_, _, _, frame⟩ :=
+      resolveSpellExit_frame s.g (sxoRun (effCC tbl x s)) x.1 (dest x.1)
+    rw [frame]
+    simpa only [resolveSpellMove, AR] using
       (leaveStack_ar (sxoRun (effCC tbl x s)) x.1 (spellResolutionZone s.g x.1 (dest x.1))).after ((sxoRun_ar _).after (effCC_ar tbl x s))
   · exact (sxoRun_ar _).after (effCC_ar tbl x s)
 
