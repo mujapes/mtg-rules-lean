@@ -34,7 +34,8 @@ theorem reverts (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : Lis
   cases ha : auraTargetsOK s.cc.c.ps.s o (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) false tg <;>
     cases he : exileCastQualityOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o <;>
     cases hp : castCostProhibited R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i <;>
-    cases ht : fusedTargetsOK (ckR R o) s.cc.c.ps.s.g o false md tg <;>
+    cases ht : fusedTargetsOK (ckR R o) s.cc.c.ps.s.g o false
+      (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) md tg <;>
     simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, chR_up,
       gyP_of_found (ckR R o) _ _ _ o hf, unchanged,
       castCostProhibited_ckR, he, ha, hp, ht, Bool.and_true, Bool.not_false, Bool.not_true, Bool.true_and, hc, Bool.and_false, Bool.false_and]

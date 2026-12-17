@@ -2099,10 +2099,10 @@ rule	class	status	theorem	needs	note
 702.101a	behaviour	open		BK/702.101-Extort	cited only in module header UmbraRegen | W3 open: as 702.24a (extort's optional payment)
 702.101b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.102	heading	open			
-702.102a	behaviour	proved	CovR96a.fuse_from_hand_only		
+702.102a	behaviour	proved	CovR96a.fuse_from_hand_only; GameValidAllP4.fusedTargetsOK_own_hand		The combined face-up cast requires the caster’s own hand. An immediate cast permission for another player’s hand still permits choosing a single half.
 702.102b	behaviour	partial	ObjectNames.fused_spell_printed_profiles; ObjectNames.registered_fused_type; Dig.fused_spell_mana_cost	B1	A face-up fused spell with the combined profile uses both names, both printed ability profiles and both mana costs. The registration helper joins the printed type lines. Automatically deriving the entire combined profile remains open.
 702.102c	behaviour	proved-guarded	CovR96a.fused_mana_cost	Fuse	The fused announcement combines the printed costs and X and hybrid symbols from both halves. A single selected half retains its own cost.
-702.102d	behaviour	partial	GameValidAllP4.fused_resolution_order	Fuse	A registered fused spell runs the left printed effect before the right using one stack entry and the same announced X and payment data. A spell copy keeps those choices and supplies its own identity. Configured target counts and target groups are checked separately for the two halves at announcement. Card data still supplies the modes and how each effect reads its targets.
+702.102d	behaviour	proved-guarded	GameValidAllP4.fused_resolution_order; GameValidAllP4.fusedTargetsInEffect_selected	Fuse	Configured fused spells resolve the chosen left mode before the chosen right mode. Each half sees its own targets, including an explicit partition of an ambiguous list. Copies keep the announced modes, X and payment data and read their own retargeted choices.
 702.103	heading	open			
 702.103a	behaviour	proved	CovW2_K22c.bestow_def	BK/702.103-Bestow	cited only in module header CostCompose | W2: proved
 702.103b	behaviour	open		BK/702.103-Bestow	W2 open: bestowed Aura spell status (type change on the stack): no bestowed designation on the machine

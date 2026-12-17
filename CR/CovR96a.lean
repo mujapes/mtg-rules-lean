@@ -585,13 +585,22 @@ theorem mdfc_land_must_be_land (R ctr cpy dest tgt legal X a) (s : FC) (j : Nat)
   let halfDone (half spell : Nat) := Event.ext 79 [(half : Int), (spell : Int)]
   let log (event : Event) : EffI :=
     .book (fun g => { g with evs := g.evs ++ [event] }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+  let traceTargets (spell mode : Nat) : EffI :=
+    .book (fun g =>
+      let trace := (fusedTargetsInEffect g spell).map fun targets =>
+        let seats := targets.map (fun t => match t with | .pl seat => (seat : Int) | .obj id => -((id : Int) + 1))
+        Event.ext fusedTargetTag ((spell : Int) :: (mode : Int) :: seats)
+      { g with evs := g.evs ++ trace.toList })
+      (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
   let rules : Rules :=
     { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
       effMX := fun key mode x _ =>
-        if x != 2 then .prims 0 []
-        else if mode == 1 || mode == 3 then log (halfDone mode key.1)
-        else .look (fun g => if g.evs.contains (halfDone (mode - 1) key.1) then 1 else 0)
-          (fun seen => if seen == 1 then log (halfDone mode key.1) else .prims 0 [])
+        let runHalf : EffI :=
+          if x != 2 then .prims 0 []
+          else if mode == 1 || mode == 3 then log (halfDone mode key.1)
+          else .look (fun g => if g.evs.contains (halfDone (mode - 1) key.1) then 1 else 0)
+            (fun seen => if seen == 1 then log (halfDone mode key.1) else .prims 0 [])
+        .seq runHalf (traceTargets key.1 mode)
       cost := fun _ => { colored := {}, generic := 0 }, sorc := fun _ => true,
       xs := fun name => if name == 11 then 1 else 0,
       modes := fun name => if name == 10 then 3 else 1,
@@ -601,6 +610,12 @@ theorem mdfc_land_must_be_land (R ctr cpy dest tgt legal X a) (s : FC) (j : Nat)
   let step := fcstepF rules (fun _ => none) (fun _ => none)
     (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) {} false
   let spell := step start (.castC 1 0 2 [])
+  let foreign :=
+    { start with
+      cc.c.ps.s.g.objs := [{ fused with owner := 1 }]
+      cc.c.ps.s.g.fcast := [(0, 1, none)] }
+  let foreignFused := step foreign (.castC 1 0 0 [])
+  let foreignHalf := step { foreign with cc.c.ps.s.g.faceCh := fun _ => 1 } (.castC 1 0 0 [])
   let finish (s : FC) := step (step s (.m .pass)) (.m .pass)
   let resolved := finish spell
   let choseModes := { start with
@@ -623,10 +638,34 @@ theorem mdfc_land_must_be_land (R ctr cpy dest tgt legal X a) (s : FC) (j : Nat)
     (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) {} false
   let sharedTarget := castTargets start (.castC 1 0 2 [.pl 0, .pl 1, .pl 1])
   let repeatedTarget := castTargets start (.castC 1 0 2 [.pl 1, .pl 1, .pl 0])
+  let finishTargeted (s : FC) := castTargets (castTargets s (.m .pass)) (.m .pass)
+  let targetResolved := finishTargeted sharedTarget
+  let targetCopy := { sharedTarget with cc.c.ps.s := copyWG sharedTarget.cc.c.ps.s 2 (some 0) }
+  let retargeted := { targetCopy with cc.c.ps.s.g.ext := fun tag =>
+    if tag == 52 then [[3, 2, 0, 0]] else targetCopy.cc.c.ps.s.g.ext tag }
+  let targetCopyResolved := finishTargeted retargeted
+  let targetEvents (s : FC) := s.cc.c.ps.s.g.evs.filter fun e =>
+    match e with | .ext tag _ => tag == fusedTargetTag | _ => false
+  let optional := { rules with
+    ntg := fun _ _ => 1, minTg := fun name _ => if name == 10 then none else some 0 }
+  let optionalStep := fcstepF optional (fun _ => none) (fun _ => none)
+    (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) {} false
+  let chooseBoundary (boundary : Int) : FC := { start with cc.c.ps.s.g.ext := fun tag =>
+    if tag == fusedTargetChoiceTag then [[2, 10, 0, boundary]] else board.ext tag }
+  let chosen := optionalStep (chooseBoundary 1) (.castC 1 0 2 [.pl 1])
+  let chosenResolved := optionalStep (optionalStep chosen (.m .pass)) (.m .pass)
+  let invalidBoundary := optionalStep (chooseBoundary 2) (.castC 1 0 2 [.pl 1])
   modeSpell.cc.c.ps.s.stack == [(2, 0)] && refusedMode.cc.c.ps.s.stack.isEmpty &&
     halfEvents modeResolved == [halfDone 3 2, halfDone 4 2] &&
     halfEvents modeCopyResolved == [halfDone 3 3, halfDone 4 3] &&
+    foreignFused.cc.c.ps.s.stack.isEmpty &&
+    (objById foreignHalf.cc.c.ps.s.g 2).any (fun o => o.zone == .stack && o.p.name == 11) &&
+    invalidBoundary.cc.c.ps.s.stack.isEmpty &&
+    targetEvents chosenResolved == [.ext fusedTargetTag [2, 1, 1], .ext fusedTargetTag [2, 2]] &&
     sharedTarget.cc.c.ps.s.stack == [(2, 0)] &&
+    targetEvents targetResolved == [.ext fusedTargetTag [2, 1, 0, 1], .ext fusedTargetTag [2, 2, 1]] &&
+    targetEvents targetCopyResolved == [.ext fusedTargetTag [3, 1, 0, 1], .ext fusedTargetTag [3, 2, 0]] &&
+    (fusedTargetsInEffect targetCopyResolved.cc.c.ps.s.g 3).isNone &&
     repeatedTarget.cc.c.ps.s.stack.isEmpty &&
     repeatedTarget.cc.c.ps.s.g.fresh == start.cc.c.ps.s.g.fresh &&
     spell.cc.c.ps.s.stack == [(2, 0)] && (spell.cc.c.pools.head?).any (·.c == 0) &&

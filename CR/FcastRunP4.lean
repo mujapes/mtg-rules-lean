@@ -178,7 +178,17 @@ theorem effLoop_NG (R : Rules) (hctx : ∀ ap np k e, NG P e → NG P (R.effCtx 
   dsimp only
   split
   · exact chosen _
-  · exact ⟨chosen _, chosen _⟩
-
+  · rename_i left right configured
+    let halves := fusedHalfEffects s R y original left right
+    change NG P (halves.1.seq halves.2)
+    unfold halves fusedHalfEffects
+    dsimp only
+    cases fusedTargetSlices s R y (original.getD y.1) left right with
+    | none => exact ⟨chosen _, chosen _⟩
+    | some targets =>
+      rcases targets with ⟨leftTargets, rightTargets⟩
+      simp only [NG, fusedTargetBook]
+      refine ⟨⟨?_, chosen _, ?_⟩, ⟨?_, chosen _, ?_⟩⟩ <;>
+        intro g x present <;> exact .inl present
 
 end CR.FcastRun

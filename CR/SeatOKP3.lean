@@ -230,8 +230,16 @@ theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n 
   dsimp only
   split
   · exact chosen _
-  · exact ⟨chosen _, chosen _⟩
-
+  · rename_i left right configured
+    let halves := fusedHalfEffects s R k original left right
+    change (halves.1.seq halves.2).seatOK n
+    unfold halves fusedHalfEffects
+    dsimp only
+    cases fusedTargetSlices s R k (original.getD k.1) left right with
+    | none => exact ⟨chosen _, chosen _⟩
+    | some targets =>
+      rcases targets with ⟨leftTargets, rightTargets⟩
+      exact ⟨⟨trivial, chosen _, trivial⟩, ⟨trivial, chosen _, trivial⟩⟩
 
 theorem seats_objs {n : Nat} {g g' : Game} (e : g'.objs = g.objs) (h : Seats n g) : Seats n g' :=
   fun o ho => h o (e ▸ ho)

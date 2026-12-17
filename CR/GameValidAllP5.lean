@@ -381,7 +381,8 @@ theorem castC_bad_fused_targets (R ctr cpy dest tgt legal X a) (s : FC) (i md x 
     (tg : List Tgt) alt adds dv fd (o : GO)
     (ready : s.cc.c.ps.stepDone = false)
     (found : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
-    (bad : fusedTargetsOK (ckR R o) s.cc.c.ps.s.g o fd md tg = false) :
+    (bad : fusedTargetsOK (ckR R o) s.cc.c.ps.s.g o fd
+      (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) md tg = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv fd) = s := by
   simp only [fcstep, ready, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o found,
     found, bad, Bool.and_false, Bool.false_and]

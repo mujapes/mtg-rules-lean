@@ -719,15 +719,32 @@ def fusedResolutionModes (g : Game) (entry : Nat × Nat) (mode : Nat) : Option (
 def announcedSpellMode (s : FC) (identity : Nat) : Nat :=
   ((s.chs.lookup identity).map (·.1)).getD 0
 
+private def fusedTargetPartsOK (R : Rules) (left leftMode right rightMode : Nat)
+    (targets : List Tgt) (boundary : Nat) : Bool :=
+  targetCountOK R left leftMode boundary &&
+    targetCountOK R right rightMode (targets.length - boundary) &&
+    tgroupsOK (R.tinst left leftMode) (targets.take boundary) &&
+    tgroupsOK (R.tinst right rightMode) (targets.drop boundary)
+
 /-- Search the announcement in left-to-right order for a boundary between the
 two halves' targets. Each half checks its own target count and target groups. -/
 def fusedTargetSplit (R : Rules) (left leftMode right rightMode : Nat)
     (targets : List Tgt) : Option Nat :=
-  (List.range (targets.length + 1)).find? fun split =>
-    targetCountOK R left leftMode split &&
-    targetCountOK R right rightMode (targets.length - split) &&
-    tgroupsOK (R.tinst left leftMode) (targets.take split) &&
-    tgroupsOK (R.tinst right rightMode) (targets.drop split)
+  (List.range (targets.length + 1)).find? (fusedTargetPartsOK R left leftMode right rightMode targets)
+
+def fusedTargetChoiceTag : Nat := 218
+
+/-- A supplied boundary names the announced spell identity, combined
+profile and mode. Copies read the original announcement. -/
+def chosenFusedTargetSplit (g : Game) (spell combined mode : Nat)
+    (R : Rules) (left leftMode right rightMode : Nat) (targets : List Tgt) : Option Nat :=
+  match (g.ext fusedTargetChoiceTag).find? (fun row => row.take 3 ==
+    [(spell : Int), (combined : Int), (mode : Int)]) with
+  | none => fusedTargetSplit R left leftMode right rightMode targets
+  | some [_, _, _, .ofNat boundary] =>
+    if boundary ≤ targets.length ∧ fusedTargetPartsOK R left leftMode right rightMode targets boundary = true
+    then some boundary else none
+  | _ => none
 
 theorem fusedTargetSplit_valid (R : Rules) (left leftMode right rightMode : Nat)
     (targets : List Tgt) (split : Nat)
@@ -737,54 +754,150 @@ theorem fusedTargetSplit_valid (R : Rules) (left leftMode right rightMode : Nat)
     tgroupsOK (R.tinst left leftMode) (targets.take split) = true ∧
     tgroupsOK (R.tinst right rightMode) (targets.drop split) = true := by
   have checked := List.find?_some found
-  simpa only [Bool.and_eq_true, and_assoc] using checked
+  simpa only [fusedTargetPartsOK, Bool.and_eq_true, and_assoc] using checked
+
+private def declaresTargets (R : Rules) (name mode : Nat) : Bool :=
+  R.ntg name mode != 0 || (R.minTg name mode).isSome || !(R.tinst name mode).isEmpty
 
 /-- Older card data can specify the target choices solely on the combined spell.
 When half-specific target data is present, those choices must also be valid. -/
 def fusedTargetsOK (R : Rules) (g : Game) (o : GO) (faceDown : Bool)
-    (mode : Nat) (targets : List Tgt) : Bool :=
-  if faceDown || o.zone != .hand then true else
+    (player mode : Nat) (targets : List Tgt) : Bool :=
+  if faceDown || o.lay != Lay.fuse || o.nrm.isNone || o.altUp then true
+  else if o.zone != .hand || o.owner != player then false
+  else
     let rows := fusedModeRows g o
     match fusedModeChoice rows mode, o.alt with
     | some (leftMode, rightMode), [left, right] =>
-      let declaresTargets := fun name mode =>
-        R.ntg name mode != 0 || (R.minTg name mode).isSome || !(R.tinst name mode).isEmpty
-      !(declaresTargets left.name leftMode || declaresTargets right.name rightMode) ||
-        (fusedTargetSplit R left.name leftMode right.name rightMode targets).isSome
+      !(declaresTargets R left.name leftMode || declaresTargets R right.name rightMode) ||
+        (chosenFusedTargetSplit g g.fresh o.p.name mode R left.name leftMode right.name rightMode targets).isSome
     | _, _ => rows.isEmpty
+
+/-- A combined face-up Fuse proposal must come from the caster's own hand. -/
+theorem fusedTargetsOK_own_hand (R : Rules) (g : Game) (o : GO) (player mode : Nat)
+    (targets : List Tgt) (layout : o.lay = Lay.fuse) (normal : o.nrm.isSome = true)
+    (combined : o.altUp = false) (accepted : fusedTargetsOK R g o false player mode targets = true) :
+    o.zone = .hand ∧ o.owner = player := by
+  have present : o.nrm.isNone = false := by cases found : o.nrm <;> simp_all
+  by_cases hand : o.zone = .hand
+  · by_cases own : o.owner = player
+    · exact ⟨hand, own⟩
+    · simp [fusedTargetsOK, layout, present, combined, hand, own] at accepted
+  · simp [fusedTargetsOK, layout, present, combined, hand] at accepted
 
 private def fusedHalfChoices (chs : List (Nat × (Nat × Nat × List Tgt))) (id mode : Nat) :
     List (Nat × (Nat × Nat × List Tgt)) :=
   let announced := (chs.lookup id).getD (0, 0, [])
   (id, mode, announced.2) :: chs
 
-/-- 702.102d: run both registered printed effects in order. A copied
-fused spell uses the same announcement as the original and keeps its
-own identity for the effects and target readers. -/
+def fusedTargetTag : Nat := 217
+
+private def fusedTargetFromRow (spell : Nat) : List Int → Option Tgt
+  | [owner, 0, .ofNat player] => if owner == (spell : Int) then some (.pl player) else none
+  | [owner, 1, .ofNat target] => if owner == (spell : Int) then some (.obj target) else none
+  | _ => none
+
+/-- The current half's targets are in announcement order after retargeting.
+An empty slice is recorded separately from the absence of a configured slice. -/
+def fusedTargetsInEffect (g : Game) (spell : Nat) : Option (List Tgt) :=
+  let rows := g.ext fusedTargetTag
+  if rows.contains [(spell : Int)] then some (rows.filterMap (fusedTargetFromRow spell)) else none
+
+private def fusedTargetRow (spell : Nat) : Tgt → List Int
+  | .pl player => [Int.ofNat spell, 0, Int.ofNat player]
+  | .obj target => [Int.ofNat spell, 1, Int.ofNat target]
+
+private def fusedTargetRows (spell : Nat) (targets : List Tgt) : List (List Int) :=
+  [(spell : Int)] :: targets.map (fusedTargetRow spell)
+
+def fusedTargetBook (spell : Nat) (rows : List (List Int)) : EffI :=
+  .book (fun g =>
+    { g with
+      ext := fun tag =>
+        if tag == fusedTargetTag then rows ++ (g.ext tag).filter (fun row => row.head? != some (spell : Int))
+        else g.ext tag }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+private theorem fusedTargetFromRow_other (spell : Nat) (row : List Int)
+    (other : row.head? ≠ some (spell : Int)) : fusedTargetFromRow spell row = none := by
+  unfold fusedTargetFromRow
+  split <;> simp_all
+
+/-- The effect receives exactly the selected half's list, preserving position and kind. -/
+theorem fusedTargetsInEffect_selected (g : Game) (spell : Nat) (targets : List Tgt) :
+    fusedTargetsInEffect ((fusedTargetBook spell (fusedTargetRows spell targets)).run g) spell =
+      some targets := by
+  have remaining : ((g.ext fusedTargetTag).filter (fun row => row.head? != some (spell : Int))).filterMap
+      (fusedTargetFromRow spell) = [] := by
+    apply List.filterMap_eq_nil_iff.mpr
+    intro row member
+    have different := (List.mem_filter.mp member).2
+    simp only [bne_iff_ne] at different
+    exact fusedTargetFromRow_other spell row different
+  have decode (target : Tgt) : fusedTargetFromRow spell (fusedTargetRow spell target) = some target := by
+    cases target with
+    | obj id =>
+      change (if Int.ofNat spell == Int.ofNat spell then some (Tgt.obj id) else none) = _
+      simp
+    | pl player =>
+      change (if Int.ofNat spell == Int.ofNat spell then some (Tgt.pl player) else none) = _
+      simp
+  have decoded : (targets.map (fusedTargetRow spell)).filterMap (fusedTargetFromRow spell) = targets := by
+    simp [List.filterMap_map, Function.comp_def, decode]
+  simp [fusedTargetsInEffect, fusedTargetBook, EffI.run, fusedTargetRows,
+    List.filterMap_cons, List.filterMap_append, fusedTargetFromRow, decoded, remaining]
+
+def fusedTargetSlices (s : FC) (R : Rules) (entry : Nat × Nat)
+    (announcement leftMode rightMode : Nat) : Option (List Tgt × List Tgt) := do
+  let spell ← objById s.cc.c.ps.s.g entry.1
+  match spell.alt with
+  | [left, right] =>
+    if declaresTargets R left.name leftMode || declaresTargets R right.name rightMode then do
+      let recorded ← s.chs.lookup announcement
+      let boundary ← chosenFusedTargetSplit s.cc.c.ps.s.g announcement spell.p.name recorded.1
+        R left.name leftMode right.name rightMode recorded.2.2
+      let targets := tgtC s (fun _ => []) entry
+      some (targets.take boundary, targets.drop boundary)
+    else none
+  | _ => none
+
+def fusedHalfEffects (s : FC) (R : Rules) (entry : Nat × Nat) (original : Option Nat)
+    (leftMode rightMode : Nat) : EffI × EffI :=
+  let id := original.getD entry.1
+  let half := fun mode => effChosen R (fusedHalfChoices s.chs id mode) s.kicks entry s.dvs original
+  match fusedTargetSlices s R entry id leftMode rightMode with
+  | none => (half leftMode, half rightMode)
+  | some (leftTargets, rightTargets) =>
+    let saved := (s.cc.c.ps.s.g.ext fusedTargetTag).filter (fun row => row.head? == some (entry.1 : Int))
+    let withTargets (targets : List Tgt) (mode : Nat) : EffI :=
+      .seq (fusedTargetBook entry.1 (fusedTargetRows entry.1 targets))
+        (.seq (half mode) (fusedTargetBook entry.1 saved))
+    (withTargets leftTargets leftMode, withTargets rightTargets rightMode)
+
+/-- 702.102d: run the two announced effects in order on the same stack
+entry. Copies reuse the announcement and read their own retargeted list. -/
 def spellEffects (s : FC) (R : Rules) (entry : Nat × Nat) : EffI :=
   let original := (s.cc.c.ps.s.spellCopies.lookup entry.1).map (·.original)
   let id := original.getD entry.1
   match fusedResolutionModes s.cc.c.ps.s.g entry (announcedSpellMode s id) with
   | none => effChosen R s.chs s.kicks entry s.dvs original
   | some (left, right) =>
-    let half := fun mode => effChosen R (fusedHalfChoices s.chs id mode) s.kicks entry s.dvs original
-    .seq (half left) (half right)
+    let (first, second) := fusedHalfEffects s R entry original left right
+    .seq first second
 
-/-- The combined spell executes the left effect before the right,
-using the same entry and announced payment choices for both. -/
+/-- Apply the left half completely before applying the right half. -/
 theorem fused_resolution_order (s : FC) (R : Rules) (entry : Nat × Nat) (left right : Nat)
     (configured :
       let original := (s.cc.c.ps.s.spellCopies.lookup entry.1).map (·.original)
       fusedResolutionModes s.cc.c.ps.s.g entry
         (announcedSpellMode s (original.getD entry.1)) = some (left, right)) :
     let original := (s.cc.c.ps.s.spellCopies.lookup entry.1).map (·.original)
-    let id := original.getD entry.1
-    let instructions := fun mode =>
-      effChosen R (fusedHalfChoices s.chs id mode) s.kicks entry s.dvs original
+    let halves := fusedHalfEffects s R entry original left right
     (spellEffects s R entry).run s.cc.c.ps.s.g =
-      (instructions right).run ((instructions left).run s.cc.c.ps.s.g) := by
+      halves.2.run (halves.1.run s.cc.c.ps.s.g) := by
   dsimp only at configured
-  simp [spellEffects, configured, EffI.run]
+  simp only [spellEffects, configured]
+  cases fusedHalfEffects s R entry ((s.cc.c.ps.s.spellCopies.lookup entry.1).map (·.original)) left right
+  rfl
 
 /-- 702.85a: a cascade trigger (isCasc key) resolves as the engine's cascade; every other entry
 by the card data (with the loop context) -/
@@ -1914,7 +2027,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
             !castCostProhibited R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&
             gyChoiceOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt && choiceOK (resolutionCastRules (chR R fd) s.cc.c.ps.s.g
               (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK R o.p.name alt adds &&
-            (divChoiceOK R o.p.name md tg dv && fusedTargetsOK R s.cc.c.ps.s.g o fd md tg) &&
+            (divChoiceOK R o.p.name md tg dv &&
+              fusedTargetsOK R s.cc.c.ps.s.g o fd (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) md tg) &&
             resolutionCastChoiceOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i x alt &&
             !legCastBad
               (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c)
