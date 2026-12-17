@@ -148,24 +148,24 @@ theorem gatherSharedChoices_run (g : Game) (k : Nat) (fallback options : Nat →
 /-- Read the controller's choice at resolution. In a shared turn, only seats
 on the current active team are available. -/
 def activePlayerRef (g : Game) (ctrl k : Nat) : Nat :=
-  if teamTurns g then pickC g ctrl k false g.apl g.pls.length (fun state pl => seatAllowed state state.apl pl)
+  if teamTurns g then pickC g (PlayerControl.choiceController g ctrl) k false g.apl g.pls.length (fun state pl => seatAllowed state state.apl pl)
   else g.apl
 
 def withActivePlayer (ctrl k : Nat) (effect : Nat → EffI) : EffI :=
   .look (fun g => activePlayerRef g ctrl k) effect
 
 theorem activePlayerRef_picks (g : Game) (ctrl k : Nat) (hs : teamTurns g = true)
-    (hn : g.picks (ctrl, k) < g.pls.length)
-    (he : seatAllowed g g.apl (g.picks (ctrl, k)) = true) :
-    activePlayerRef g ctrl k = g.picks (ctrl, k) := by
+    (hn : g.picks (PlayerControl.choiceController g ctrl, k) < g.pls.length)
+    (he : seatAllowed g g.apl (g.picks (PlayerControl.choiceController g ctrl, k)) = true) :
+    activePlayerRef g ctrl k = g.picks (PlayerControl.choiceController g ctrl, k) := by
   simp only [activePlayerRef, hs, ite_true]
-  exact pick_kept g ctrl k _ _ false _ hn (.inr he)
+  exact pick_kept g (PlayerControl.choiceController g ctrl) k _ _ false _ hn (.inr he)
 
 theorem activePlayerRef_eligible (g : Game) (ctrl k : Nat) (ha : g.apl < g.pls.length) :
     seatAllowed g g.apl (activePlayerRef g ctrl k) = true := by
   unfold activePlayerRef
   split
-  · exact (pick_feasible g ctrl k g.apl g.pls.length
+  · exact (pick_feasible g (PlayerControl.choiceController g ctrl) k g.apl g.pls.length
       (fun state pl => seatAllowed state state.apl pl) ⟨g.apl, ha, seatAllowed_self g g.apl⟩).2
   · exact seatAllowed_self g g.apl
 
@@ -215,12 +215,12 @@ theorem mem_defendingPlayersFor (combat : GameValidStack.CC) (g : Game)
     exact ⟨attacker, present, by simp only [relevant, ite_true, found]⟩
 
 def choosePlayerRef (g : Game) (ctrl k : Nat) (candidates : List Nat) : Option Nat :=
-  let pick := g.picks (ctrl, k)
+  let pick := g.picks (PlayerControl.choiceController g ctrl, k)
   if candidates.contains pick then some pick else candidates.head?
 
 theorem choosePlayerRef_kept (g : Game) (ctrl k : Nat) (candidates : List Nat)
-    (h : g.picks (ctrl, k) ∈ candidates) :
-    choosePlayerRef g ctrl k candidates = some (g.picks (ctrl, k)) := by
+    (h : g.picks (PlayerControl.choiceController g ctrl, k) ∈ candidates) :
+    choosePlayerRef g ctrl k candidates = some (g.picks (PlayerControl.choiceController g ctrl, k)) := by
   simp [choosePlayerRef, h]
 
 theorem choosePlayerRef_member (g : Game) (ctrl k pl : Nat) (candidates : List Nat)
@@ -244,6 +244,16 @@ def withPlayerChoice (ctrl k : Nat) (candidates : Game → List Nat) (effect : N
     (fun encoded => match encoded with
       | 0 => .prims 0 []
       | pl + 1 => effect pl)
+
+#guard
+  let live : CR.SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let g : Game :=
+    { objs := [], pls := List.replicate 4 live, fresh := 0,
+      picks := fun (player, _) => if player == 1 then 3 else 2 }
+  let effect := withPlayerChoice 0 0 (fun _ => [2, 3]) fun chosen => .prims 0 [.life chosen 4]
+  let controlled := (PlayerControl.withScopedControl 1 0 none effect).run g
+  (effect.run g).pls.map (·.life) == [20, 20, 24, 20] &&
+    controlled.pls.map (·.life) == [20, 20, 20, 24]
 
 abbrev withCombatPlayer := withPlayerChoice
 

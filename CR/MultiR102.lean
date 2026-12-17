@@ -82,7 +82,7 @@ theorem withRangedEffectChooser_fallback (M : MP) (n controller key : Nat) (g : 
   unfold withRangedEffectChooser
   apply CR.Choice.withCombatPlayer_run
   rw [effectChooserOptions_left_fallback _ _ _ _ _ nobody, closest]
-  by_cases nominated : g.picks (controller, key) = chooser <;>
+  by_cases nominated : g.picks (PlayerControl.choiceController g controller, key) = chooser <;>
     simp [CR.Choice.choosePlayerRef, nominated]
 
 /-- 801.5b: the chooser's range does not change the index of a feasible effect option. -/
