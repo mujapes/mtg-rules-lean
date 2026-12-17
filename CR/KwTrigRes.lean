@@ -55,7 +55,7 @@ theorem kt_begT (abil : GO → List GPat) (p : TurnPos) (s : WG) (fx : Game → 
 (Rules.eff: the table's effect, under the loop context effCtx), never as a spell's chosen mode/X/kicker
 variant, a ward or a cascade -/
 theorem kt_resolves (s : FC) (R : Rules) (k : Nat × Nat) (hk : isKT k = true) :
-    effLoop s R k = protectSiegeDefeat s.cc.c.ps.s (replaceLoopEffect s k (R.effCtx s.pos.active R.table.n k (R.eff k))) := by
+    effLoop s R k = protectSiegeDefeat s.cc.c.ps.s (replaceLoopEffect s k (PlayerControl.routeChoices (R.effCtx s.pos.active R.table.n k (R.eff k)))) := by
   have hc := (kt_not_other k hk).2.2.2
   have h0 := (kt_not_other k hk).1
   simp [effLoop, effLoop0, hc, spellEffects, fusedResolutionModes, isSpell, effChosen, h0]

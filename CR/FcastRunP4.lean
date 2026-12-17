@@ -145,6 +145,20 @@ theorem discover_NG (pl k kb N : Nat) (isLand mv smv) (fuel : Nat) (hP : ∀ x :
   · exact grantTo_NG _ _ _ hP
   · trivial
 
+private theorem routeChoices_NG (P : Pm → Prop) : ∀ effect, NG P effect → NG P (PlayerControl.routeChoices effect)
+  | .choose _ _ _ _ _ _ next, h => fun i => routeChoices_NG P (next i) (h i)
+  | .seq left right, h => ⟨routeChoices_NG P left h.1, routeChoices_NG P right h.2⟩
+  | .under effect _, h => routeChoices_NG P effect h
+  | .bind effect next, h => ⟨routeChoices_NG P effect h.1, fun i => routeChoices_NG P (next i) (h.2 i)⟩
+  | .look _ next, h => fun i => routeChoices_NG P (next i) (h i)
+  | .lookToken _ next, h => fun profile => routeChoices_NG P (next profile) (h profile)
+  | .prims .., h | .primsK .., h | .leave .., h | .token .., h | .tokenOf .., h | .first .., h
+  | .move .., h | .tap .., h | .control .., h | .animate .., h | .typeC .., h | .fromOut .., h
+  | .joinAtk .., h | .desig .., h | .book .., h | .gen .., h | .lose .., h | .delay .., h
+  | .attach .., h | .attachP .., h | .putOnto .., h | .putOntoC .., h | .destroy .., h
+  | .sacrifice .., h | .bottom .., h | .arrange .., h | .prepareCopy .., h | .offerCopy .., h
+  | .emblem .., h | .draw .., h => h
+
 /-- the loop's effect table grants only P-permissions when the card data does and P covers
 cascade's library-bottom permissions -/
 theorem effLoop_NG (R : Rules) (hctx : ∀ ap np k e, NG P e → NG P (R.effCtx ap np k e))
@@ -156,8 +170,8 @@ theorem effLoop_NG (R : Rules) (hctx : ∀ ap np k e, NG P e → NG P (R.effCtx 
     refine ⟨?_, fun g x hx => .inl hx⟩
     unfold replaceLoopEffect
     split
-    · exact ReplKeep.replT_NG P _ safe
-    · exact ReplKeep.rangedReplacement_NG P _ _ _ safe
+    · exact ReplKeep.replT_NG P _ (routeChoices_NG P _ safe)
+    · exact ReplKeep.rangedReplacement_NG P _ _ _ (routeChoices_NG P _ safe)
   unfold effLoop0; split
   · exact cascLoop_NG _ _ _ _ hP
   refine hctx _ _ _ _ ?_

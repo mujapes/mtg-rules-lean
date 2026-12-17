@@ -96,6 +96,23 @@ def chooseControlled (player key : Nat) (impossible : Bool) (fallback count : Na
     (legal : Game → Nat → Bool) (branches : Nat → EffI) : EffI :=
   .look (fun g => pickC g (choiceController g player) key impossible fallback count legal) branches
 
+/-- Read each decision from the decision maker at the time that part
+of the effect resolves. The original branches still act for the affected seat. -/
+def routeChoices : EffI → EffI
+  | .choose player key optional fallback count feasible next =>
+    chooseControlled player key optional fallback count feasible (fun i => routeChoices (next i))
+  | .seq left right => .seq (routeChoices left) (routeChoices right)
+  | .under effect player => .under (routeChoices effect) player
+  | .bind effect next => .bind (routeChoices effect) (fun i => routeChoices (next i))
+  | .look read next => .look read (fun i => routeChoices (next i))
+  | .lookToken read next => .lookToken read (fun profile => routeChoices (next profile))
+  | effect => effect
+
+theorem routeChoices_resolves (g : Game) (player key : Nat) (optional : Bool) (fallback count : Nat)
+    (feasible : Game → Nat → Bool) (next : Nat → EffI) :
+    (routeChoices (.choose player key optional fallback count feasible next)).run g =
+      (routeChoices (next (pickC g (choiceController g player) key optional fallback count feasible))).run g := rfl
+
 /-- Controlling other seats leaves a player's own decisions with that player
 when no grant affects their seat. -/
 theorem own_choices_without_grant (g : Game) (player : Nat)

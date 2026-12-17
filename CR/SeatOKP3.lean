@@ -200,6 +200,21 @@ theorem cascLoop_seatOK {n : Nat} (R : Rules) (g : Game) (chs) (sid : Nat) : (Di
     · exact ⟨trivial, backE_seatOK _ _ _⟩
     · exact backE_seatOK _ _ _
 
+private theorem routeChoices_seat (n : Nat) :
+    ∀ effect : EffI, effect.seatOK n → (PlayerControl.routeChoices effect).seatOK n
+  | .choose _ _ _ _ _ _ next, h => fun i => routeChoices_seat n (next i) (h i)
+  | .seq left right, h => ⟨routeChoices_seat n left h.1, routeChoices_seat n right h.2⟩
+  | .under effect _, h => ⟨routeChoices_seat n effect h.1, h.2⟩
+  | .bind effect next, h => ⟨routeChoices_seat n effect h.1, fun i => routeChoices_seat n (next i) (h.2 i)⟩
+  | .look _ next, h => fun i => routeChoices_seat n (next i) (h i)
+  | .lookToken read next, h => fun g => routeChoices_seat n (next (read g)) (h g)
+  | .prims .., h | .primsK .., h | .leave .., h | .token .., h | .tokenOf .., h | .first .., h
+  | .move .., h | .tap .., h | .control .., h | .animate .., h | .typeC .., h | .fromOut .., h
+  | .joinAtk .., h | .desig .., h | .book .., h | .gen .., h | .lose .., h | .delay .., h
+  | .attach .., h | .attachP .., h | .putOnto .., h | .putOntoC .., h | .destroy .., h
+  | .sacrifice .., h | .bottom .., h | .arrange .., h | .prepareCopy .., h | .offerCopy .., h
+  | .emblem .., h | .draw .., h => h
+
 theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n (rulesC s R) := by
   refine ⟨fun k => ?_, hR.2.1, hR.2.2.1, hR.2.2.2⟩
   show (effLoop s R k).seatOK n
@@ -208,8 +223,8 @@ theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n 
     refine ⟨?_, trivial⟩
     unfold replaceLoopEffect
     split
-    · exact ReplKeep.replT_seat n _ safe
-    · exact ReplKeep.rangedReplacement_seat n _ _ _ safe
+    · exact ReplKeep.replT_seat n _ (routeChoices_seat n _ safe)
+    · exact ReplKeep.rangedReplacement_seat n _ _ _ (routeChoices_seat n _ safe)
   unfold effLoop0; split
   · exact cascLoop_seatOK _ _ _ _
   refine hR.2.2.2.1 _ _ _ _ ?_

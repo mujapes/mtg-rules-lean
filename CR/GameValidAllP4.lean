@@ -977,7 +977,23 @@ def protectSiegeDefeat (s : WG) (effect : EffI) : EffI :=
       (fun g => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
 
 def effLoop (s : FC) (R : Rules) (k : Nat × Nat) : EffI :=
-  protectSiegeDefeat s.cc.c.ps.s (replaceLoopEffect s k (effLoop0 s R k))
+  protectSiegeDefeat s.cc.c.ps.s (replaceLoopEffect s k (PlayerControl.routeChoices (effLoop0 s R k)))
+
+#guard
+  let seat : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let g : Game := { objs := [], pls := [seat, seat], fresh := 1, picks := fun query => query.1 }
+  let ps : PS := { s := { g := g }, active := 0, holder := 0, passes := 0 }
+  let state : FC := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps, pools := [{}, {}] } } }
+  let choice := EffI.choose 0 1 false 0 2 (fun _ _ => true) fun option =>
+    .prims 0 [.life 0 (Int.ofNat (option + 1))]
+  let effect := EffI.seq (PlayerControl.withScopedControl 1 0 none choice) choice
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => effect,
+      cost := fun _ => ⟨{}, 0, 0, {}⟩, sorc := fun _ => false,
+      ab := fun _ => [], mab := fun _ => [], main := true }
+  let result := (effLoop state rules (0, 0)).run g
+  (result.pls[0]?).any (·.life == 23) && (result.pls[1]?).any (·.life == 20) &&
+    result.ext PlayerControl.scopedTag == []
 
 def rulesC (s : FC) (R : Rules) : Rules := { R with eff := effLoop s R }
 /-- 601.2f (R27): cost reductions (k generic) apply last, to the total with X, never below zero -/
