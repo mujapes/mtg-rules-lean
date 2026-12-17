@@ -148,6 +148,17 @@ theorem flashback_grant_rejects_permanent (g : Game) (owner card index : Nat)
     extraGraveCastByIndex g owner card index = none := by
   simp [extraGraveCastByIndex, entry, ExtraGraveCast.castable, flashback, found, permanent]
 
+/-- 400.7g: the exile clause of a flashback permission follows the
+fresh spell identity. It does not depend on the graveyard grant's duration. -/
+theorem flashback_follows_spell (R : Rules) (g : Game) (player card name : Nat)
+    (alt : Option Nat) (spent : Nat) (adds : List Nat)
+    (flashback : gxOf R g player card name alt = some (player, card, true))
+    (z : Zone) (cleanups : Nat) :
+    let announced := castMark R false alt name g spent adds (gxOf R g player card name alt)
+    exZ { announced with cleanups := cleanups } g.fresh z = .exile := by
+  simp only [exZ, flashback, castMark_ext, cxMark, gyMark]
+  simp
+
 #guard
   let rules : Rules :=
     { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
@@ -226,6 +237,8 @@ theorem flashback_grant_rejects_permanent (g : Game) (owner card index : Nat)
     rightCast.ps.s.stack == [(2, 0)] && (rightCast.pools.head?).any (·.c == 1) &&
     (objById rightCast.ps.s.g 2).any (·.p.name == 12) &&
     exZ leftCast.ps.s.g 2 .graveyard == .exile && exZ rightCast.ps.s.g 2 .graveyard == .exile &&
+    (objById (leaveStack leftCast.ps.s 2 .hand).g 3).any (·.zone == .exile) &&
+    (objById (leaveStack rightCast.ps.s 2 .graveyard).g 3).any (·.zone == .exile) &&
     (run granted 1 1 3).ps.s.stack.isEmpty && (run granted 2 0 3).ps.s.stack.isEmpty &&
     (run granted 2 1 1).ps.s.stack.isEmpty && (run granted 0 0 3).ps.s.stack.isEmpty &&
     (run (cleanupG granted) 2 1 3).ps.s.stack.isEmpty
