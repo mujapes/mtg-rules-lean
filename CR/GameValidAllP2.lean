@@ -82,7 +82,9 @@ def atkKeep (p : TurnPos) (g : Game) : List BattleAttack :=
 including when the new turn's untap step is skipped. -/
 def endDetains (g : Game) (active : Nat) (missed : List Nat := []) : List (List Int) :=
   (g.ext detainTag).filter fun
-    | [_, player] => player < 0 || (!seatAllowed g active player.toNat && !missed.contains player.toNat)
+    | [_, player] =>
+      player < 0 || (!(active == player.toNat ||
+          (teamTurns g && teamOf g active == teamOf g player.toNat)) && !missed.contains player.toNat)
     | _ => true
 
 def normalTurnBoundary (g : Game) (n : Nat) (previous next : TurnPos) : Bool :=

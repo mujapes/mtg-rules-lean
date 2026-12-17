@@ -114,6 +114,28 @@ theorem detain_ends_at_missed_turn (steps : List TurnPos) (table : Nat) (pos : T
   rw [detain_ends_on_next_turn steps table pos fs newTurn]
   simp [endDetains, missed]
 
+/-- A shared turn begins the departed member's deadline when a living
+teammate still takes the team's turn. -/
+theorem detain_ends_on_departed_teammate_turn (steps : List TurnPos) (table : Nat) (pos : TurnPos) (fs : FS)
+    (newTurn : pos.turn ≠ fs.pos.turn) (target player : Nat)
+    (shared : teamTurns fs.ps.s.g = true)
+    (same : teamOf fs.ps.s.g pos.active = teamOf fs.ps.s.g player) :
+    [(target : Int), (player : Int)] ∉ (withXqT steps table pos fs).g.ext detainTag := by
+  rw [detain_ends_on_next_turn steps table pos fs newTurn]
+  simp [endDetains, shared, same]
+
+#guard
+  let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let lost := { live with lost := true }
+  let g : Game :=
+    { objs := [], pls := [live, live, lost, live], fresh := 6,
+      sharedTurnOption := true, team := some (fun p => p / 2),
+      ext := fun tag => if tag == detainTag then [[4, 2], [5, 0]] else [] }
+  let previous : FS :=
+    { pos := ⟨1, 0, .cleanup⟩, ps := { s := { g := g }, active := 0, holder := 0, passes := 0 } }
+  let next := (withXqT [] 4 ⟨2, 3, .untap⟩ previous).g
+  !detained next 4 && detained next 5
+
 #guard
   let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
   let lost := { live with lost := true }
