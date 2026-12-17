@@ -1,6 +1,7 @@
 import CR.ClassLevel
 import CR.ObjectWords
-import CR.GameValidP3
+import CR.FaceStep
+import CR.GameStatic
 /-!
 # 717 Class level ON THE GAME (R17, GAPS 306: ClassLevel connected)
 
@@ -140,5 +141,58 @@ theorem levelBarTrigger_enabled (level : Nat) (ability : GPat) (source : GO) (ev
     levelBarTrigger level ability source event = true ↔
       level ≤ levelOf source.p ∧ ability source event = true := by
   simp [levelBarTrigger, ClassLevel.has]
+
+/-- 717.2a: P/T static abilities associated with a level bar supply
+effects only while their source is at that level or higher. -/
+def levelBarStatic (level : Nat) (ability : Sab) : Sab :=
+  fun g source => if ClassLevel.has (levelOf source.p) level then ability g source else []
+
+theorem levelBarStatic_enabled (level : Nat) (ability : Sab) (g : Game) (source : GO)
+    (reached : level ≤ levelOf source.p) :
+    levelBarStatic level ability g source = ability g source := by
+  simp [levelBarStatic, ClassLevel.has, reached]
+
+theorem levelBarStatic_disabled (level : Nat) (ability : Sab) (g : Game) (source : GO)
+    (lower : levelOf source.p < level) : levelBarStatic level ability g source = [] := by
+  simp [levelBarStatic, ClassLevel.has, Nat.not_le.mpr lower]
+
+/-- 717.2a: an activated ability associated with a level bar must
+also meet the ordinary activation restrictions. -/
+def withLevelBarActivation (R : Rules) (name index level : Nat) : Rules :=
+  { R with actWhen := fun o k pos g =>
+    R.actWhen o k pos g &&
+      ((l1 g o.p).name != name || k != index || ClassLevel.has (levelOf o.p) level) }
+
+theorem levelBarActivation_enabled (R : Rules) (name index level : Nat)
+    (o : GO) (pos : TurnPos) (g : Game) (named : (l1 g o.p).name = name) :
+    (withLevelBarActivation R name index level).actWhen o index pos g = true ↔
+      R.actWhen o index pos g = true ∧ level ≤ levelOf o.p := by
+  simp [withLevelBarActivation, named, ClassLevel.has]
+
+#guard
+  let p : SB.Perm :=
+    { id := 2, ctrl := 0, name := 19, tough := 0, damage := 0, dt := false, legend := false }
+  let under : GO := { p := p, zone := .battlefield }
+  let reached : GO := { under with p := { p with des := [.classLevel 2] } }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let game : Game := { objs := [under], pls := [player, player], fresh := 3 }
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := fun _ => ⟨{}, 0, 0, {}⟩, sorc := fun _ => false,
+      ab := fun name => if name == 19 then [{ mana := ⟨{}, 0, 0, {}⟩ }] else [], mab := fun _ => [], main := true }
+  let gated := withLevelBarActivation rules 19 0 2
+  let run (R : Rules) (g : Game) :=
+    let start : CR.GameValidAll.FC := { pos := ⟨1, 0, .main1⟩, cc := { c :=
+      { ps := { s := { g }, active := 0, holder := 0, passes := 0 }, pools := [{}, {}] } } }
+    (CR.GameValidAll.fcstepF R (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+      (fun _ => []) (fun _ _ => true) {} false start (.m (.act 0 2 0 []))).cc.c.ps.s.stack
+  let boost : Sab := levelBarStatic 2 (fun _ source =>
+    [(source.p.id, .ptMod, fun pt => (pt.1 + 1, pt.2))])
+  let table := fun name => if name == 19 then [boost] else []
+  (staticEffs table game).isEmpty &&
+    !(staticEffs table { game with objs := [reached] }).isEmpty &&
+    (run gated game).isEmpty &&
+    run gated { game with objs := [reached] } == [(2, 1)] &&
+    (run { gated with actWhen := fun _ _ _ _ => false } { game with objs := [reached] }).isEmpty
 
 end CR.ClassGame
