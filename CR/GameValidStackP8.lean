@@ -481,7 +481,7 @@ theorem gpass_prio (t : CR.Table) (abil eff) (c : CS) (h : PrioOK t.n c) :
     exact ⟨passNext_lt t c.ps.s.g c.ps.holder, h.2.1, Nat.lt_of_lt_of_le hlt (passLimit_le _ _)⟩
   · split
     · exact ⟨h.1, h.2.1, t.hn⟩
-    · exact ⟨h.2.1, h.2.1, t.hn⟩
+    · exact ⟨resolutionPriority_lt t _ c.ps.active h.2.1, h.2.1, t.hn⟩
 
 theorem cast_prio (cost sorc mp) (c : CS) (pl i n : Nat) (hn : 0 < n) (h : PrioOK n c) :
     PrioOK n (Gm.cast cost sorc mp c pl i) := by

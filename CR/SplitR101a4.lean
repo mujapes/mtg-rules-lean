@@ -37,9 +37,9 @@ theorem ticket_paid (g : Game) (pl n : Nat) (g' : Game) (e : payPC g pl PK.ticke
     g'.pctr pl PK.ticket = g.pctr pl PK.ticket - n :=
   payPC_removes g pl PK.ticket n g' e
 
-/-- 117.3b: when all players pass on a nonempty stack, after the resolution the active player holds priority -/
+/-- 117.3b: when all players pass on a nonempty stack, after the resolution priority goes to the active player or the next live seat -/
 theorem active_after_resolve (t abil eff) (p : PS) (h : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack ≠ []) :
-    (gpassPrepared t abil eff p).holder = p.active :=
+    (gpassPrepared t abil eff p).holder = resolutionPriority t (gpassPrepared t abil eff p).s.g p.active :=
   (gpass_prepared_resolves t abil eff p h hs).1
 
 end CR.SplitR101a4

@@ -64,7 +64,8 @@ theorem pass_resolves_choice (table : CR.Table) (abil : GO → List GPat)
     let pick := pickC p.s.g player key impossible fallback count feasible
     let resolved := { p.s with stack := rest, g := (option pick).run p.s.g }
     gpassPrepared table abil (effOf (fun _ => chooser)) p =
-      { p with s := window (wsys abil) table.n p.active resolved, holder := p.active, passes := 0 } := by
+      let ready := window (wsys abil) table.n p.active resolved
+      { p with s := ready, holder := resolutionPriority table ready.g p.active, passes := 0 } := by
   simp [gpassPrepared, resolveTopPrepared, top, round, effOf, choose_run]
 
 /-! ## 805.2 resolving disagreement within a team -/
