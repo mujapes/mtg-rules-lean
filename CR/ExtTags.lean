@@ -161,6 +161,7 @@ def tags : List Nat := [
   CR.GameValidAll.beamChoiceTag,
   CR.GameValidStack.resolvingAbilityControllerTag,
   CR.GameValidAll.turnResolutionStartTag,
+  CR.GameValidAll.lastTurnHistoryTag,
   Gm.activationXChoiceTag,
   CR.GameValidStack.resolvingActivationXTag,
   CR.GameValidStack.crewResolutionEventTag,

@@ -119,6 +119,54 @@ def expiresAtCombatEnd (row : List Int) : Bool := row[5]? == some untilEndOfComb
 
 def turnResolutionStartTag : Nat := 163
 
+@[simp] def lastTurnHistoryTag : Nat := 223
+
+private def completedTurnSlice (events : List Event) (player : Nat) : List Int → Option (List Event)
+  | [.ofNat seat, .ofNat start, .ofNat finish] =>
+    if seat == player then some ((events.drop start).take (finish - start)) else none
+  | _ => none
+
+private theorem completedTurnSlice_no_match (events : List Event) (player : Nat) (row : List Int)
+    (other : row.head? ≠ some (Int.ofNat player)) : completedTurnSlice events player row = none := by
+  unfold completedTurnSlice
+  split
+  · rename_i _ seat start finish
+    have different : seat ≠ player := by
+      intro same
+      subst seat
+      exact other rfl
+    simp [different]
+  · rfl
+
+/-- Recorded event interval for a completed turn. An eliminated
+player's interval is removed when their next turn slot is reached. -/
+def lastCompletedTurn (g : Game) (player : Nat) : List Event :=
+  ((g.ext lastTurnHistoryTag).findSome? (completedTurnSlice g.evs player)).getD []
+
+def lastTurnCasts (g : Game) (player : Nat) : List Nat :=
+  (lastCompletedTurn g player).filterMap fun
+    | .cast id _ caster => if caster == player then some id else none
+    | _ => none
+
+private def closedTurnHistory (g : Game) (n : Nat) (previous next : TurnPos)
+    (missed : List Nat) : List (List Int) :=
+  let start := match g.ext turnResolutionStartTag with
+    | [[offset]] => offset.toNat
+    | _ => 0
+  let finish := g.evs.length
+  let wasPlayed := (g.evs.drop start).any fun
+    | .begin _ player => player == previous.active
+    | _ => false
+  let completing := if wasPlayed then (List.range n).filter (seatAllowed g previous.active) else []
+  let expired := missed ++
+    (if teamTurns g then (List.range n).filter (fun seat =>
+      teamOf g seat == teamOf g next.active && (g.pls[seat]?).any (·.lost)) else [])
+  let fresh := (completing.filter (fun seat => !expired.contains seat)).map fun seat =>
+    [Int.ofNat seat, Int.ofNat start, Int.ofNat finish]
+  let replaced := (completing ++ expired).map Int.ofNat
+  fresh ++ (g.ext lastTurnHistoryTag).filter fun row =>
+    !row.head?.any replaced.contains
+
 /-- 805.8: a skip addressed to a live teammate affects the shared step. -/
 def skipTeammates (g : Game) (active : Nat) : List Nat :=
   if teamTurns g then
@@ -159,6 +207,7 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
       if tag == detainTag && newTurn then endDetains s.g p.active missed
       else if tag == discardReceiptTag && newTurn then []
       else if tag == turnResolutionStartTag && newTurn then [[(s.g.evs.length : Int)]]
+      else if tag == lastTurnHistoryTag && newTurn then closedTurnHistory s.g n fs.pos p missed
       else if tag == PlayerControl.tag && newTurn then
         if postponedControl s.g p then PlayerControl.waitControl s.g else PlayerControl.advanceControl s.g p.active
       else if tag == lsTag && endsCombat then (s.g.ext tag).filter (fun row => !expiresAtCombatEnd row)
@@ -170,6 +219,61 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
     tlands := if newTurn then 0 else s.g.tlands
     landSeats := if newTurn then [] else s.g.landSeats }
   { s with g := g }
+
+theorem lastCompletedTurn_sameTurn (queue : List TurnPos) (n player : Nat)
+    (next : TurnPos) (fs : FS) (sameTurn : next.turn = fs.pos.turn) :
+    lastCompletedTurn (withXqT queue n next fs).g player = lastCompletedTurn fs.ps.s.g player := by
+  simp [lastCompletedTurn, withXqT, sameTurn, lsTag]
+
+/-- 800.4i: the completed turn query stops finding a departed
+player's actions when normal turn order reaches their missed turn. -/
+theorem lastCompletedTurn_expire (queue : List TurnPos) (n player : Nat) (next : TurnPos) (fs : FS)
+    (newTurn : next.turn ≠ fs.pos.turn)
+    (missed : player ∈ crossedDepartures fs.ps.s.g n fs.pos next) :
+    lastCompletedTurn (withXqT queue n next fs).g player = [] := by
+  let g := fs.ps.s.g
+  let expired := crossedDepartures g n fs.pos next
+  have inExpired : player ∈ expired := missed
+  have absent : ∀ row ∈ closedTurnHistory g n fs.pos next expired,
+      row.head? ≠ some (Int.ofNat player) := by
+    intro row member exactRow
+    unfold closedTurnHistory at member
+    rcases List.mem_append.mp member with h | h
+    · obtain ⟨seat, hseat, rfl⟩ := List.mem_map.mp h
+      have same : seat = player := Int.ofNat.inj (Option.some.inj exactRow)
+      subst seat
+      have kept := (List.mem_filter.mp hseat).2
+      simp only [Bool.not_eq_true'] at kept
+      exact (Bool.eq_false_iff.mp kept) (List.contains_iff_mem.mpr (List.mem_append_left _ inExpired))
+    · have kept := (List.mem_filter.mp h).2
+      simp only [exactRow, Option.any_some, Bool.not_eq_true'] at kept
+      apply (Bool.eq_false_iff.mp kept) ∘ List.contains_iff_mem.mpr
+      exact List.mem_map_of_mem (List.mem_append_right _ (List.mem_append_left _ inExpired))
+  have empty : (closedTurnHistory g n fs.pos next expired).findSome?
+      (completedTurnSlice (withXqT queue n next fs).g.evs player) = none :=
+    List.findSome?_eq_none_iff.mpr fun row h => completedTurnSlice_no_match _ _ _ (absent row h)
+  have rows : (withXqT queue n next fs).g.ext lastTurnHistoryTag =
+      closedTurnHistory g n fs.pos next expired := by
+    simp [withXqT, newTurn, lastTurnHistoryTag, detainTag, discardReceiptTag, turnResolutionStartTag, g, expired]
+  rw [lastCompletedTurn, rows, empty]
+  rfl
+
+#guard
+  let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let g : Game :=
+    { objs := [], pls := [live, live, live], fresh := 5,
+      evs := [.begin 0 1, .cast 4 19 1, .cast 5 23 0] }
+  let first : FS :=
+    { pos := ⟨1, 1, .cleanup⟩, ps := { s := { g }, active := 1, holder := 1, passes := 0 } }
+  let completed := (withXqT [] 3 ⟨2, 2, .untap⟩ first).g
+  let departed := { completed with pls := [live, { live with lost := true }, live] }
+  let previous : FS :=
+    { pos := ⟨3, 0, .cleanup⟩, ps := { s := { g := departed }, active := 0, holder := 0, passes := 0 } }
+  let next := (withXqT [] 3 ⟨4, 2, .untap⟩ previous).g
+  let extra := (withXqT [] 3 ⟨4, 2, .untap⟩ { previous with ps.s.g.xturns := [2] }).g
+  lastTurnCasts completed 1 == [4] && lastTurnCasts departed 1 == [4] &&
+    lastTurnCasts extra 1 == [4] && (lastTurnCasts next 1).isEmpty &&
+    next.evs == departed.evs
 
 /-- Range uses the seating order from the start of the turn. -/
 theorem withXqT_combat_range_rows (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) :
