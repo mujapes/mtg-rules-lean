@@ -690,24 +690,34 @@ def skipX (R : Rules) (s : FC) (X : RCtx) : RCtx :=
 effect-table mode for each half. The stack keeps one spell identity. -/
 def fusedResolutionTag : Nat := 216
 
-def fusedProfileModes (g : Game) (o : GO) : Option (Nat × Nat) := do
+/-- A five-column row is the default for the profile. A six-column row
+selects the two half modes for one announced combined mode. -/
+def fusedModeRows (g : Game) (o : GO) : List (Option Nat × (Nat × Nat)) :=
   if o.lay == Lay.fuse && o.nrm.isSome && !o.altUp then
     match o.alt with
     | [left, right] =>
-      (g.ext fusedResolutionTag).findSome? fun
-        | [combined, first, second, leftMode, rightMode] =>
-          if combined == (o.p.name : Int) && first == (left.name : Int) &&
-              second == (right.name : Int) && 0 ≤ leftMode && 0 ≤ rightMode then
-            some (leftMode.toNat, rightMode.toNat)
+      (g.ext fusedResolutionTag).filterMap fun
+        | combined :: first :: second :: modes =>
+          if [combined, first, second] == [(o.p.name : Int), (left.name : Int), (right.name : Int)] then
+            match modes with
+            | [.ofNat leftMode, .ofNat rightMode] => some (none, leftMode, rightMode)
+            | [.ofNat mode, .ofNat leftMode, .ofNat rightMode] => some (some mode, leftMode, rightMode)
+            | _ => none
           else none
         | _ => none
-    | _ => none
-  else none
+    | _ => []
+  else []
 
-def fusedResolutionModes (g : Game) (entry : Nat × Nat) : Option (Nat × Nat) := do
+def fusedModeChoice (rows : List (Option Nat × (Nat × Nat))) (mode : Nat) : Option (Nat × Nat) :=
+  (rows.lookup (some mode)).orElse (fun _ => rows.lookup none)
+
+def fusedResolutionModes (g : Game) (entry : Nat × Nat) (mode : Nat) : Option (Nat × Nat) := do
   if !isSpell entry || spellUsesFaceDownProfile g entry.1 then none else
     let spell ← objById g entry.1
-    if spell.zone == .stack then fusedProfileModes g spell else none
+    if spell.zone == .stack then fusedModeChoice (fusedModeRows g spell) mode else none
+
+def announcedSpellMode (s : FC) (identity : Nat) : Nat :=
+  ((s.chs.lookup identity).map (·.1)).getD 0
 
 /-- Search the announcement in left-to-right order for a boundary between the
 two halves' targets. Each half checks its own target count and target groups. -/
@@ -732,15 +742,16 @@ theorem fusedTargetSplit_valid (R : Rules) (left leftMode right rightMode : Nat)
 /-- Older card data can specify the target choices solely on the combined spell.
 When half-specific target data is present, those choices must also be valid. -/
 def fusedTargetsOK (R : Rules) (g : Game) (o : GO) (faceDown : Bool)
-    (targets : List Tgt) : Bool :=
+    (mode : Nat) (targets : List Tgt) : Bool :=
   if faceDown || o.zone != .hand then true else
-    match fusedProfileModes g o, o.alt with
+    let rows := fusedModeRows g o
+    match fusedModeChoice rows mode, o.alt with
     | some (leftMode, rightMode), [left, right] =>
       let declaresTargets := fun name mode =>
         R.ntg name mode != 0 || (R.minTg name mode).isSome || !(R.tinst name mode).isEmpty
       !(declaresTargets left.name leftMode || declaresTargets right.name rightMode) ||
         (fusedTargetSplit R left.name leftMode right.name rightMode targets).isSome
-    | _, _ => true
+    | _, _ => rows.isEmpty
 
 private def fusedHalfChoices (chs : List (Nat × (Nat × Nat × List Tgt))) (id mode : Nat) :
     List (Nat × (Nat × Nat × List Tgt)) :=
@@ -752,23 +763,27 @@ fused spell uses the same announcement as the original and keeps its
 own identity for the effects and target readers. -/
 def spellEffects (s : FC) (R : Rules) (entry : Nat × Nat) : EffI :=
   let original := (s.cc.c.ps.s.spellCopies.lookup entry.1).map (·.original)
-  match fusedResolutionModes s.cc.c.ps.s.g entry with
+  let id := original.getD entry.1
+  match fusedResolutionModes s.cc.c.ps.s.g entry (announcedSpellMode s id) with
   | none => effChosen R s.chs s.kicks entry s.dvs original
   | some (left, right) =>
-    let id := original.getD entry.1
     let half := fun mode => effChosen R (fusedHalfChoices s.chs id mode) s.kicks entry s.dvs original
     .seq (half left) (half right)
 
 /-- The combined spell executes the left effect before the right,
 using the same entry and announced payment choices for both. -/
 theorem fused_resolution_order (s : FC) (R : Rules) (entry : Nat × Nat) (left right : Nat)
-    (configured : fusedResolutionModes s.cc.c.ps.s.g entry = some (left, right)) :
+    (configured :
+      let original := (s.cc.c.ps.s.spellCopies.lookup entry.1).map (·.original)
+      fusedResolutionModes s.cc.c.ps.s.g entry
+        (announcedSpellMode s (original.getD entry.1)) = some (left, right)) :
     let original := (s.cc.c.ps.s.spellCopies.lookup entry.1).map (·.original)
     let id := original.getD entry.1
     let instructions := fun mode =>
       effChosen R (fusedHalfChoices s.chs id mode) s.kicks entry s.dvs original
     (spellEffects s R entry).run s.cc.c.ps.s.g =
       (instructions right).run ((instructions left).run s.cc.c.ps.s.g) := by
+  dsimp only at configured
   simp [spellEffects, configured, EffI.run]
 
 /-- 702.85a: a cascade trigger (isCasc key) resolves as the engine's cascade; every other entry
@@ -1899,7 +1914,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
             !castCostProhibited R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&
             gyChoiceOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt && choiceOK (resolutionCastRules (chR R fd) s.cc.c.ps.s.g
               (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK R o.p.name alt adds &&
-            (divChoiceOK R o.p.name md tg dv && fusedTargetsOK R s.cc.c.ps.s.g o fd tg) &&
+            (divChoiceOK R o.p.name md tg dv && fusedTargetsOK R s.cc.c.ps.s.g o fd md tg) &&
             resolutionCastChoiceOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i x alt &&
             !legCastBad
               (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c)

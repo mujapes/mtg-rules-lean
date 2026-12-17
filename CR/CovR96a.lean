@@ -589,11 +589,12 @@ theorem mdfc_land_must_be_land (R ctr cpy dest tgt legal X a) (s : FC) (j : Nat)
     { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
       effMX := fun key mode x _ =>
         if x != 2 then .prims 0 []
-        else if mode == 1 then log (halfDone 1 key.1)
-        else .look (fun g => if g.evs.contains (halfDone 1 key.1) then 1 else 0)
-          (fun seen => if seen == 1 then log (halfDone 2 key.1) else .prims 0 [])
+        else if mode == 1 || mode == 3 then log (halfDone mode key.1)
+        else .look (fun g => if g.evs.contains (halfDone (mode - 1) key.1) then 1 else 0)
+          (fun seen => if seen == 1 then log (halfDone mode key.1) else .prims 0 [])
       cost := fun _ => { colored := {}, generic := 0 }, sorc := fun _ => true,
       xs := fun name => if name == 11 then 1 else 0,
+      modes := fun name => if name == 10 then 3 else 1,
       ab := fun _ => [], mab := fun _ => [], main := true }
   let priority : PS := { s := { g := board }, active := 0, holder := 0, passes := 0 }
   let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps := priority, pools := [{ c := 2 }, {}] } } }
@@ -602,6 +603,13 @@ theorem mdfc_land_must_be_land (R ctr cpy dest tgt legal X a) (s : FC) (j : Nat)
   let spell := step start (.castC 1 0 2 [])
   let finish (s : FC) := step (step s (.m .pass)) (.m .pass)
   let resolved := finish spell
+  let choseModes := { start with
+    cc.c.ps.s.g.ext := fun tag => if tag == fusedResolutionTag then [[10, 11, 12, 1, 3, 4]] else [] }
+  let modeSpell := step choseModes (.castC 1 1 2 [])
+  let refusedMode := step choseModes (.castC 1 0 2 [])
+  let modeResolved := finish modeSpell
+  let modeCopy := { modeSpell with cc.c.ps.s := copyWG modeSpell.cc.c.ps.s 2 (some 0) }
+  let modeCopyResolved := finish modeCopy
   let copied := { spell with cc.c.ps.s := copyWG spell.cc.c.ps.s 2 (some 0) }
   let copyResolved := finish copied
   let halfEvents (s : FC) := s.cc.c.ps.s.g.evs.filter fun event =>
@@ -615,7 +623,10 @@ theorem mdfc_land_must_be_land (R ctr cpy dest tgt legal X a) (s : FC) (j : Nat)
     (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) {} false
   let sharedTarget := castTargets start (.castC 1 0 2 [.pl 0, .pl 1, .pl 1])
   let repeatedTarget := castTargets start (.castC 1 0 2 [.pl 1, .pl 1, .pl 0])
-  sharedTarget.cc.c.ps.s.stack == [(2, 0)] &&
+  modeSpell.cc.c.ps.s.stack == [(2, 0)] && refusedMode.cc.c.ps.s.stack.isEmpty &&
+    halfEvents modeResolved == [halfDone 3 2, halfDone 4 2] &&
+    halfEvents modeCopyResolved == [halfDone 3 3, halfDone 4 3] &&
+    sharedTarget.cc.c.ps.s.stack == [(2, 0)] &&
     repeatedTarget.cc.c.ps.s.stack.isEmpty &&
     repeatedTarget.cc.c.ps.s.g.fresh == start.cc.c.ps.s.g.fresh &&
     spell.cc.c.ps.s.stack == [(2, 0)] && (spell.cc.c.pools.head?).any (·.c == 0) &&

@@ -213,8 +213,8 @@ announced mode, X and cost choices, using its own new spell key. -/
 theorem copied_spell_choices (s : FC) (R : Rules) (source : Nat) (controller : Option Nat) (o : GO)
     (allowed : stackRestricted s.cc.c.ps.s.g source 1 = false)
     (found : s.cc.c.ps.s.g.objs.find? (fun card => card.p.id == source && card.zone == .stack) = some o)
-    (ordinary : fusedResolutionModes (copyWG s.cc.c.ps.s source controller).g
-      (s.cc.c.ps.s.g.fresh, 0) = none) :
+    (ordinary : ∀ mode, fusedResolutionModes (copyWG s.cc.c.ps.s source controller).g
+      (s.cc.c.ps.s.g.fresh, 0) mode = none) :
     let w := s.cc.c.ps.s
     let copied := (w.g.fresh, 0)
     let after := { s with cc.c.ps.s := copyWG w source controller }
