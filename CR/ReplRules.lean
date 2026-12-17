@@ -15,8 +15,8 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.ReplOne CR.ReplG
 card data's effect -/
 theorem effLoop_replT (s : FC) (R : Rules) (k : Nat × Nat)
     (unlimited : effectRangeController s k = none) :
-    effLoop s R k = protectSiegeDefeat s.cc.c.ps.s (replT (effLoop0 s R k)) := by
-  rw [effLoop, replaceLoopEffect_without_range s k (effLoop0 s R k) unlimited]
+    effLoop s R k = protectSiegeDefeat s.cc.c.ps.s (replT (PlayerControl.routeChoices (effLoop0 s R k))) := by
+  rw [effLoop, replaceLoopEffect_without_range s k (PlayerControl.routeChoices (effLoop0 s R k)) unlimited]
 
 /-! ## cands: the lowest tier among the applicable rows -/
 
