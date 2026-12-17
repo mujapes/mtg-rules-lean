@@ -190,9 +190,12 @@ theorem tmove_inv (R : Rules) (m : TMove) (c : CS) (h : Inv c) : Inv (m.apply R 
   | damage ds asg =>
     exact setGame_inv_of_fresh_le _ c h (runPrims_keeps_ids 0 _ _).1 (runPrims_keeps_ids 0 _ _).2 (runPrims_zt 0 _ _)
   | check n active =>
-    have hs := map_inv _ (syncSiegePendingObject_pure c.ps.s) c.ps.s h.1 h.2.1 h.2.2
-    have w := window_valid4 R.abil n active _ hs.2.1
-    exact ⟨window_valid R.abil n active _ hs.1, ⟨w.1, w.2, by
+    let prepared := syncSiegePending c.ps.s
+    have hs : Valid12 prepared.g ∧ WinOK prepared ∧ TokensOnBf prepared.g := by
+      simpa only [prepared, syncSiegePending, Valid12, Valid₁, Valid₂, WinOK, Valid₄, Valid₅, TokensOnBf]
+        using map_inv _ (syncSiegePendingObject_pure c.ps.s) c.ps.s h.1 h.2.1 h.2.2
+    have w := window_valid4 R.abil n active prepared hs.2.1
+    exact ⟨window_valid R.abil n active prepared hs.1, ⟨w.1, w.2, by
       intro v hv
       have e := (siegePriorityWindow_ready R.abil n active c.ps.s).2
       simp only [TMove.apply, e] at hv

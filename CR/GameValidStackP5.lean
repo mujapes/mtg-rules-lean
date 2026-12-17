@@ -235,8 +235,10 @@ theorem tmoveF_v6 (R : Rules) (ctr cpy dest) (m : TMove) (c : CS) (h : Valid₆ 
     | attack ap as => exact editG_v6 _ (tapIds_pure _ _) c h
     | damage ds asg => exact damage_v6 ds asg c h
     | check n active =>
-      exact window_v6 R.abil n active _
-        (editG_v6 _ (syncSiegePendingObject_pure c.ps.s) c h)
+      have prepared : Valid₆ (syncSiegePending c.ps.s) := by
+        simpa only [syncSiegePending, Valid₆, editG, setGame] using
+          editG_v6 _ (syncSiegePendingObject_pure c.ps.s) c h
+      exact window_v6 R.abil n active (syncSiegePending c.ps.s) prepared
 
 /-- THEOREM: no input sequence ever leaves a card on the stack without its spell entry
 (and all earlier invariants hold too) -/
