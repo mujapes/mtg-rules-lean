@@ -35,6 +35,18 @@ theorem two_player_opening_pnext (R : Rules) (attacked : Bool) (fs : FS)
   · exact team_opening_pnext R attacked fs hs ht hu hq he
   · simp [pnext, pnextQ, hu, hq, he, advanceG, advance, hn, ht, hs]
 
+/-- 800.7: the ordinary opening-turn advance at a multiplayer table
+enters the draw step, except under the Two-Headed Giant opening rule. -/
+theorem multiplayer_opening_pnext (R : Rules) (attacked : Bool) (fs : FS)
+    (multiplayer : 2 < R.table.n) (opening : fs.pos.turn = 1) (upkeep : fs.pos.step = .upkeep)
+    (noQueue : xqueue R fs = []) (noExtra : R.extra fs.pos = none) :
+    pnext R attacked fs =
+      { fs.pos with step := if sharedPoison fs.ps.s.g then .main1 else .draw } := by
+  have players : R.table.n ≠ 2 := by omega
+  by_cases giant : sharedPoison fs.ps.s.g = true
+  · simpa [giant] using team_opening_pnext R attacked fs giant opening upkeep noQueue noExtra
+  · simp [pnext, pnextQ, upkeep, noQueue, noExtra, advanceG, advance, players, giant]
+
 /-- THEOREM (103.8c): a draw step that occurs at a multiplayer table uses the ordinary draw replacement hook -/
 theorem multi_draws (R : Rules) (s : FC) (X : RCtx) (h : R.table.n ≠ 2) : (skipX R s X).drawR = ReplGame.drawWith X.drawR := by
   simp [skipX, h]

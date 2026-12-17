@@ -2898,7 +2898,7 @@ rule	class	status	theorem	needs	note
 800.4p	behaviour	open		B2	
 800.5	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 800.6	behaviour	proved	CovW4_K36.free_first	B7	The first mulligan carries no bottom-card penalty in multiplayer setup.
-800.7	behaviour	open		B7	
+800.7	behaviour	proved-guarded	FirstTurnDraw.multiplayer_opening_pnext; CovW4_K36.pregame_giant_skips_draw	B7	At a multiplayer table, normal opening-turn advancement includes the draw step. Configured Two-Headed Giant advances from upkeep to the first main phase.
 801.1	behaviour	proved	MultiR102.mgated_ok	B2	
 801.2	behaviour	proved	MultiR102.tgt_obj_out	B2	cited only in module header Range
 801.2a	behaviour	proved	MiscM.neighbour_in_range		R112: restated on the machine (MiscM.neighbour_in_range)
