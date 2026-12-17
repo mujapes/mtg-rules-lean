@@ -81,7 +81,7 @@ theorem resolveTop_hk (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, W
   · wk_rfl
   · refine HK.trans ?_ (window_hk _ _ _ _); refine HK.trans ?_ (hE _ _); wk_rfl
 
-theorem copyWG_hk (s : WG) (t : Nat) (c : Option Nat) : WK s (copyWG s t c) := by
+theorem copyWG_hk (s : WG) (t : Nat) (c : Option Nat) (lastKnown : Bool := false) : WK s (copyWG s t c lastKnown) := by
   unfold copyWG
   split
   · wk_rfl
@@ -101,7 +101,7 @@ theorem effCC_hk (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (hT :
     WK s (effCC tbl x s) := by
   unfold effCC; split
   · exact resolveTriggeredCopies_preserves _ _ (WK s)
-      (fun t c _ h => h.trans (copyWG_hk t _ (some c)))
+      (fun t c lastKnown _ h => h.trans (copyWG_hk t _ (some c) lastKnown))
       (effC_hk (fun y => ((tbl y).1, (tbl y).2.1)) hT x s)
   · exact (effC_hk (fun y => ((tbl y).1, (tbl y).2.1)) hT x s).trans (copyWG_hk _ _ _)
 

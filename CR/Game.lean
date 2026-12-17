@@ -225,6 +225,7 @@ structure Game where
   tbase : Nat → TyV := fun _ => ⟨0, false, []⟩   -- 613.1d: printed card types by card name (the layer-4 start of the one layer pass; Canon.fcC puts the card table here)
   trgT : Nat → List (GO → Event → Bool) := fun _ => []   -- 113/613.1f card data: triggered-ability patterns by card name, read for instances GRANTED by rank-13 rows (GameTrig.grantFires); card data resolves their stack key GameTrig.grantKey
   sharedTurnOption : Bool := false  -- 805.1: turn sharing independent of life and poison
+  stackLki : List GO := []  -- 608.2h: the last stack profiles, newest first
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
 

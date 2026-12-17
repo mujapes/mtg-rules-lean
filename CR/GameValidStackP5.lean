@@ -75,7 +75,8 @@ theorem leave_v6x (e) (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (h : V6
   obtain ⟨x, hx⟩ := leaveStack_eq s t z
   rw [hx]; exact leaveRaw_v6x e (lsS s t z) t _ (lsZ_ne_stack s t z hz0) h
 
-theorem copy_v6x (e) (s : WG) (t : Nat) (c : Option Nat) (h : V6x e s) : V6x e (copyWG s t c) := by
+theorem copy_v6x (e) (s : WG) (t : Nat) (c : Option Nat) (h : V6x e s)
+    (lastKnown : Bool := false) : V6x e (copyWG s t c lastKnown) := by
   unfold copyWG
   split
   · exact h
@@ -124,7 +125,7 @@ theorem effCC_v6x (e) (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) 
     · exact effOf_v6x e _ x s h
     · exact counter_v6x e _ _ (effOf_v6x e _ x s h)
   unfold effCC; split
-  · exact resolveTriggeredCopies_preserves _ _ (V6x e) (fun t c _ ht => copy_v6x e t _ (some c) ht) h1
+  · exact resolveTriggeredCopies_preserves _ _ (V6x e) (fun t c lastKnown _ ht => copy_v6x e t _ (some c) ht lastKnown) h1
   · exact copy_v6x e _ _ _ h1
 
 /-- popping the top entry: only a spell's own card loses its entry -/

@@ -169,6 +169,20 @@ theorem copyWG_seats {n : Nat} (s : WG) (t : Nat) (c : Option Nat) (hc : ∀ v, 
       | none => simp [spellCopyObject, hcv, ho.2]
       | some v => have := hc v hcv; simp [spellCopyObject, hcv, this]
 
+private theorem copyWG_controlled_seats {n : Nat} (s : WG) (t controller : Nat)
+    (seat : controller < n) (lastKnown : Bool) (h : Seats n s.g) :
+    Seats n (copyWG s t (some controller) lastKnown).g := by
+  unfold copyWG
+  split
+  · exact h
+  split
+  · exact h
+  · intro o member
+    simp only [List.mem_append, List.mem_singleton] at member
+    rcases member with old | rfl
+    · exact h o old
+    · exact ⟨seat, seat⟩
+
 theorem ctlOf_seat {n : Nat} (g : Game) (i : Nat) (h : Seats n g) : ∀ v, ctlOf g i = some v → v < n := by
   intro v hv
   simp only [ctlOf, Option.map_eq_some_iff] at hv
@@ -190,13 +204,9 @@ theorem effCC_seats {n : Nat} (tbl : (Nat × Nat) → EffI × Option Nat × Opti
     (x) (s : WG) (h : Seats n s.g) : Seats n (effCC tbl x s).g := by
   have h1 := effC_seats (fun y => ((tbl y).1, (tbl y).2.1)) hT x s h
   unfold effCC; split
-  · refine resolveTriggeredCopies_preserves _ _ (fun t => Seats n t.g) (fun t c found ht => ?_) h1
-    apply copyWG_seats _ _ _ _ ht
-    intro v same
-    have hv : v = c := (Option.some.inj same).symm
-    subst v
+  · refine resolveTriggeredCopies_preserves _ _ (fun t => Seats n t.g) (fun t c lastKnown found ht => ?_) h1
     obtain ⟨witness, present, ctrl⟩ := found
-    exact ctrl ▸ (h1 witness present).2
+    exact copyWG_controlled_seats t x.1 c (ctrl ▸ (h1 witness present).2) lastKnown ht
   · exact copyWG_seats _ _ _ (ctlOf_seat _ _ h1) h1
 
 theorem tfApply_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (tfApply g) := by

@@ -29,10 +29,10 @@ def copyTriggerEntry (g : Game) (entry : Nat × Nat) : Bool :=
 allocating a separate stack identity each time. -/
 def copyBatch (source : Nat) (controller : Option Nat) : Nat → WG → WG
   | 0, s => s
-  | count + 1, s => copyBatch source controller count (copyWG s source controller)
+  | count + 1, s => copyBatch source controller count (copyWG s source controller true)
 
 theorem copyBatch_preserves (source : Nat) (controller : Option Nat) (count : Nat)
-    (P : WG → Prop) (single : ∀ s, P s → P (copyWG s source controller))
+    (P : WG → Prop) (single : ∀ s, P s → P (copyWG s source controller true))
     (s : WG) (initial : P s) : P (copyBatch source controller count s) := by
   induction count generalizing s with
   | zero => exact initial
@@ -92,22 +92,58 @@ theorem demonstrate_copies_in_order (s : WG) (entry : Nat × Nat) (controller op
   simp [resolveTriggeredCopies, trigger, caster, chosen]
 
 theorem resolveTriggeredCopies_preserves (entry : Nat × Nat) (s : WG) (P : WG → Prop)
-    (single : ∀ t c, (∃ o ∈ s.g.objs, o.p.ctrl = c) → P t → P (copyWG t entry.1 (some c)))
+    (single : ∀ t c lastKnown, (∃ o ∈ s.g.objs, o.p.ctrl = c) → P t →
+      P (copyWG t entry.1 (some c) lastKnown))
     (initial : P s) : P (resolveTriggeredCopies entry s) := by
   unfold resolveTriggeredCopies
   split
   · split
     · rename_i controller opponent casterFound opponentFound
-      exact single _ _ (demonstrateOpponent_member _ _ _ opponentFound)
-        (single _ _ (copyControllerWitness_member _ _ _ casterFound) initial)
+      exact single _ _ false (demonstrateOpponent_member _ _ _ opponentFound)
+        (single _ _ false (copyControllerWitness_member _ _ _ casterFound) initial)
     · exact initial
   · split
     · split
       · rename_i controller found
         exact copyBatch_preserves _ _ _ P
-          (fun t ht => single t controller (copyControllerWitness_member _ _ _ found) ht) s initial
+          (fun t ht => single t controller true (copyControllerWitness_member _ _ _ found) ht) s initial
       · exact initial
     · exact initial
+
+#guard
+  let source : SB.Perm :=
+    { id := 1, name := 10, ctrl := 0, tough := 0, damage := 0, dt := false,
+      legend := false, ctype := 2 ^ SB.CT.instant }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let replicate : KT := { flag := replicateFlag, zone := .stack, pat := fun _ _ _ _ => none }
+  let game : Game := {
+    objs := [{ zone := .stack, p := source }]
+    pls := [player, player]
+    fresh := 2
+    kwT := [replicate]
+    ext := fun tag =>
+      if tag == 55 then [[1, 3, 5]]
+      else if tag == 52 then [[1, 0, 0, 1]]
+      else [] }
+  let onStack : WG := { g := game, stack := [(1, 0)] }
+  let gone := counterWG onStack 1
+  let ordinary := copyWG gone 1 (some 0)
+  let key := (1, kwKey 0 0 0 2)
+  let copies := resolveTriggeredCopies key gone
+  let restricted := { onStack with g.ext := fun tag =>
+    if tag == stackRestrictionTag then [[10, 1]] else game.ext tag }
+  let notCopied := resolveTriggeredCopies key (counterWG restricted 1)
+  gone.stack.isEmpty && ordinary.stack.isEmpty && notCopied.stack.isEmpty &&
+    copies.stack == [(4, 0), (3, 0)] &&
+    (objById copies.g 3).any (fun o => o.zone == .stack && o.copy && o.p.name == 10) &&
+    (objById copies.g 4).any (fun o => o.zone == .stack && o.copy && o.p.name == 10) &&
+    (copies.spellCopies.lookup 3).any
+      (fun origin => origin.original == 1 && origin.targetChanges == [[3, 0, 0, 1]]) &&
+    (copies.spellCopies.lookup 4).any
+      (fun origin => origin.original == 1 && origin.targetChanges == [[4, 0, 0, 1]]) &&
+    (copies.g.ext 55).contains [3, 3, 5] &&
+    (copies.g.ext 55).contains [4, 3, 5] &&
+    copies.g.evs == gone.g.evs
 
 /-- resolving entry: effect-language part, then optionally counter a spell, then optionally copy one -/
 def effCC (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) : (Nat × Nat) → WG → WG := fun x s =>
@@ -120,7 +156,7 @@ theorem effCC_T2 (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) : ∀
   intro x s h
   have h1 := effC_T2 (fun y => ((tbl y).1, (tbl y).2.1)) x s h
   unfold effCC; split
-  · exact resolveTriggeredCopies_preserves _ _ T2 (fun t c _ ht => copy_T2 t _ (some c) ht) h1
+  · exact resolveTriggeredCopies_preserves _ _ T2 (fun t c lastKnown _ ht => copy_T2 t _ (some c) ht lastKnown) h1
   · exact copy_T2 _ _ _ h1
 
 def TMove.applyCC (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) : TMove → CS → CS

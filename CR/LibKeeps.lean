@@ -89,7 +89,8 @@ theorem landC_keeps (R : Rules) (c : CS) (pl i : Nat) : Keeps c.ps.s (landC R c 
         keeps_g (moveFirst_gkeeps _ _ _)
     · simp only [h1, Bool.false_eq_true, ite_false]; keeps_rfl
 
-theorem copyWG_keeps (s : WG) (t : Nat) (c : Option Nat) : Keeps s (copyWG s t c) := by
+theorem copyWG_keeps (s : WG) (t : Nat) (c : Option Nat) (lastKnown : Bool := false) :
+    Keeps s (copyWG s t c lastKnown) := by
   unfold copyWG; split <;> first | keeps_rfl | (split <;> keeps_rfl)
 
 end CR.Lib

@@ -300,14 +300,14 @@ theorem effC_tr (tbl : (Nat × Nat) → EffI × Option Nat) (x) (s : WG) : TR s 
   · refine TR.after (b := effOf (fun y => (tbl y).1) x s) ?_ (effOf_tr _ x s)
     exact counterWG_tr _ _
 
-theorem copyWG_tr (s : WG) (t : Nat) (c : Option Nat) : TR s (copyWG s t c) := by
+theorem copyWG_tr (s : WG) (t : Nat) (c : Option Nat) (lastKnown : Bool := false) : TR s (copyWG s t c lastKnown) := by
   unfold TR copyWG; split <;> first | rfl | (split <;> rfl)
 
 theorem effCC_tr (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (s : WG) :
     TR s (effCC tbl x s) := by
   unfold effCC; split
   · exact resolveTriggeredCopies_preserves _ _ (TR s)
-      (fun t c _ h => (copyWG_tr t _ (some c)).after h) (effC_tr _ x s)
+      (fun t c lastKnown _ h => (copyWG_tr t _ (some c) lastKnown).after h) (effC_tr _ x s)
   · exact (copyWG_tr _ _ _).after (effC_tr _ x s)
 
 theorem sxoRun_tr (s : WG) : TR s (sxoRun s) :=

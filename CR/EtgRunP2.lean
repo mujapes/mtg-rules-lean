@@ -13,7 +13,7 @@ theorem effCC_er (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (
     ER L s (effCC tbl x s) := by
   unfold effCC; split
   · exact resolveTriggeredCopies_preserves _ _ ((ER L) s)
-      (fun t c _ h => (copyWG_er t _ (some c)).after h) (effC_er _ x s)
+      (fun t c lastKnown _ h => (copyWG_er t _ (some c) lastKnown).after h) (effC_er _ x s)
   · exact (copyWG_er _ _ _).after (effC_er _ x s)
 
 theorem sxoRun_er (s : WG) : ER L s (sxoRun s) :=

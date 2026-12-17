@@ -36,8 +36,8 @@ theorem gpass_pt (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, (eff
 
 theorem leaveStack_pt (s : WG) (t : Nat) (z : Zone) : (leaveStack s t z).pt = s.pt := rfl
 
-theorem copyWG_pt (s : WG) (t : Nat) (c : Option Nat) : (copyWG s t c).pt = s.pt :=
-  (Lib.copyWG_keeps s t c).pt
+theorem copyWG_pt (s : WG) (t : Nat) (c : Option Nat) (lastKnown : Bool := false) : (copyWG s t c lastKnown).pt = s.pt :=
+  (Lib.copyWG_keeps s t c lastKnown).pt
 
 theorem effOf_pt (tbl : (Nat × Nat) → EffI) (x) (s : WG) : (effOf tbl x s).pt = s.pt := rfl
 
@@ -50,7 +50,7 @@ theorem effCC_pt (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (
     (effCC tbl x s).pt = s.pt := by
   unfold effCC; split
   · exact resolveTriggeredCopies_preserves _ _ (fun t => t.pt = s.pt)
-      (fun t c _ h => (copyWG_pt t _ (some c)).trans h) (effC_pt _ x s)
+      (fun t c lastKnown _ h => (copyWG_pt t _ (some c) lastKnown).trans h) (effC_pt _ x s)
   · rw [copyWG_pt]; exact effC_pt _ x s
 
 theorem sxoRun_pt (s : WG) : (sxoRun s).pt = s.pt :=

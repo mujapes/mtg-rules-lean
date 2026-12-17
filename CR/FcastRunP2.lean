@@ -96,7 +96,7 @@ theorem gpass_fr (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, FR P
 
 theorem leaveStack_fr (s : WG) (t : Nat) (z : Zone) : FR P s (leaveStack s t z) := by fr_rfl
 
-theorem copyWG_fr (s : WG) (t : Nat) (c : Option Nat) : FR P s (copyWG s t c) := by
+theorem copyWG_fr (s : WG) (t : Nat) (c : Option Nat) (lastKnown : Bool := false) : FR P s (copyWG s t c lastKnown) := by
   unfold copyWG; split <;> first | fr_rfl | (split <;> fr_rfl)
 
 theorem effOf_fr (tbl : (Nat × Nat) → EffI) (hT : ∀ y, NG P (tbl y)) (x) (s : WG) : FR P s (effOf tbl x s) := run_fc (tbl x) s.g (hT x)
@@ -118,7 +118,7 @@ theorem effCC_fr (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (hT :
     FR P s (effCC tbl x s) := by
   unfold effCC; split
   · exact resolveTriggeredCopies_preserves _ _ ((FR P) s)
-      (fun t c _ h => (copyWG_fr t _ (some c)).after h) (effC_fr (fun y => ((tbl y).1, (tbl y).2.1)) hT x s)
+      (fun t c lastKnown _ h => (copyWG_fr t _ (some c) lastKnown).after h) (effC_fr (fun y => ((tbl y).1, (tbl y).2.1)) hT x s)
   · exact (copyWG_fr _ _ _).after (effC_fr (fun y => ((tbl y).1, (tbl y).2.1)) hT x s)
 
 theorem sxoRun_fr (s : WG) : FR P s (sxoRun s) :=

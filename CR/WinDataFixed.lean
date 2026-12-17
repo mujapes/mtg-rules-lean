@@ -84,7 +84,7 @@ theorem activateMana_wd (mab paying) (c : CS) (pl src k : Nat) :
 theorem landC_wd (R : Rules) (c : CS) (pl i : Nat) : (landC R c pl i).ps.s.wd = c.ps.s.wd := by
   rcases landC_cases R c pl i with h | ⟨g', h⟩ <;> rw [h]
 
-theorem copyWG_wd (s : WG) (t : Nat) (c : Option Nat) : (copyWG s t c).wd = s.wd := by
+theorem copyWG_wd (s : WG) (t : Nat) (c : Option Nat) (lastKnown : Bool := false) : (copyWG s t c lastKnown).wd = s.wd := by
   unfold copyWG; split <;> first | rfl | (split <;> rfl)
 /-! ## the window, resolution, priority -/
 
@@ -117,7 +117,7 @@ theorem effCC_wd (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (
     (effCC tbl x s).wd = s.wd := by
   unfold effCC; split
   · exact resolveTriggeredCopies_preserves _ _ (fun t => t.wd = s.wd)
-      (fun t c _ h => (copyWG_wd t _ (some c)).trans h) (effC_wd _ x s)
+      (fun t c lastKnown _ h => (copyWG_wd t _ (some c) lastKnown).trans h) (effC_wd _ x s)
   · rw [copyWG_wd]; exact effC_wd _ x s
 
 theorem sxoRun_wd (s : WG) : (sxoRun s).wd = s.wd :=

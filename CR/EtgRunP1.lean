@@ -118,8 +118,8 @@ theorem gpass_er (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, ER L
 
 theorem leaveStack_er (s : WG) (t : Nat) (z : Zone) : ER L s (leaveStack s t z) := by er_rfl
 
-theorem copyWG_er (s : WG) (t : Nat) (c : Option Nat) : ER L s (copyWG s t c) :=
-  ER.of_keeps (Lib.copyWG_keeps s t c)
+theorem copyWG_er (s : WG) (t : Nat) (c : Option Nat) (lastKnown : Bool := false) : ER L s (copyWG s t c lastKnown) :=
+  ER.of_keeps (Lib.copyWG_keeps s t c lastKnown)
 
 theorem effOf_er (tbl : (Nat × Nat) → EffI) (x) (s : WG) : ER L s (effOf tbl x s) := by er_rfl
 

@@ -81,8 +81,8 @@ theorem gpass_dr (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, DR s
 
 theorem leaveStack_dr (s : WG) (t : Nat) (z : Zone) : DR s (leaveStack s t z) := by dr_rfl
 
-theorem copyWG_dr (s : WG) (t : Nat) (c : Option Nat) : DR s (copyWG s t c) :=
-  DR.of_keeps (Lib.copyWG_keeps s t c)
+theorem copyWG_dr (s : WG) (t : Nat) (c : Option Nat) (lastKnown : Bool := false) : DR s (copyWG s t c lastKnown) :=
+  DR.of_keeps (Lib.copyWG_keeps s t c lastKnown)
 
 theorem effOf_dr (tbl : (Nat × Nat) → EffI) (x) (s : WG) : DR s (effOf tbl x s) := by dr_rfl
 
@@ -102,7 +102,7 @@ theorem effCC_dr (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (
     DR s (effCC tbl x s) := by
   unfold effCC; split
   · exact resolveTriggeredCopies_preserves _ _ (DR s)
-      (fun t c _ h => (copyWG_dr t _ (some c)).after h) (effC_dr _ x s)
+      (fun t c lastKnown _ h => (copyWG_dr t _ (some c) lastKnown).after h) (effC_dr _ x s)
   · exact (copyWG_dr _ _ _).after (effC_dr _ x s)
 
 theorem sxoRun_dr (s : WG) : DR s (sxoRun s) :=

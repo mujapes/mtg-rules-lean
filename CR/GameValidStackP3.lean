@@ -351,6 +351,17 @@ def resolvingEntryDelays (g : Game) (spell : GO) (destination : Zone) (birth : N
         else none
       | _ => none
 
+/-- 113.6g: printed restrictions are keyed by the spell's current name.
+Rows use [name, operation], where 0 is countering and 1 is copying. -/
+def stackRestrictionTag : Nat := 101
+
+/-- An eligible face-up spell's profile is retained when it leaves the
+stack so a triggered copy instruction can refer to the old spell. -/
+def rememberStackProfile (g : Game) (o : GO) : List GO :=
+  if downNow g o.p.id || (g.ext stackRestrictionTag).contains [(o.p.name : Int), 1] then
+    g.stackLki
+  else o :: g.stackLki
+
 def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
   match g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
   | none => g
@@ -363,6 +374,7 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
     let moved : Game := { g with
       objs := g.objs.filter (fun x => x.p.id != t) ++ [card]
       fresh := g.fresh + 1
+      stackLki := rememberStackProfile g o
       down := if z = .battlefield then rekey t g.fresh g.down else g.down
       dkwp := if z = .battlefield then rekey t g.fresh g.dkwp else g.dkwp
       tback := entTb g o g.fresh
@@ -526,10 +538,6 @@ theorem lsZ_ne_stack (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) : lsZ s 
 theorem lsZ_ok (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (hzo : z ≠ .outside) : lsZ s t z ≠ .stack ∧ lsZ s t z ≠ .outside :=
   ReplStack.outZ_ok s.g t (exZ s.g t z) (exZ_ne_stack _ _ _ hz0) (exZ_ne_outside _ _ _ hzo)
 
-
-/-- 113.6g: printed restrictions are keyed by the spell's current name.
-Rows use [name, operation], where 0 is countering and 1 is copying. -/
-def stackRestrictionTag : Nat := 101
 
 def stackRestricted (g : Game) (id operation : Nat) : Bool :=
   g.objs.any (fun o => o.p.id == id && o.zone == .stack &&
@@ -731,11 +739,37 @@ theorem copySpellCastExt_delay (g : Game) (source ability : Nat)
   apply List.mem_append_right
   exact List.mem_map.mpr ⟨_, List.mem_filter.mpr ⟨recorded, by simp⟩, rfl⟩
 
+/-- Triggered instructions can use the source's latest stack profile.
+Ordinary copy effects search only for a spell currently on the stack. -/
+def copySource (g : Game) (source : Nat) (lastKnown : Bool) : Option GO :=
+  let isSource := fun o : GO => o.p.id == source && o.zone == .stack
+  let live := g.objs.find? isSource
+  if lastKnown && live.isNone then g.stackLki.find? isSource else live
+
+@[simp] theorem copySource_live (g : Game) (source : Nat) :
+    copySource g source false = g.objs.find? (fun o => o.p.id == source && o.zone == .stack) :=
+  rfl
+
+theorem copySource_saved (g : Game) (source : Nat) (o : GO)
+    (absent : g.objs.find? (fun candidate => candidate.p.id == source && candidate.zone == .stack) = none)
+    (saved : g.stackLki.find? (fun candidate => candidate.p.id == source && candidate.zone == .stack) = some o) :
+    copySource g source true = some o := by
+  simp [copySource, absent, saved]
+
+theorem copySource_stack (g : Game) (source : Nat) (lastKnown : Bool)
+    (o : GO) (found : copySource g source lastKnown = some o) : o.zone = .stack := by
+  dsimp only [copySource] at found
+  split at found
+  all_goals
+    have matched := List.find?_some found
+    simp only [Bool.and_eq_true, beq_iff_eq] at matched
+    exact matched.2
+
 /-- 707.10: the copy is controlled (and owned) by the player who put it on the stack: `c`, the controller
 of the copying spell/ability (falls back to the original's if that is unknown) -/
-def copyWG (s : WG) (t : Nat) (c : Option Nat) : WG :=
+def copyWG (s : WG) (t : Nat) (c : Option Nat) (lastKnown : Bool := false) : WG :=
   if stackRestricted s.g t 1 then s
-  else match s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
+  else match copySource s.g t lastKnown with
   | none => s
   | some o =>
     { s with g := { s.g with objs := s.g.objs ++ [spellCopyObject s c o],
@@ -743,22 +777,30 @@ def copyWG (s : WG) (t : Nat) (c : Option Nat) : WG :=
              stack := (s.g.fresh, 0) :: s.stack
              spellCopies := (s.g.fresh, spellCopyOrigin s t) :: s.spellCopies }
 
+/-- A triggered copy may recover an eligible archived spell while the live
+stack lookup is empty. The new copy is a separate top stack entry. -/
+theorem copyWG_lastKnown_onTop (s : WG) (source : Nat) (controller : Option Nat) (o : GO)
+    (allowed : stackRestricted s.g source 1 = false)
+    (absent : s.g.objs.find? (fun candidate => candidate.p.id == source && candidate.zone == .stack) = none)
+    (saved : s.g.stackLki.find? (fun candidate => candidate.p.id == source && candidate.zone == .stack) = some o) :
+    (copyWG s source controller true).stack = (s.g.fresh, 0) :: s.stack := by
+  simp [copyWG, allowed, copySource_saved s.g source o absent saved]
+
 theorem cannotCounter (s : WG) (id : Nat) (h : stackRestricted s.g id 0 = true) :
     counterWG s id = s := by simp [counterWG, h]
 
 theorem cannotCopy (s : WG) (id : Nat) (controller : Option Nat) (h : stackRestricted s.g id 1 = true) :
     copyWG s id controller = s := by simp [copyWG, h]
 
-theorem copy_T2 (s : WG) (t : Nat) (c : Option Nat) (h : T2 s) : T2 (copyWG s t c) := by
+theorem copy_T2 (s : WG) (t : Nat) (c : Option Nat) (h : T2 s)
+    (lastKnown : Bool := false) : T2 (copyWG s t c lastKnown) := by
   unfold copyWG
   split
   · exact h
   split
   · exact h
   · rename_i o hf
-    have hm := List.mem_of_find?_eq_some hf
-    have hp := List.find?_some hf
-    simp only [Bool.and_eq_true, beq_iff_eq] at hp
+    have zone := copySource_stack s.g t lastKnown o hf
     have hflt : s.g.objs.filter (fun x => x.p.id != s.g.fresh) = s.g.objs := by
       rw [List.filter_eq_self]; intro o ho; have := h.1.1 o ho; simp; omega
     have v := freshMove s.g.objs s.g.fresh s.g.fresh
@@ -768,13 +810,13 @@ theorem copy_T2 (s : WG) (t : Nat) (c : Option Nat) (h : T2 s) : T2 (copyWG s t 
     · intro x hx hs
       simp only [List.mem_cons] at hx
       rcases hx with rfl | hx
-      · exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, hp.2⟩
+      · exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, zone⟩
       · obtain ⟨o', ho', hid, hz⟩ := h.2.1 x hx hs
         exact ⟨o', List.mem_append_left _ ho', hid, hz⟩
     · intro x hx
       simp only [List.mem_append, List.mem_singleton] at hx
       rcases hx with hx | rfl
       · exact h.2.2.1 x hx
-      · exact ⟨fun _ => rfl, by show o.zone ≠ _; rw [hp.2]; decide⟩
+      · exact ⟨fun _ => rfl, by show o.zone ≠ _; rw [zone]; decide⟩
 
 end CR.GameValidStack

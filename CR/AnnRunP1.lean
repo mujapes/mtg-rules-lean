@@ -76,8 +76,8 @@ theorem gpass_ar (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, AR s
 
 theorem leaveStack_ar (s : WG) (t : Nat) (z : Zone) : AR s (leaveStack s t z) := by ar_rfl
 
-theorem copyWG_ar (s : WG) (t : Nat) (c : Option Nat) : AR s (copyWG s t c) :=
-  AR.of_keeps (Lib.copyWG_keeps s t c)
+theorem copyWG_ar (s : WG) (t : Nat) (c : Option Nat) (lastKnown : Bool := false) : AR s (copyWG s t c lastKnown) :=
+  AR.of_keeps (Lib.copyWG_keeps s t c lastKnown)
 
 theorem effOf_ar (tbl : (Nat × Nat) → EffI) (x) (s : WG) : AR s (effOf tbl x s) := by ar_rfl
 
@@ -97,7 +97,7 @@ theorem effCC_ar (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (
     AR s (effCC tbl x s) := by
   unfold effCC; split
   · exact resolveTriggeredCopies_preserves _ _ (AR s)
-      (fun t c _ h => (copyWG_ar t _ (some c)).after h) (effC_ar _ x s)
+      (fun t c lastKnown _ h => (copyWG_ar t _ (some c) lastKnown).after h) (effC_ar _ x s)
   · exact (copyWG_ar _ _ _).after (effC_ar _ x s)
 
 theorem sxoRun_ar (s : WG) : AR s (sxoRun s) :=

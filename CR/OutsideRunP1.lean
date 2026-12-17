@@ -113,8 +113,8 @@ theorem gpass_or (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, OR s
 
 theorem leaveStack_or (s : WG) (t : Nat) (z : Zone) : OR s (leaveStack s t z) := by or_rfl
 
-theorem copyWG_or (s : WG) (t : Nat) (c : Option Nat) : OR s (copyWG s t c) :=
-  OR.of_keeps (Lib.copyWG_keeps s t c)
+theorem copyWG_or (s : WG) (t : Nat) (c : Option Nat) (lastKnown : Bool := false) : OR s (copyWG s t c lastKnown) :=
+  OR.of_keeps (Lib.copyWG_keeps s t c lastKnown)
 
 theorem effOf_or (tbl : (Nat × Nat) → EffI) (x) (s : WG) : OR s (effOf tbl x s) := run_outside_sub (tbl x) s.g
 
@@ -135,7 +135,7 @@ theorem effCC_or (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (
     OR s (effCC tbl x s) := by
   unfold effCC; split
   · exact resolveTriggeredCopies_preserves _ _ (OR s)
-      (fun t c _ h => (copyWG_or t _ (some c)).after h) (effC_or _ x s)
+      (fun t c lastKnown _ h => (copyWG_or t _ (some c) lastKnown).after h) (effC_or _ x s)
   · exact (copyWG_or _ _ _).after (effC_or _ x s)
 
 theorem sxoRun_or (s : WG) : OR s (sxoRun s) :=
