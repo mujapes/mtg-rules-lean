@@ -262,6 +262,7 @@ theorem only_life_shared (g : Game) (pl : Nat) (c : CAct) (hc : ∀ n, c ≠ .li
   | life n => exact absurd rfl (hc n)
   | _ => rfl
 
+set_option maxHeartbeats 1200000 in
 /-- THEOREM (809.7): in the Emperor variant nothing is shared: every cost is judged as in the same
 game without emperors -/
 theorem emperor_no_share (g : Game) (pl : Nat) (c : CAct) :
