@@ -78,24 +78,39 @@ def withXT (n : Nat) (p : TurnPos) (s : WG) : WG := { s with g := { s.g with xtu
 -- R12 (310.11): the battles attacked stay recorded during the combat steps only
 def atkKeep (p : TurnPos) (g : Game) : List BattleAttack :=
   if p.step = .attackers ∨ p.step = .blockers ∨ p.step = .damage ∨ p.step = .endCombat then g.atkB else []
+/-- The deadline is shared with a player's teammates. The normal
+turn boundary can cross seats whose players have left the game. -/
+def nextTurnDeadline (g : Game) (active : Nat) (missed : List Nat) (player : Nat) : Bool :=
+  active == player || (teamTurns g && teamOf g active == teamOf g player) || missed.contains player
+
 /-- A detain effect expires when its controller's next turn begins,
 including when the new turn's untap step is skipped. -/
 def endDetains (g : Game) (active : Nat) (missed : List Nat := []) : List (List Int) :=
   (g.ext detainTag).filter fun
-    | [_, player] =>
-      player < 0 || (!(active == player.toNat ||
-          (teamTurns g && teamOf g active == teamOf g player.toNat)) && !missed.contains player.toNat)
+    | [_, player] => player < 0 || !nextTurnDeadline g active missed player.toNat
     | _ => true
 
-def normalTurnBoundary (g : Game) (n : Nat) (previous next : TurnPos) : Bool :=
+def normalTurnTransition (g : Game) (n : Nat) (previous next : TurnPos) : Bool :=
   next.turn != previous.turn && previous.step == .cleanup && next.step == .untap &&
-    !teamTurns g && (xtNext n g).isNone && g.xq.isEmpty &&
-    next.active == nextSeat n g previous.active
+    (xtNext n g).isNone && g.xq.isEmpty && next.active == nextSeat n g previous.active
+
+def normalTurnBoundary (g : Game) (n : Nat) (previous next : TurnPos) : Bool :=
+  normalTurnTransition g n previous next && !teamTurns g
 
 /-- Normal turn order crosses the departures between its old and new
-active seats. Inserted turns do not advance that deadline. -/
+active seats. In shared turns, only an entire departed team misses its
+turn. Expire its deadlines together when its first seat is crossed. -/
 def crossedDepartures (g : Game) (n : Nat) (previous next : TurnPos) : List Nat :=
-  if normalTurnBoundary g n previous next then missedTurnSeats g n previous.active next.active else []
+  if normalTurnTransition g n previous next then
+    let missed := missedTurnSeats g n previous.active next.active
+    if teamTurns g then
+      let liveTeams := (List.range n).filterMap fun seat =>
+        if (g.pls[seat]?).any (fun p => !p.lost) then some (teamOf g seat) else none
+      let teams := (missed.map (teamOf g)).filter fun team =>
+        team != teamOf g previous.active && !liveTeams.contains team
+      (List.range n).filter fun seat => teams.contains (teamOf g seat)
+    else missed
+  else []
 
 /-- A layer-store deadline for effects that last until the combat ends. -/
 def untilEndOfCombat : Int := -3
@@ -135,12 +150,13 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
   let newTurn := p.turn != fs.pos.turn
   let endsCombat := fs.pos.step == .endCombat && p.step != .endCombat
   let normalTurn := normalTurnBoundary s.g n fs.pos p
+  let missed := crossedDepartures s.g n fs.pos p
   let g := { s.g with
     xq := l
     xturns := if newTurn then xtAfter n p s.g else s.g.xturns
     apl := p.active
     ext := fun tag =>
-      if tag == detainTag && newTurn then endDetains s.g p.active (crossedDepartures s.g n fs.pos p)
+      if tag == detainTag && newTurn then endDetains s.g p.active missed
       else if tag == discardReceiptTag && newTurn then []
       else if tag == turnResolutionStartTag && newTurn then [[(s.g.evs.length : Int)]]
       else if tag == PlayerControl.tag && newTurn then
@@ -150,7 +166,7 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
       else if tag == phaseMissedTurnTag && normalTurn then phaseMissedTurnRows s.g n fs.pos.active p.active
       else s.g.ext tag
     atkB := atkKeep p s.g
-    goad := if newTurn then s.g.goad.filter (fun e => !seatAllowed s.g p.active e.2.1) else s.g.goad
+    goad := if newTurn then s.g.goad.filter (fun e => !nextTurnDeadline s.g p.active missed e.2.1) else s.g.goad
     tlands := if newTurn then 0 else s.g.tlands
     landSeats := if newTurn then [] else s.g.landSeats }
   { s with g := g }

@@ -565,7 +565,9 @@ theorem enterPDN_other (X : RCtx) (p : TurnPos) (g : Game) (other : p.step ≠ .
 /-- W3 (505.4, 703.4f, 715.3c): o is a Saga permanent ap controls with one or more chapter abilities
 (live layer 6, kwP6) -/
 def sagaOn (g : Game) (ap : Nat) (o : GO) : Bool :=
-  o.zone == .battlefield && o.p.ctrl == ap && (UNow.tyU g.tbase g o).subs.contains Sub.saga &&
+  let types := UNow.tyU g.tbase g o
+  o.zone == .battlefield && seatAllowed g ap o.p.ctrl &&
+    types.ctype.testBit SB.CT.enchantment && types.subs.contains Sub.saga &&
     (kwP6 g o).any (fun v => v.1 == kwChapter)
 
 theorem sagaOn_subtype (g : Game) (ap : Nat) (o : GO) (selected : sagaOn g ap o = true) :
@@ -611,8 +613,19 @@ def loreG (p : TurnPos) (g : Game) : Game :=
       tbase := fun name => ⟨2 ^ SB.CT.enchantment, false, if name == 7 then [Sub.saga] else []⟩ }
   let phase : TurnPos := ⟨1, 0, .main1⟩
   let lostSubtype := { g with teffs := [(1, true, 2 ^ SB.CT.enchantment, false, [], false, fun _ => false)] }
+  let noEnchantment := { g with tbase := fun _ => ⟨2 ^ SB.CT.artifact, false, [Sub.saga]⟩ }
+  let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let otherSaga : GO := { saga with p := { chapter with id := 2, ctrl := 1 } }
+  let shared :=
+    { g with
+      objs := [saga, otherSaga]
+      pls := [live, live]
+      team := some (fun _ => 0)
+      sharedTurnOption := true }
   ((loreG phase g).objs.map (·.p.lore)) == [1, 0] &&
-    ((loreG phase lostSubtype).objs.map (·.p.lore)) == [0, 0]
+    ((loreG phase lostSubtype).objs.map (·.p.lore)) == [0, 0] &&
+    ((loreG phase noEnchantment).objs.map (·.p.lore)) == [0, 0] &&
+    ((loreG phase shared).objs.map (·.p.lore)) == [1, 1]
 
 theorem loreG_fresh_le (p : TurnPos) (g : Game) : g.fresh ≤ (loreG p g).fresh := by
   unfold loreG

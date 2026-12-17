@@ -112,7 +112,7 @@ theorem detain_ends_at_missed_turn (steps : List TurnPos) (table : Nat) (pos : T
     (missed : player ∈ crossedDepartures fs.ps.s.g table fs.pos pos) :
     [(target : Int), (player : Int)] ∉ (withXqT steps table pos fs).g.ext detainTag := by
   rw [detain_ends_on_next_turn steps table pos fs newTurn]
-  simp [endDetains, missed]
+  simp [endDetains, nextTurnDeadline, missed]
 
 /-- A shared turn begins the departed member's deadline when a living
 teammate still takes the team's turn. -/
@@ -122,7 +122,7 @@ theorem detain_ends_on_departed_teammate_turn (steps : List TurnPos) (table : Na
     (same : teamOf fs.ps.s.g pos.active = teamOf fs.ps.s.g player) :
     [(target : Int), (player : Int)] ∉ (withXqT steps table pos fs).g.ext detainTag := by
   rw [detain_ends_on_next_turn steps table pos fs newTurn]
-  simp [endDetains, shared, same]
+  simp [endDetains, nextTurnDeadline, shared, same]
 
 #guard
   let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }

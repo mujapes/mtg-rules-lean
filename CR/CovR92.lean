@@ -162,7 +162,41 @@ theorem goad_over (ap : Nat) (g : Game) :
   · intro l n p fs h e he
     have hp : (p.turn != fs.pos.turn) = true := by simp [h]
     simp only [withXqT, hp, ite_true, List.mem_filter, Bool.not_eq_true'] at he
-    exact he.2
+    have remaining := he.2
+    unfold nextTurnDeadline at remaining
+    simp only [Bool.or_eq_false_iff] at remaining
+    have different : p.active ≠ e.2.1 := by simpa using remaining.1.1
+    simp [seatAllowed, different, Bool.and_assoc, remaining.1.2]
+
+/-- 800.4m: crossing the goading player's missed turn expires their goad. -/
+theorem goad_ends_at_missed_turn (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS)
+    (newTurn : p.turn ≠ fs.pos.turn) (e : Nat × Nat × Nat)
+    (missed : e.2.1 ∈ crossedDepartures fs.ps.s.g n fs.pos p) :
+    e ∉ (withXqT l n p fs).g.goad := by
+  simp [withXqT, newTurn, nextTurnDeadline, missed]
+
+#guard
+  let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let lost := { live with lost := true }
+  let g : Game := { objs := [], pls := [live, lost, live], fresh := 5, goad := [(3, 1, 0), (4, 0, 0)] }
+  let previous : FS :=
+    { pos := ⟨1, 0, .cleanup⟩, ps := { s := { g }, active := 0, holder := 0, passes := 0 } }
+  let next := (withXqT [] 3 ⟨2, 2, .untap⟩ previous).g
+  let extra := (withXqT [] 3 ⟨2, 2, .untap⟩ { previous with ps.s.g.xturns := [2] }).g
+  next.goad == [(4, 0, 0)] && extra.goad == g.goad
+
+#guard
+  let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let lost := { live with lost := true }
+  let g : Game :=
+    { objs := [], pls := [live, live, lost, lost, live, live], fresh := 5,
+      team := some (fun seat => seat / 2), sharedTurnOption := true,
+      goad := [(1, 2, 0), (2, 3, 0), (3, 0, 0), (4, 5, 0)] }
+  let previous : FS :=
+    { pos := ⟨1, 0, .cleanup⟩, ps := { s := { g }, active := 0, holder := 0, passes := 0 } }
+  let next := (withXqT [] 6 ⟨2, 4, .untap⟩ previous).g
+  let extra := (withXqT [] 6 ⟨2, 4, .untap⟩ { previous with ps.s.g.xturns := [4] }).g
+  next.goad == [(3, 0, 0)] && extra.goad == [(1, 2, 0), (2, 3, 0), (3, 0, 0)]
 
 /-- 701.15a: a creature goaded only by ap is no longer goaded once ap's turn has started -/
 theorem goad_ends_loop (ap c : Nat) (g : Game) (h : ∀ e ∈ g.goad, e.1 = c → e.2.1 = ap) :
