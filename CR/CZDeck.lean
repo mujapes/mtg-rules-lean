@@ -1746,13 +1746,29 @@ theorem purge_keeps_live_owner (s : WG) (o : GO) (present : o ∈ s.g.objs)
         contradiction
       apply ih
       · exact (GameLeaveAll.mem_leave seat s.g.objs o).mpr
-          ⟨o, present, different, by simp [GameLeaveAll.back, controls, different]⟩
+          ⟨o, present, .inl different, by simp [GameLeaveAll.back, leaveBack, controls, different]⟩
       · simpa [GameLeaveAll.lostAt, GameLeaveAll.purge_pls, GameLeaveAll.purge_globalDraw] using live
     · rw [if_neg lost]
       exact ih s present live
 
 def communalPlanarFC (s : FC) : FC :=
   { s with cc.c := setGame (assignPlanarControl s.cc.c.ps.s.g) s.cc.c }
+
+/-- 800.4p: hand off communal planar objects before purging their
+departed controller. Their IDs survive the purge. -/
+theorem communal_handoff_before_purge (s : FC) (slot : Nat) (o : GO)
+    (shared : sharedPlanarSlot s.cc.c.ps.s.g = some slot)
+    (present : o ∈ s.cc.c.ps.s.g.objs) (zone : o.zone = .command)
+    (selected : o.p.id ∈ deck s.cc.c.ps.s.g kPlanar slot ++ ups s.cc.c.ps.s.g kPlanar slot)
+    (planar : (o.p.ctype.testBit SB.CT.plane || o.p.ctype.testBit SB.CT.phenomenon) = true)
+    (live : GameLeaveAll.lostAt (communalPlanarFC s).cc.c.ps.s.g
+      (planarController s.cc.c.ps.s.g.view) = false) :
+    let controller := planarController s.cc.c.ps.s.g.view
+    ∃ next ∈ (GameLeaveAll.purgeAll (communalPlanarFC s).cc.c.ps.s).g.objs,
+      next.p.id = o.p.id ∧ next.owner = controller ∧ next.p.ctrl = controller := by
+  obtain ⟨next, member, id, owner, control⟩ := communalPlanarObject_owner _ slot o shared present zone selected planar
+  exact ⟨next, purge_keeps_live_owner _ next member (control.trans owner.symm) (by rw [owner]; exact live),
+    id, owner, control⟩
 
 theorem communalPlanarFC_ok (s : FC) (h : FCOK s) : FCOK (communalPlanarFC s) := by
   let g := s.cc.c.ps.s.g

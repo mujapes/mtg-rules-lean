@@ -71,23 +71,12 @@ private def rememberDepartedInfo (g : Game) (player : Nat) : List (List Int) :=
 
 def removedAnteTag : Nat := 197
 
-/-- In a two-player game the terminal action may prune the losing
-player's cards before the result is read. Retain their legal ownership
-records for settlement. Earlier multiplayer departures remove the cards. -/
-def removedAnteAtEnd (g : Game) (player : Nat) : List (List Int) :=
-  if anteEnabled g && g.pls.length == 2 && terminalDeparture g then
-    g.ext removedAnteTag ++ (g.objs.filterMap fun o =>
-      if o.zone == .ante && o.owner == player && !o.token && !o.copy && !o.emblem then
-        some [(o.p.id : Int), (o.owner : Int)] else none)
-  else g.ext removedAnteTag
-
 /-- 800.4a for one player on the stack/trigger state -/
 def purge (pl : Nat) (s : WG) : WG :=
   let revealed := revealDepartingForetold s.g pl (terminalDeparture s.g)
   let records := fun tag =>
     if tag == RevealLoop.revTag then revealed.ext tag
     else if tag == departedInfoTag then rememberDepartedInfo s.g pl
-    else if tag == removedAnteTag then removedAnteAtEnd s.g pl
     else s.g.ext tag
   let g' : Game := { s.g with objs := leaveObjs pl s.g.objs, evs := revealed.evs, ext := records }
   { s with g := g', stack := s.stack.filter (fun x => !owns s.g pl x.1 && !(!isSpell x && ctrls s.g pl x.1)), pend := s.pend.filter (fun w => w.ctrl != pl) }
@@ -114,29 +103,55 @@ def purgeAll (s : WG) : WG :=
 
 /-! ## leaveObjs, unfolded -/
 
-def back (pl : Nat) (o : GO) : GO := if o.p.ctrl == pl then { o with p := { o.p with ctrl := o.owner } } else o
-
-theorem leaveObjs_eq (pl : Nat) (os : List GO) :
-    leaveObjs pl os = (os.filter fun o => o.owner != pl).map (back pl) := by
-  simp only [leaveObjs, List.map_map]
-  apply List.map_congr_left
-  intro o ho
-  have hk := (List.mem_filter.mp ho).2
-  simp only [Function.comp, back]
-  by_cases hc : o.p.ctrl = pl <;> simp_all
+abbrev back := leaveBack
 
 theorem mem_leave (pl : Nat) (os : List GO) (o' : GO) :
-    o' ∈ leaveObjs pl os ↔ ∃ o ∈ os, o.owner ≠ pl ∧ back pl o = o' := by
-  rw [leaveObjs_eq]; simp [List.mem_map, List.mem_filter, and_assoc]
+    o' ∈ leaveObjs pl os ↔ ∃ o ∈ os, (o.owner ≠ pl ∨ o.zone = .ante) ∧ back pl o = o' :=
+  mem_leaveObjs pl os o'
 
-@[simp] theorem back_id (pl o) : (back pl o).p.id = o.p.id := by unfold back; split <;> rfl
-@[simp] theorem back_zone (pl o) : (back pl o).zone = o.zone := by unfold back; split <;> rfl
-@[simp] theorem back_token (pl o) : (back pl o).token = o.token := by unfold back; split <;> rfl
-@[simp] theorem back_owner (pl o) : (back pl o).owner = o.owner := by unfold back; split <;> rfl
+@[simp] theorem back_id (pl o) : (back pl o).p.id = o.p.id := by unfold back leaveBack; split <;> rfl
+@[simp] theorem back_zone (pl o) : (back pl o).zone = o.zone := by unfold back leaveBack; split <;> rfl
+@[simp] theorem back_token (pl o) : (back pl o).token = o.token := by unfold back leaveBack; split <;> rfl
+@[simp] theorem back_owner (pl o) : (back pl o).owner = o.owner := by unfold back leaveBack; split <;> rfl
 
 theorem leave_ids (pl : Nat) (os : List GO) :
-    (leaveObjs pl os).map (·.p.id) = (os.filter fun o => o.owner != pl).map (·.p.id) := by
-  rw [leaveObjs_eq, List.map_map]; apply List.map_congr_left; intro o _; simp
+    (leaveObjs pl os).map (·.p.id) = (os.filter fun o => o.owner != pl || o.zone == .ante).map (·.p.id) := by
+  unfold leaveObjs
+  rw [List.map_map]
+  apply List.map_congr_left
+  intro o _
+  exact back_id pl o
+
+/-- The real object, rather than a settlement receipt, remains in ante. -/
+theorem purge_keeps_ante (pl : Nat) (s : WG) (o : GO) (member : o ∈ s.g.objs) (ante : o.zone = .ante) :
+    o ∈ (purge pl s).g.objs :=
+  leave_ante pl s.g.objs o member ante
+
+theorem purgeAll_keeps_ante (s : WG) (o : GO) (member : o ∈ s.g.objs) (ante : o.zone = .ante) :
+    o ∈ (purgeAll s).g.objs := by
+  unfold purgeAll
+  generalize List.range s.g.pls.length = seats
+  induction seats generalizing s with
+  | nil => exact member
+  | cons seat rest next =>
+    simp only [List.foldl_cons]
+    apply next
+    split
+    · exact purge_keeps_ante seat s o member ante
+    · exact member
+
+#guard
+  let living : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let departed := { living with lost := true }
+  let face : SB.Perm :=
+    { id := 1, name := 1, ctrl := 1, tough := 2, damage := 0, dt := false, legend := false }
+  let ante : GO := { zone := .ante, owner := 1, p := face }
+  let hand : GO := { zone := .hand, owner := 1, p := { face with id := 2 } }
+  let game : Game := { objs := [ante, hand], pls := [living, departed, living], fresh := 3 }
+  let before : WG := { g := enableAnte game }
+  let after := purgeAll before
+  (objById after.g 1).any (fun o => o.zone == .ante && o.owner == 1) &&
+    (objById after.g 2).isNone
 
 /-- ids are unique, so the object with a given id is the only one -/
 theorem nodup_same : ∀ (l : List GO), (l.map (·.p.id)).Nodup → ∀ a ∈ l, ∀ b ∈ l, a.p.id = b.p.id → a = b
@@ -167,7 +182,7 @@ theorem purge_ok (pl : Nat) (s : WG) (h : WOK s) : WOK (purge pl s) := by
     have hw : o.owner ≠ pl := by
       intro e; have := hx.2.1; simp only [owns, List.any_eq_false] at this
       exact this o ho (by simp [hid, e])
-    exact ⟨back pl o, (mem_leave pl _ _).mpr ⟨o, ho, hw, rfl⟩, by simp [hid], by simp [hz]⟩
+    exact ⟨back pl o, (mem_leave pl _ _).mpr ⟨o, ho, .inl hw, rfl⟩, by simp [hid], by simp [hz]⟩
   · intro o' ho'
     obtain ⟨o, ho, _, rfl⟩ := (mem_leave pl _ o').mp ho'
     have h5o := h5 o ho
@@ -186,7 +201,7 @@ theorem purge_ok (pl : Nat) (s : WG) (h : WOK s) : WOK (purge pl s) := by
     intro b hb hbe
     simp only [Bool.and_eq_true, beq_iff_eq] at hbe
     have := nodup_same _ h2 b hb o ho hbe.1
-    subst this; exact hw hbe.2
+    subst this; exact (hw.resolve_right (by rw [hz]; decide)) hbe.2
 
 theorem purgeAll_ok (s : WG) (h : WOK s) : WOK (purgeAll s) := by
   unfold purgeAll
@@ -206,20 +221,23 @@ theorem purge_pls (pl : Nat) (s : WG) : (purge pl s).g.pls = s.g.pls := rfl
 theorem purge_globalDraw (pl : Nat) (s : WG) :
     EffWinLose.globalDraw (purge pl s).g = EffWinLose.globalDraw s.g := rfl
 
-theorem purge_keeps_clean (pl q : Nat) (s : WG) (h : ∀ o ∈ s.g.objs, o.owner ≠ q) :
-    ∀ o ∈ (purge pl s).g.objs, o.owner ≠ q := by
-  intro o' ho'
+theorem purge_keeps_clean (pl q : Nat) (s : WG)
+    (h : ∀ o ∈ s.g.objs, o.zone ≠ .ante → o.owner ≠ q) :
+    ∀ o ∈ (purge pl s).g.objs, o.zone ≠ .ante → o.owner ≠ q := by
+  intro o' ho' notAnte
   obtain ⟨o, ho, _, rfl⟩ := (mem_leave pl _ o').mp ho'
-  simpa using h o ho
+  simpa using h o ho (by simpa using notAnte)
 
-theorem purge_clean (pl : Nat) (s : WG) : ∀ o ∈ (purge pl s).g.objs, o.owner ≠ pl := by
-  intro o' ho'
+theorem purge_clean (pl : Nat) (s : WG) :
+    ∀ o ∈ (purge pl s).g.objs, o.zone ≠ .ante → o.owner ≠ pl := by
+  intro o' ho' notAnte
   obtain ⟨o, _, hw, rfl⟩ := (mem_leave pl _ o').mp ho'
-  simpa using hw
+  simpa using hw.resolve_right (by simpa using notAnte)
 
-/-- THEOREM (800.4a (1)): afterwards no object in the game is owned by a player who has left -/
+/-- 800.4a and 800.4n: after departure, only ante can contain an object
+owned by the player who left. -/
 theorem purgeAll_clean (s : WG) (p : Nat) (hp : lostAt s.g p = true) :
-    ∀ o ∈ (purgeAll s).g.objs, o.owner ≠ p := by
+    ∀ o ∈ (purgeAll s).g.objs, o.zone ≠ .ante → o.owner ≠ p := by
   have hl : p < s.g.pls.length := by
     simp only [lostAt] at hp
     cases e : s.g.pls[p]? with
@@ -228,8 +246,8 @@ theorem purgeAll_clean (s : WG) (p : Nat) (hp : lostAt s.g p = true) :
   unfold purgeAll
   have key : ∀ (ps : List Nat) (t : WG), t.g.pls = s.g.pls →
       EffWinLose.globalDraw t.g = EffWinLose.globalDraw s.g →
-      (p ∈ ps ∨ ∀ o ∈ t.g.objs, o.owner ≠ p) →
-      ∀ o ∈ (ps.foldl (fun s p => if lostAt s.g p then purge p s else s) t).g.objs, o.owner ≠ p := by
+      (p ∈ ps ∨ ∀ o ∈ t.g.objs, o.zone ≠ .ante → o.owner ≠ p) →
+      ∀ o ∈ (ps.foldl (fun s p => if lostAt s.g p then purge p s else s) t).g.objs, o.zone ≠ .ante → o.owner ≠ p := by
     intro ps
     induction ps with
     | nil => intro t _ _ h; simpa using h
@@ -375,16 +393,16 @@ theorem purgeAll_stack_sub (s : WG) : (purgeAll s).stack.Sublist s.stack := by
     · exact ih _
 
 /-- 405.6h and 800.4a: the departure phase of the input immediately
-removes objects owned by each player who left and preserves the order of
-remaining stack entries. Priority-window triggers are processed separately. -/
+removes objects outside ante owned by each player who left and preserves the
+order of remaining stack entries. Priority-window triggers are processed separately. -/
 theorem leave_no_stack (s : FC) (seat : Nat) (departed : lostAt s.cc.c.ps.s.g seat = true) :
     (pcs s).ps.s.stack.Sublist s.cc.c.ps.s.stack ∧
-      ∀ o ∈ (pcs s).ps.s.g.objs, o.owner ≠ seat := by
+      ∀ o ∈ (pcs s).ps.s.g.objs, o.zone ≠ .ante → o.owner ≠ seat := by
   refine ⟨purgeAll_stack_sub _, ?_⟩
-  intro o present
+  intro o present notAnte
   obtain ⟨before, earlier, rfl⟩ := mem_setCtl present
   rw [(ctlO_keep _ _).2.2.2]
-  exact purgeAll_clean _ _ departed before earlier
+  exact purgeAll_clean _ _ departed before earlier (by simpa only [(ctlO_keep _ _).2.1] using notAnte)
 
 /-- 704.5y: after leaving and control changes have settled, an invalid designation on
 an unattacked battle is replaced by its controller's choice in the combat state. -/

@@ -861,7 +861,7 @@ rule	class	status	theorem	needs	note
 406.7	behaviour	proved	Zones4.exile_again		
 406.8	none	open			
 407.1	none	open			
-407.2	behaviour	partial	PregameV.ante_precedes_opening_draws; Visibility.ante_face_visible; GameResult.terminal_ante_awards_loser_card	S407-Ante	Configured pregame antes from each shuffled deck before any draw. Ante faces are public. The individual-win result exposes legal ownership awards, including both players’ cards after terminal two-player pruning. Team wins and persistent deck ownership remain open.
+407.2	behaviour	partial	PregameV.ante_precedes_opening_draws; Visibility.ante_face_visible; GameResult.terminal_ante_awards_loser_card	S407-Ante	Configured pregame antes from each shuffled deck before any draw. Ante faces are public. The individual-win result exposes legal ownership awards, including cards owned by players who left. Team wins and persistent deck ownership remain open.
 407.3	behaviour	partial	PregameV.ante_only_unavailable	S407-Ante	Configured printed ante-only cards are removed from the starting and outside supply when ante is disabled. Automatic printed permission and source eligibility for all ante-zone changes remain open.
 407.4	behaviour	partial	GameResult.only_owner_antes	S407-Ante	A configured resolution instruction checks the owner before moving the object into ante through the ordinary replacement path. Stack and outside-zone paths remain open.
 408.1	behaviour	proved	Emblem.emblem_cant_be_destroyed		
@@ -2894,8 +2894,8 @@ rule	class	status	theorem	needs	note
 800.4j	behaviour	open		B2	
 800.4k	behaviour	proved	CovR95a.departed_player_no_turn		
 800.4m	behaviour	open		B2	
-800.4n	behaviour	open		B2	
-800.4p	behaviour	open		B2	
+800.4n	behaviour	proved	Gm.leave_ante; GameLeaveAll.purgeAll_keeps_ante		Departure preserves each ante object, including its owner and identity. Objects the departing player owns outside ante are removed.
+800.4p	behaviour	proved-guarded	CZDeck.planarController_next; CZDeck.communal_handoff_before_purge	B2	When the active seat leaves, the planar controller advances to the next live seat, with the configured primary-seat rule. Communal planar cards transfer before departure cleanup and retain their identities.
 800.5	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 800.6	behaviour	proved	CovW4_K36.free_first	B7	The first mulligan carries no bottom-card penalty in multiplayer setup.
 800.7	behaviour	proved-guarded	FirstTurnDraw.multiplayer_opening_pnext; CovW4_K36.pregame_giant_skips_draw	B7	At a multiplayer table, normal opening-turn advancement includes the draw step. Configured Two-Headed Giant advances from upkeep to the first main phase.

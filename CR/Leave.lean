@@ -2,7 +2,7 @@ import CR.Commander
 /-!
 # 800.4a a player leaves a multiplayer game
 
-In order: (1) every object the player OWNS leaves the game; (2) control-changing effects
+In order: (1) every object the player owns outside ante leaves the game; (2) control-changing effects
 giving them control end — modelled by returning control to the owner; (3) their stack
 objects not represented by cards cease to exist (covered: an ability has no GO here, so it
 goes with the stack entry); (4) anything still under their control is exiled.
@@ -11,36 +11,50 @@ Not a state-based action; priority moves on to the next player still in (117 via
 namespace CR.Gm
 open CR
 
+/-- Ante cards stay with the same owner and identity when anyone leaves. -/
+def leaveBack (pl : Nat) (o : GO) : GO :=
+  if o.zone != .ante && o.p.ctrl == pl then { o with p := { o.p with ctrl := o.owner } } else o
+
 def leaveObjs (pl : Nat) (os : List GO) : List GO :=
-  let kept := os.filter fun o => o.owner != pl                          -- (1)
-  let back := kept.map fun o => if o.p.ctrl == pl then { o with p := { o.p with ctrl := o.owner } } else o  -- (2)
-  back.map fun o => if o.p.ctrl == pl then { o with zone := .exile } else o   -- (4) (none remain after (2))
+  (os.filter fun o => o.owner != pl || o.zone == .ante).map (leaveBack pl)
 
 def leave (g : Game) (pl : Nat) : Game :=
   { g with objs := leaveObjs pl g.objs,
            pls := g.pls.modify pl fun p => { p with lost := true } }
 
-/-! ## Theorems (all states) -/
+theorem mem_leaveObjs (pl : Nat) (os : List GO) (next : GO) :
+    next ∈ leaveObjs pl os ↔ ∃ o ∈ os, (o.owner ≠ pl ∨ o.zone = .ante) ∧ leaveBack pl o = next := by
+  simp [leaveObjs, List.mem_map, List.mem_filter, and_assoc]
 
-/-- after leaving, nothing in the game is owned by that player -/
-theorem leave_no_owned (g : Game) (pl : Nat) : ∀ o ∈ (leave g pl).objs, o.owner ≠ pl := by
-  intro o ho
-  simp only [leave, leaveObjs, List.mem_map, List.mem_filter] at ho
-  obtain ⟨b, ⟨a, ⟨_, hk⟩, rfl⟩, rfl⟩ := ho
-  simp at hk; by_cases hc : a.p.ctrl = pl <;> simp_all
+/-- 800.4n: an ante card remains the same object on departure. -/
+theorem leave_ante (pl : Nat) (os : List GO) (o : GO) (present : o ∈ os) (ante : o.zone = .ante) :
+    o ∈ leaveObjs pl os := by
+  exact (mem_leaveObjs _ _ _).2 ⟨o, present, .inr ante, by simp [leaveBack, ante]⟩
 
-/-- after leaving, nothing in the game is controlled by that player -/
-theorem leave_no_control (g : Game) (pl : Nat) : ∀ o ∈ (leave g pl).objs, o.p.ctrl ≠ pl := by
-  intro o ho
-  simp only [leave, leaveObjs, List.mem_map, List.mem_filter] at ho
-  obtain ⟨b, ⟨a, ⟨_, hk⟩, rfl⟩, rfl⟩ := ho
-  simp at hk; by_cases hc : a.p.ctrl = pl <;> simp_all
+/-- All surviving objects outside ante belong to players still in the game. -/
+theorem leave_no_owned (g : Game) (pl : Nat) :
+    ∀ o ∈ (leave g pl).objs, o.zone ≠ .ante → o.owner ≠ pl := by
+  intro o member notAnte
+  obtain ⟨original, _, kept, rfl⟩ := (mem_leaveObjs _ _ _).1 member
+  by_cases ante : original.zone = .ante
+  · simp [leaveBack, ante] at notAnte
+  · unfold leaveBack
+    split <;> exact kept.resolve_right ante
 
-/-- other players' own objects they control are untouched -/
+theorem leave_no_control (g : Game) (pl : Nat) :
+    ∀ o ∈ (leave g pl).objs, o.zone ≠ .ante → o.p.ctrl ≠ pl := by
+  intro o member notAnte
+  obtain ⟨original, _, kept, rfl⟩ := (mem_leaveObjs _ _ _).1 member
+  by_cases ante : original.zone = .ante
+  · simp [leaveBack, ante] at notAnte
+  · by_cases controls : original.p.ctrl = pl
+    · simpa [leaveBack, ante, controls] using kept.resolve_right ante
+    · simp [leaveBack, ante, controls]
+
+/-- Other players' own objects they control are untouched. -/
 theorem leave_others (g : Game) (pl : Nat) (o : GO) (ho : o ∈ g.objs) (hw : o.owner ≠ pl) (hc : o.p.ctrl ≠ pl) :
     o ∈ (leave g pl).objs := by
-  simp only [leave, leaveObjs, List.mem_map, List.mem_filter]
-  refine ⟨o, ⟨o, ⟨ho, by simpa using hw⟩, by simp [hc]⟩, by simp [hc]⟩
+  exact (mem_leaveObjs _ _ _).2 ⟨o, ho, .inl hw, by simp [leaveBack, hc]⟩
 
 /-! ## 800.4a priority skips players who left; 104.2a last player standing wins -/
 

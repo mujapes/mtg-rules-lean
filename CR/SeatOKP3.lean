@@ -463,7 +463,7 @@ theorem grun_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCt
 /-! ## 800.4a players leaving: their objects go, control returns to the owner -/
 
 theorem back_D (pl : Nat) (o : GO) : D o (back pl o) := by
-  unfold back; split
+  unfold back leaveBack; split
   · exact ⟨rfl, Or.inr rfl⟩
   · exact D_refl o
 

@@ -50,11 +50,11 @@ theorem tie_phased (g : Game) (o : Nat) (h : ∀ x ∈ g.objs, x.p.id = o → x.
   intro x ⟨hx, _⟩ hc; simp only [Bool.and_eq_true, beq_iff_eq] at hc
   have := h x hx hc.1; rw [this] at hc; exact absurd hc.2 (by decide)
 
-/-- THEOREM (702.26k, 800.4a): every object a leaving player owns, phased out or not, leaves the game -/
-theorem purge_owned (pl : Nat) (s : WG) (o : GO) (h : o ∈ (purge pl s).g.objs) : o.owner ≠ pl := by
-  simp only [purge, leaveObjs_eq, List.mem_map, List.mem_filter] at h
-  obtain ⟨x, ⟨_, hx⟩, rfl⟩ := h
-  simp only [bne_iff_ne, ne_eq] at hx; unfold back; split <;> exact hx
+/-- 702.26k and 800.4a: a leaving player's objects outside ante
+leave the game, including phased-out permanents. -/
+theorem purge_owned (pl : Nat) (s : WG) (o : GO)
+    (member : o ∈ (purge pl s).g.objs) (notAnte : o.zone ≠ .ante) : o.owner ≠ pl :=
+  purge_clean pl s o member notAnte
 
 private def isZoneChange : Event → Bool
   | .zone .. => true

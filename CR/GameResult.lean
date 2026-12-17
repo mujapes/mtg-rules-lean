@@ -31,8 +31,8 @@ def anteObject (player id : Nat) : EffI :=
       then 1 else 0) fun allowed =>
     if allowed == 1 then ReplGame.replT (.move id .ante) else .prims id []
 
-/-- Physical cards that change legal ownership at the end. A card
-removed by terminal two-player pruning retains its last in-game ID. -/
+/-- Physical cards that change legal ownership at the end, including ante
+cards carried forward from a saved terminal game. -/
 def anteAwards (n : Nat) (s : FC) : List (Nat × Nat) :=
   match result n s with
   | .win player =>
@@ -164,7 +164,7 @@ theorem terminal_ante_awards_loser_card :
     let after := GameLeaveAll.purge 1 { g := enableAnte game }
     let priority : PS := { s := after, active := 0, holder := 0, passes := 0 }
     let finished : FC := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps := priority, pools := [] } } }
-    anteAwards 2 finished = [(1, 0), (0, 0)] := by
+    anteAwards 2 finished = [(0, 0), (1, 0)] := by
   decide
 
 end CR.GameResult

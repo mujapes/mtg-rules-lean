@@ -18,10 +18,10 @@ theorem lose_lostAt (who : Game → List Nat) (g : Game) (q : Nat) (hq : q ∈ w
   obtain ⟨p, hp⟩ : ∃ p, g.pls[q]? = some p := ⟨g.pls[q], List.getElem?_eq_getElem hl⟩
   simp [lostAt, EffWinLose.lose_lost who g q hq p hp]
 
-/-- 800.4a: after the purge of a state whose game came from `EffI.lose`, the loser owns nothing -/
+/-- 800.4a: after the purge of a state whose game came from `EffI.lose`, the loser has no objects outside ante -/
 theorem lose_leaves (who : Game → List Nat) (g : Game) (s : WG) (hs : s.g = (EffI.lose who).run g)
     (q : Nat) (hq : q ∈ who g) (hl : q < g.pls.length) :
-    ∀ o ∈ (purgeAll s).g.objs, o.owner ≠ q :=
+    ∀ o ∈ (purgeAll s).g.objs, o.zone ≠ .ante → o.owner ≠ q :=
   purgeAll_clean s q (hs ▸ lose_lostAt who g q hq hl)
 
 
@@ -29,7 +29,7 @@ theorem lose_leaves (who : Game → List Nat) (g : Game) (s : WG) (hs : s.g = (E
 cleanup, without turning a drawn player's result into a loss. -/
 theorem draw_leaves (s : WG) (q : Nat) (hq : q < s.g.pls.length)
     (hd : EffWinLose.globalDraw s.g = true) :
-    ∀ o ∈ (purgeAll s).g.objs, o.owner ≠ q := by
+    ∀ o ∈ (purgeAll s).g.objs, o.zone ≠ .ante → o.owner ≠ q := by
   apply purgeAll_clean
   simp [lostAt, List.getElem?_eq_getElem hq, hd]
 
