@@ -218,6 +218,54 @@ def playLandFromEffect (R : Rules) (player id : Nat) : EffI :=
     | start + 1 => .seq (.move id .battlefield)
         (.book (countLandFrom start player id) (countLandFrom_book start player id))
 
+/-- 400.7i: within the event batch of a permitted land play, find
+the new battlefield object by the card identity used to play it. -/
+def effectLandSuccessor (start id : Nat) (g : Game) : Option Nat :=
+  ((g.evs.drop start).findSome? fun
+    | .zone old entered _ .battlefield => if old == id then some entered else none
+    | _ => none).filter fun entered => (findBf g entered).isSome
+
+/-- Run the rest of a resolving instruction for the permanent created
+by its land play. A denied play or a move redirected from the battlefield
+supplies no permanent to its continuation. -/
+def playLandFromEffectThen (R : Rules) (player id : Nat) (next : Nat → EffI) : EffI :=
+  .look (fun g => g.evs.length) fun start =>
+    .seq (playLandFromEffect R player id)
+      (.look (fun g => ((effectLandSuccessor start id g).map Nat.succ).getD 0) fun
+        | 0 => .prims 0 []
+        | entered + 1 => next entered)
+
+theorem playLandFromEffectThen_run (R : Rules) (g : Game) (player id : Nat) (next : Nat → EffI) :
+    let played := (playLandFromEffect R player id).run g
+    (playLandFromEffectThen R player id next).run g =
+      match effectLandSuccessor g.evs.length id played with
+      | none => played
+      | some entered => (next entered).run played := by
+  dsimp only
+  simp only [playLandFromEffectThen, EffI.run]
+  cases effectLandSuccessor g.evs.length id ((playLandFromEffect R player id).run g) <;> rfl
+
+#guard
+  let living : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let printed : SB.Perm :=
+    { id := 1, name := 10, ctrl := 0, tough := 0, damage := 0,
+      dt := false, legend := false, ctype := 2 ^ SB.CT.land }
+  let land : GO := { zone := .hand, p := printed }
+  let game : Game := { objs := [land], pls := [living], fresh := 3 }
+  let rules : Rules :=
+    { table := ⟨1, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := fun _ => { colored := {}, generic := 0 }, sorc := fun _ => false, ab := fun _ => [], mab := fun _ => [],
+      main := true, isLand := (· == 10) }
+  let effect := playLandFromEffectThen rules 0 1 (fun id => .prims id [.life 0 (Int.ofNat id)])
+  let entered := effect.run game
+  let full := effect.run { game with tlands := 1, evs := [.zone 1 10 .hand .battlefield] }
+  let redirect := { game with ext := fun tag => if tag == ReplGame.rTag then
+    [[-1, 0, 6, 1, ReplGame.zc .hand, ReplGame.zc .battlefield, 2, ReplGame.zc .exile, 0, -1, 0]] else [] }
+  let redirected := (ReplGame.replT effect).run redirect
+  entered.tlands == 1 && (entered.pls.map (·.life) == [23]) &&
+    (findBf entered 3).isSome && (full.pls.map (·.life) == [20]) &&
+    (redirected.pls.map (·.life) == [20]) && (objById redirected 3).any (·.zone == .exile)
+
 theorem effect_land_over_limit (R : Rules) (g : Game) (player id : Nat)
     (limit : landsAllowed R g player ≤ landUses g player) :
     (playLandFromEffect R player id).run g = g := by
