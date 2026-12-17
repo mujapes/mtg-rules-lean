@@ -1948,7 +1948,7 @@ rule	class	status	theorem	needs	note
 702.55b	behaviour	proved	CovW3_K21h.haunt_eff	BK/702.55-Haunt	cited only in module header KwRecords4 | W3 open: as 702.55a | W3d: "the creature it haunts" = the link written by its haunt ability (haunts), whatever the creature is now
 702.55c	behaviour	proved	CovW3_K21h.haunted_dies	BK/702.55-Haunt	W3 open: haunted-creature triggers from exile: kw rows can function in exile (zone field) but need the haunt link of 702.55a | W3d: a haunt card's ability referring to the haunted creature is a kw row functioning in exile (zone .exile), controlled by the card's owner
 702.56	heading	open			
-702.56a	behaviour	partial	CovW3_K21.replicate_per_instance; GameValidStack.resolveTriggeredCopies_preserves	helper unwired; needs replicate copies trigger	Configured replicate indices can be paid any number of times. Each trigger copies the spell once per payment using the ordinary copy path. Copying after the original leaves the stack is open.
+702.56a	behaviour	partial	CovW3_K21.replicate_per_instance; GameValidStack.resolveTriggeredCopies_preserves	helper unwired; needs replicate copies trigger	Printed and configured replicate indices can be paid any number of times. Each trigger copies the spell once per payment using the ordinary copy path. Copying after the original leaves the stack is open.
 702.56b	behaviour	proved-guarded	CovW3_K21.replicate_per_instance	BK/702.56-Replicate	Each configured replicate instance reads only its own additional-cost index, so unpaid instances do not trigger and other instances do not increase its copy count.
 702.57	heading	open			cited only in module header Foretell
 702.57a	behaviour	proved	CovW2c_K23.forecast_hand	BK/702.57-Forecast	cited only in module header KwKinds | W2: proved
@@ -2305,7 +2305,7 @@ rule	class	status	theorem	needs	note
 702.156a	behaviour	proved	KwCtrLoop.ravenous_enters		
 702.157	heading	open			cited only in module header KwSquadOffspring
 702.157a	behaviour	proved	KwSquadOffspring.squad_zero		
-702.157b	behaviour	open		BK/702.157-Squad	cited only in module header KwInstancesPaid | W2 open: squad paid any number of times per instance: adds are chosen at most once (Nodup)
+702.157b	behaviour	proved-guarded	KwR100a.opt_offered; KwAddPaid.add_mark; KwSquadOffspring.squad_fresh	BK/702.157-Squad	The ordinary cast can pay each printed squad instance repeatedly at its own cost index. Each configured squad trigger reads only its linked index and makes one copy per payment.
 702.158	heading	open			cited only in module header KwSector
 702.158a	behaviour	partial	GameWin.syncSiegePending_sector; KwSector.refreshSectors_other	BK/702.158-SpaceSculptor	The priority check reads the space sculptor keyword and assigns sectors using the controllers’ recorded choices. Registration of printed cards remains a card-data input.
 702.158b	behaviour	partial	KwSector.assign_only_bf; KwSector.assign_keeps; GameWin.prioritySectors_retain; Gm.finishFirstMove_lki_battlefield; Gm.phaseOut_records_last_abilities	BK/702.158-SpaceSculptor	Sector designations survive qualifying abilities on the local stack and other active Grand Melee stacks. Battlefield moves, state-based departures, and phasing out capture the source’s current parameterized abilities, including continuous grants and removals. Copied ability identities still need broader coverage.

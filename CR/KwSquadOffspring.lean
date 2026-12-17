@@ -17,7 +17,7 @@ at resolution (PopulateLoop).
 * 603.4: the "if ... was paid" condition is read as the trigger resolves (the effect reads the game)
 -/
 namespace CR.KwSquadOffspring
-open CR CR.Gm CR.GameValid CR.KwAddPaid
+open CR CR.Gm CR.GameValid CR.GameValidAll CR.KwAddPaid
 
 /-- 707.2: the token copy's profile: the permanent's copiable values as a new object -/
 def selfCopy (n : Nat) (g : Game) : Option SB.Perm :=
@@ -51,6 +51,58 @@ theorem tokenOf_fresh (n : Nat) (g : Game) (p : SB.Perm) (h : selfCopy n g = som
 theorem squad_one (n j : Nat) (g : Game) (p : SB.Perm) (h1 : paidTimes g n j = 1) (hc : selfCopy n g = some p) :
     ((squadE n j).run g).fresh = g.fresh + 1 := by
   simp [squadE, EffI.run, h1, repeatE, hc, create, runPrims]
+
+private theorem selfCopy_create (n : Nat) (g : Game) (made copy : SB.Perm)
+    (present : selfCopy n g = some copy) : selfCopy n (create g made) = some copy := by
+  unfold selfCopy at present ⊢
+  cases found : g.objs.find? (fun o => o.p.id == n && onBf o) with
+  | none => simp [found] at present
+  | some source =>
+    simp only [create, List.find?_append, found, Option.some_or]
+    simpa only [found] using present
+
+private theorem repeat_selfCopy_fresh (n times : Nat) (g : Game) (copy : SB.Perm)
+    (present : selfCopy n g = some copy) :
+    ((repeatE (.tokenOf (selfCopy n)) times).run g).fresh = g.fresh + times := by
+  induction times generalizing g with
+  | zero => simp [repeatE, EffI.run, runPrims]
+  | succ times next =>
+    simp only [repeatE, EffI.run, present]
+    rw [next (create g copy) (selfCopy_create n g copy copy present)]
+    simp [create, Nat.add_comm, Nat.add_left_comm]
+
+/-- 702.157b: each trigger creates as many tokens as were paid for its
+own squad instance, regardless of payments for the other instances. -/
+theorem squad_fresh (n j : Nat) (g : Game) (copy : SB.Perm) (present : selfCopy n g = some copy) :
+    ((squadE n j).run g).fresh = g.fresh + paidTimes g n j := by
+  simpa only [squadE, EffI.run] using repeat_selfCopy_fresh n (paidTimes g n j) g copy present
+
+#guard
+  let body : SB.Perm :=
+    { id := 1, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false,
+      name := 10, creatureOrBattle := true, ctype := 2 ^ SB.CT.creature,
+      kwp := [(ckSquad, 2), (ckEvoke, 9), (ckBuyback, 1), (ckSquad, 3)] }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let board : Game := { objs := [{ zone := .hand, p := body }], pls := [player, player], fresh := 2 }
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
+      cost := fun _ => { colored := {}, generic := 1 },
+      adds := fun _ => [{ colored := {}, generic := 1 }],
+      sorc := fun _ => true, ab := fun _ => [], mab := fun _ => [], main := true }
+  let ps : PS := { s := { g := board }, active := 0, holder := 0, passes := 0 }
+  let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps, pools := [{ c := 8 }, {}] } } }
+  let play := fcstep rules (fun _ => none) (fun _ => none) (fun _ => .battlefield)
+    (fun _ => []) (fun _ _ => true) {} false
+  let cast := play start (.castC 1 0 0 [] none [1, 1, 3])
+  let refused := play start (.castC 1 0 0 [] none [2, 2])
+  let after := (play (play cast (.m .pass)) (.m .pass)).cc.c.ps.s.g
+  let first := (squadE 3 1).run after
+  let second := (squadE 3 3).run first
+  cast.cc.c.ps.s.stack == [(2, 0)] &&
+    (cast.cc.c.pools.head?).any (·.c == 0) &&
+    refused.cc.c.ps.s.stack.isEmpty &&
+    paidTimes after 3 1 == 2 && paidTimes after 3 3 == 1 && paidTimes after 3 2 == 0 &&
+    first.fresh == after.fresh + 2 && second.fresh == first.fresh + 1
 
 /-- THEOREM (702.175a): offspring cost not paid: nothing -/
 theorem off_unpaid (n j : Nat) (g : Game) (h : permPaid g n j = false) : (offE n j).run g = g := by

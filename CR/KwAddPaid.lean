@@ -52,7 +52,7 @@ theorem permPaid_iff (g : Game) (n j t : Nat) (h : spellOfPerm g n = some t) :
     permPaid g n j = (addPaid g t).contains j := by
   simp [permPaid, h]
 
-/-- 702.157a squad: how many times cost j was paid (card data lists the squad cost once per payable time) -/
+/-- 702.157a squad: count the payments recorded for this cost instance -/
 def paidTimes (g : Game) (n j : Nat) : Nat :=
   match spellOfPerm g n with
   | some t => (addPaid g t).count j

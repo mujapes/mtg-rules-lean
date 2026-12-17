@@ -1049,6 +1049,12 @@ def ckTable (f : Nat) : Option CostKw :=
 def ckCosts (o : GO) (k : CKind) : List Cost :=
   o.p.kwp.filterMap fun v => (ckTable v.1).bind fun r => if r.kind = k then some (r.cost v.2) else none
 
+/-- Keep the printed keyword attached to each optional cost index.
+Squad and replicate permit repeated payment of the same instance. -/
+def ckRepeatableAdds (o : GO) : List Bool :=
+  o.p.kwp.filterMap fun v => (ckTable v.1).bind fun entry =>
+    if entry.kind = .opt then some (v.1 == ckSquad || v.1 == ckReplicate) else none
+
 /-- the total generic reduction the object's reduction keywords give caster pl now -/
 def ckRed (g : Game) (o : GO) (pl : Nat) : Nat :=
   (o.p.kwp.map fun v => match ckTable v.1 with
@@ -1079,6 +1085,10 @@ def ckR (R : Rules) (o : GO) : Rules :=
       (fused.map fun (left, right) => R.xs left + R.xs right).getD (R.xs n)
       else R.xs n
     adds := fun n => if n = name then R.adds n ++ ckCosts o .opt else R.adds n
+    repeatAdd := fun n index =>
+      R.repeatAdd n index ||
+        (n == name && decide ((R.adds n).length ≤ index) &&
+          (ckRepeatableAdds o)[index - (R.adds n).length]?.getD false)
     alts := fun n => if n = name then alternatives ++ (price.map Prod.snd).toList else R.alts n
     mayhem := fun n => if n == name && price.isSome then some (some mayhemIndex) else R.mayhem n
     altOK := fun g pl n j =>
