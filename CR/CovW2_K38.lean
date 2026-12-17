@@ -212,13 +212,17 @@ theorem entryTargetsMatching_iff (s : FC) (tgt : (Nat × Nat) → List Tgt) (key
 announced mode, X and cost choices, using its own new spell key. -/
 theorem copied_spell_choices (s : FC) (R : Rules) (source : Nat) (controller : Option Nat) (o : GO)
     (allowed : stackRestricted s.cc.c.ps.s.g source 1 = false)
-    (found : s.cc.c.ps.s.g.objs.find? (fun card => card.p.id == source && card.zone == .stack) = some o) :
+    (found : s.cc.c.ps.s.g.objs.find? (fun card => card.p.id == source && card.zone == .stack) = some o)
+    (ordinary : fusedResolutionModes (copyWG s.cc.c.ps.s source controller).g
+      (s.cc.c.ps.s.g.fresh, 0) = none) :
     let w := s.cc.c.ps.s
     let copied := (w.g.fresh, 0)
     let after := { s with cc.c.ps.s := copyWG w source controller }
     effLoop0 after R copied = R.effCtx s.pos.active R.table.n copied
       (effChosen R s.chs s.kicks copied s.dvs (some (spellCopyOrigin w source).original)) := by
-  simp [effLoop0, isCasc, cascKey, copyWG, allowed, found]
+  simp only [effLoop0, isCasc, cascKey, spellEffects]
+  rw [ordinary]
+  simp [copyWG, allowed, found]
 
 /-- The target reader starts from the recorded choices and the source's
 target edits as they stood when the copy was created. -/

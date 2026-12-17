@@ -23,8 +23,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.Choice
 
 theorem rulesC_eff (s : FC) (R : Rules) (k : Nat × Nat) (hk : isCasc k = false) :
     (rulesC s R).eff k = protectSiegeDefeat s.cc.c.ps.s (replaceLoopEffect s k
-      (R.effCtx s.pos.active R.table.n k
-        (effChosen R s.chs s.kicks k s.dvs ((s.cc.c.ps.s.spellCopies.lookup k.1).map (·.original))))) := by
+      (R.effCtx s.pos.active R.table.n k (spellEffects s R k))) := by
   simp [rulesC, effLoop, effLoop0, hk]
 
 /-- 702.85a: a cascade key resolves as the engine's cascade (Dig.cascLoop) -/
