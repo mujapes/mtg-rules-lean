@@ -1,6 +1,7 @@
 import CR.GameTrig
 import CR.SubtypeType
 import CR.TrigMulti
+import CR.SectorState
 /-!
 # 117.5 window on the combined game: SBAs to fixpoint, then triggers to the stack (APNAP)
 
@@ -436,10 +437,52 @@ def syncSiegePendingObject (s : WG) (o : GO) : GO :=
         (s.g.ext concurrentSiegeTriggersTag).contains [(o.p.id : Int)] } }
   else o
 
-/-- Refresh Saga and Siege protection from the waiters and stack of
-this window. Refreshing again after an entry leaves clears its protection. -/
+/-- An ability keeps the designations if its source has space sculptor.
+For a departed battlefield source, use its saved printed keyword data. -/
+def sectorAbility (g : Game) (key : Nat × Nat) : Bool :=
+  if key.2 == 0 || isGT key then false else
+    match objById g key.1 with
+    | some source => KwSector.spaceSculptor g source
+    | none => (g.lki.reverse.find? (·.id == key.1)).any fun source =>
+      source.kwp.any (·.1 == KwSector.kwSpaceSculptor)
+
+def prioritySectorRows (s : WG) : List (List Int) :=
+  let layered := lay s.tyOf s.ty s.pt s.g
+  let retained := s.stack.any (sectorAbility layered) ||
+    s.pend.any (fun waiting => sectorAbility layered waiting.ab && waitingAccepted s layered waiting)
+  (KwSector.refreshSectors layered retained).ext KwSector.secTag
+
+/-- Refresh the priority window's pending-ability protection and
+sector choices against the incoming board and stack. -/
 def syncSiegePending (s : WG) : WG :=
-  { s with g := { s.g with objs := s.g.objs.map (syncSiegePendingObject s) } }
+  let rows := prioritySectorRows s
+  let ext := if rows == s.g.ext KwSector.secTag then s.g.ext
+    else fun tag => if tag = KwSector.secTag then rows else s.g.ext tag
+  { s with g := { s.g with objs := s.g.objs.map (syncSiegePendingObject s), ext } }
+
+@[simp] theorem syncSiegePending_ext_other (s : WG) (tag : Nat) (other : tag ≠ KwSector.secTag) :
+    (syncSiegePending s).g.ext tag = s.g.ext tag := by
+  by_cases same : prioritySectorRows s = s.g.ext KwSector.secTag <;>
+    simp [syncSiegePending, same, other]
+
+theorem syncSiegePending_sector (s : WG) :
+    (syncSiegePending s).g.ext KwSector.secTag = prioritySectorRows s := by
+  by_cases same : prioritySectorRows s = s.g.ext KwSector.secTag <;>
+    simp [syncSiegePending, same]
+
+/-- A qualifying ability on the stack preserves existing sector
+assignments after the last sculptor permanent leaves. -/
+theorem prioritySectors_retain (s : WG)
+    (noSculptor : let g := lay s.tyOf s.ty s.pt s.g
+      KwSector.sculptorOn (KwSector.spaceSculptor g) g = false)
+    (ability : let g := lay s.tyOf s.ty s.pt s.g
+      s.stack.any (sectorAbility g) = true) :
+    (syncSiegePending s).g.ext KwSector.secTag = s.g.ext KwSector.secTag := by
+  rw [syncSiegePending_sector]
+  dsimp only at noSculptor ability
+  simp only [prioritySectorRows, ability, Bool.true_or, KwSector.refreshSectors,
+    noSculptor, Bool.false_eq_true, ite_false, ite_true]
+  rfl
 
 theorem syncSiegePending_measure (s : WG) : Gm.μ (syncSiegePending s).g = Gm.μ s.g := by
   unfold syncSiegePending Gm.μ Gm.M
@@ -507,6 +550,27 @@ theorem sagaPending_sync (s : WG) (o : GO) (battlefield : onBf o = true)
     (findBf (check { g, stack := [(2, 2)] }).g 2).isNone &&
     (findBf (check copyOnly).g 2).isNone &&
     (objById leaves.g 3).any (·.zone == .graveyard)
+
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let creature : SB.Perm :=
+    { id := 1, ctrl := 0, name := 10, tough := 2, damage := 0, dt := false,
+      legend := false, creatureOrBattle := true, ctype := 2 ^ SB.CT.creature }
+  let sculptor := { creature with
+    id := 10, name := 11, creatureOrBattle := false, ctype := 2 ^ SB.CT.artifact, kwp := [(KwSector.kwSpaceSculptor, 0)] }
+  let battlefield (p : SB.Perm) : GO := { zone := .battlefield, p }
+  let picks := fun key => if key == (1, KwSector.sectorPickKey 2) then 2 else 1
+  let objects := [battlefield creature, battlefield sculptor, battlefield { creature with id := 2, ctrl := 1 }]
+  let input : Game := { objs := objects, pls := [player, player], fresh := 11, picks }
+  let check (s : WG) := siegePriorityWindow (fun _ => []) 2 0 s
+  let assigned := (check { g := input }).g
+  let sourceGone := { assigned with objs := assigned.objs.filter (·.p.id != 10), lki := [sculptor] }
+  let liveAbility := (check { g := sourceGone, stack := [(10, 1)] }).g
+  let gone := (check { g := liveAbility }).g
+  (assigned.ext KwSector.secTag).map List.head? == [some 2, some 1] &&
+    KwSector.sectorOf assigned 1 == some 1 && KwSector.sectorOf assigned 2 == some 2 &&
+    liveAbility.ext KwSector.secTag == assigned.ext KwSector.secTag &&
+    (gone.ext KwSector.secTag).isEmpty
 
 /-- triggers collected by an SBA round are kept until the window puts them on the stack. -/
 theorem wstep_keeps (abil : GO → List GPat) (s : WG) (x : Waiting (Nat × Nat)) (h : x ∈ s.pend) :

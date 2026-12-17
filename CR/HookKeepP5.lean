@@ -65,10 +65,18 @@ theorem damageStepR_hk (X : RCtx) (g : Game) (ds asg) : HK g (damageStepR X g ds
   (foldl_hk' _ (fun h a => primGR_hk _ _ _ _ h _) _ g).trans
     (foldl_hk' _ (fun h source => gainFromDamage_hk source h _ _) _ _)
 
+private theorem priorityWindow_hk (abil) (n active : Nat) (s : WG) :
+    WK s (siegePriorityWindow abil n active s) := by
+  have sync : WK s (syncSiegePending s) := by
+    refine ⟨rfl, rfl, ?_⟩
+    rw [syncSiegePending_ext_other _ _ (by decide : KwSneak.sneakTgtTag ≠ KwSector.secTag)]
+    exact List.prefix_refl _
+  exact sync.trans (window_hk abil n active (syncSiegePending s))
+
 theorem tmove_hk(R : Rules) (hR : ∀ y, HKD (R.eff y)) (m : TMove) (c : CS) : WK c.ps.s (m.apply R c).ps.s := by
   cases m with
   | base m => exact move_hk R hR m c
-  | check k active => exact window_hk R.abil k active _
+  | check k active => exact priorityWindow_hk R.abil k active _
   | damage ds asg => exact (runPrims_xe _ _ _).hk
   | _ => hkg
 
@@ -152,7 +160,7 @@ theorem cplay_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (X : RCtx) (hX : DrawHK
 theorem settleC_hk (R : Rules) (c : CS) : WK c.ps.s (settleC R c).ps.s := by
   unfold settleC; split
   · hkg
-  · exact window_hk R.abil _ _ _
+  · exact priorityWindow_hk R.abil _ _ _
 
 theorem landC_hk (R : Rules) (c : CS) (pl i : Nat) : WK c.ps.s (landC R c pl i).ps.s := by
   unfold landC; split

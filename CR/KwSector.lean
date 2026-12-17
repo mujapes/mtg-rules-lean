@@ -1,4 +1,5 @@
 import CR.ExtStore
+import CR.SectorState
 /-!
 # 702.158 space sculptor and sector designations (R32) — a LEAF on Game.ext (tag 4)
 
@@ -17,73 +18,6 @@ All of it is bookkeeping (sector_book): as effects (EffI.gen) every loop invaria
 -/
 namespace CR.KwSector
 open CR CR.Gm CR.GameValid CR.Ext
-
-def secTag : Nat := 4
-
-/-- the sector of permanent i (latest record) -/
-def sectorOf (g : Game) (i : Nat) : Option Nat :=
-  ((Ext.get g secTag).filter fun r => r.head? == some (i : Int)).getLast?.map fun r => (r.getD 1 0).toNat
-
-def sculptorOn (sc : GO → Bool) (g : Game) : Bool := g.objs.any fun o => onBf o && sc o
-
-private def needsSector (g : Game) (o : GO) : Bool :=
-  onBf o && o.p.isCreature && (sectorOf g o.p.id).isNone
-
-/-- The creatures needing a sector now. -/
-def needing (g : Game) : List Nat :=
-  (g.objs.filter (needsSector g)).map (·.p.id)
-
-def controlsSculptor (sc : GO → Bool) (g : Game) (player : Nat) : Bool :=
-  g.objs.any fun o => onBf o && o.p.ctrl == player && sc o
-
-/-- Controllers without a sculptor choose before those who control one.
-Within each group choices are in active-player, nonactive-player order. -/
-def sectorChoiceRank (sc : GO → Bool) (g : Game) (player : Nat) : Nat :=
-  let seats := max 1 g.pls.length
-  (if controlsSculptor sc g player then seats else 0) + rank seats g.apl player
-
-theorem sectorChoiceRank_groups (sc : GO → Bool) (g : Game) (first second : Nat)
-    (without : controlsSculptor sc g first = false)
-    (withSculptor : controlsSculptor sc g second = true) :
-    sectorChoiceRank sc g first < sectorChoiceRank sc g second := by
-  unfold sectorChoiceRank
-  simp only [without, withSculptor, Bool.false_eq_true, ite_false, ite_true, Nat.zero_add]
-  have firstRank : rank (max 1 g.pls.length) g.apl first < max 1 g.pls.length :=
-    Nat.mod_lt _ (Nat.lt_of_lt_of_le (by decide) (Nat.le_max_left _ _))
-  exact Nat.lt_of_lt_of_le firstRank (Nat.le_add_right _ _)
-
-def sectorChoiceCards (sc : GO → Bool) (g : Game) : List GO :=
-  (g.objs.filter (needsSector g)).mergeSort
-    (fun a b => decide (sectorChoiceRank sc g a.p.ctrl ≤ sectorChoiceRank sc g b.p.ctrl))
-
-def sectorChoiceOrder (sc : GO → Bool) (g : Game) : List Nat :=
-  (sectorChoiceCards sc g).map (·.p.id)
-
-theorem sectorChoiceOrder_perm (sc : GO → Bool) (g : Game) :
-    (sectorChoiceOrder sc g).Perm (needing g) :=
-  (List.mergeSort_perm _ _).map _
-
-theorem sectorChoiceCards_ordered (sc : GO → Bool) (g : Game) :
-    (sectorChoiceCards sc g).Pairwise
-      (fun a b => sectorChoiceRank sc g a.p.ctrl ≤ sectorChoiceRank sc g b.p.ctrl) := by
-  let key := fun (o : GO) => sectorChoiceRank sc g o.p.ctrl
-  have sorted := List.pairwise_mergeSort (le := fun a b : GO => decide (key a ≤ key b))
-    (fun a b c hab hbc => by simp only [decide_eq_true_eq] at *; omega)
-    (fun a b => by simp; omega) (g.objs.filter (needsSector g))
-  exact sorted.imp (fun ordered => by simpa using ordered)
-
-/-- 702.158c: give each creature its chosen sector in the rule's
-controller order. Existing sector designations remain in place. -/
-def assign (sc : GO → Bool) (ch : Nat → Nat) (g : Game) : Game :=
-  if sculptorOn sc g then
-    { g with ext := fun t => if t = secTag then
-        g.ext t ++ (sectorChoiceOrder sc g).map (fun (i : Nat) => [(i : Int), ((ch i % 3 : Nat) : Int)])
-      else g.ext t }
-  else g
-
-/-- 702.158b: no space sculptor left: the designations end -/
-def clear (sc : GO → Bool) (g : Game) : Game :=
-  if sculptorOn sc g then g else { g with ext := fun t => if t = secTag then [] else g.ext t }
 
 /-- 702.158d: the creatures in sector s -/
 def inSector (g : Game) (s : Nat) : List Nat :=
@@ -105,19 +39,19 @@ theorem sector_book (sc ch) (g : Game) : ((assignE sc ch).run g).objs = g.objs �
   constructor <;> (show g.objs.map (fun o => o) = g.objs; simp)
 
 theorem rows_assign (sc ch) (g : Game) (h : sculptorOn sc g = true) :
-    Ext.get (assign sc ch g) secTag = Ext.get g secTag ++ (sectorChoiceOrder sc g).map (fun (i : Nat) => [(i : Int), ((ch i % 3 : Nat) : Int)]) := by
+    (assign sc ch g).ext secTag = g.ext secTag ++ (sectorChoiceOrder sc g).map (fun (i : Nat) => [(i : Int), ((ch i % 3 : Nat) : Int)]) := by
   simp [assign, h, Ext.get]
 
 /-- THEOREM (702.158c): every creature that needed a sector has one afterwards -/
 theorem assign_all (sc ch) (g : Game) (h : sculptorOn sc g = true) (i : Nat) (hi : i ∈ needing g) :
     (sectorOf (assign sc ch g) i).isSome = true := by
   unfold sectorOf; rw [rows_assign sc ch g h]
-  have hm : [(i : Int), ((ch i % 3 : Nat) : Int)] ∈ (Ext.get g secTag ++ (sectorChoiceOrder sc g).map (fun (i : Nat) => [(i : Int), ((ch i % 3 : Nat) : Int)])).filter
+  have hm : [(i : Int), ((ch i % 3 : Nat) : Int)] ∈ (g.ext secTag ++ (sectorChoiceOrder sc g).map (fun (i : Nat) => [(i : Int), ((ch i % 3 : Nat) : Int)])).filter
       (fun r => r.head? == some (i : Int)) := by
     have selected : i ∈ sectorChoiceOrder sc g := (sectorChoiceOrder_perm sc g).mem_iff.mpr hi
     simp only [List.mem_filter, List.mem_append, List.mem_map]
     exact ⟨.inr ⟨i, selected, rfl⟩, by simp⟩
-  cases hl : ((Ext.get g secTag ++ (sectorChoiceOrder sc g).map (fun (i : Nat) => [(i : Int), ((ch i % 3 : Nat) : Int)])).filter
+  cases hl : ((g.ext secTag ++ (sectorChoiceOrder sc g).map (fun (i : Nat) => [(i : Int), ((ch i % 3 : Nat) : Int)])).filter
       (fun r => r.head? == some (i : Int))).getLast? with
   | none => rw [List.getLast?_eq_none_iff] at hl; rw [hl] at hm; cases hm
   | some r => rfl

@@ -801,6 +801,7 @@ CR.SeatOK
 CR.SeatOKP1
 CR.SeatOKP2
 CR.SeatOKP3
+CR.SectorState
 CR.SettledBoard
 CR.ShieldLife
 CR.ShieldMatch
