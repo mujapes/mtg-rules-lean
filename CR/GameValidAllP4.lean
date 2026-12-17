@@ -683,13 +683,60 @@ def skipX (R : Rules) (s : FC) (X : RCtx) : RCtx :=
   let X1 : RCtx := { X with dnNow := dayNightForStep R s, drawR := ReplGame.drawWith X.drawR }   -- core item 2: the draw step's draw through the game's replacement rows (combat damage reads them itself: ReplDmg.primGR in damageStepR)
   if s.turnNo = 1 ∧ R.table.n = 2 then { X1 with drawR := fun _ _ => some (.prims 0 []) } else X1
 
+/-- A registered fused profile identifies both printed halves and the
+effect-table mode for each half. The stack keeps one spell identity. -/
+def fusedResolutionTag : Nat := 216
+
+def fusedResolutionModes (g : Game) (entry : Nat × Nat) : Option (Nat × Nat) := do
+  if !isSpell entry || spellUsesFaceDownProfile g entry.1 then none else
+    let spell ← objById g entry.1
+    if spell.zone == .stack && spell.lay == Lay.fuse && spell.nrm.isSome && !spell.altUp then
+      match spell.alt with
+      | [left, right] =>
+        (g.ext fusedResolutionTag).findSome? fun
+          | [combined, first, second, leftMode, rightMode] =>
+            if combined == (spell.p.name : Int) && first == (left.name : Int) &&
+                second == (right.name : Int) && 0 ≤ leftMode && 0 ≤ rightMode then
+              some (leftMode.toNat, rightMode.toNat)
+            else none
+          | _ => none
+      | _ => none
+    else none
+
+private def fusedHalfChoices (chs : List (Nat × (Nat × Nat × List Tgt))) (id mode : Nat) :
+    List (Nat × (Nat × Nat × List Tgt)) :=
+  let announced := (chs.lookup id).getD (0, 0, [])
+  (id, mode, announced.2) :: chs
+
+/-- 702.102d: run both registered printed effects in order. A copied
+fused spell uses the same announcement as the original and keeps its
+own identity for the effects and target readers. -/
+def spellEffects (s : FC) (R : Rules) (entry : Nat × Nat) : EffI :=
+  let original := (s.cc.c.ps.s.spellCopies.lookup entry.1).map (·.original)
+  match fusedResolutionModes s.cc.c.ps.s.g entry with
+  | none => effChosen R s.chs s.kicks entry s.dvs original
+  | some (left, right) =>
+    let id := original.getD entry.1
+    let half := fun mode => effChosen R (fusedHalfChoices s.chs id mode) s.kicks entry s.dvs original
+    .seq (half left) (half right)
+
+/-- The combined spell executes the left effect before the right,
+using the same entry and announced payment choices for both. -/
+theorem fused_resolution_order (s : FC) (R : Rules) (entry : Nat × Nat) (left right : Nat)
+    (configured : fusedResolutionModes s.cc.c.ps.s.g entry = some (left, right)) :
+    let original := (s.cc.c.ps.s.spellCopies.lookup entry.1).map (·.original)
+    let id := original.getD entry.1
+    let instructions := fun mode =>
+      effChosen R (fusedHalfChoices s.chs id mode) s.kicks entry s.dvs original
+    (spellEffects s R entry).run s.cc.c.ps.s.g =
+      (instructions right).run ((instructions left).run s.cc.c.ps.s.g) := by
+  simp [spellEffects, configured, EffI.run]
+
 /-- 702.85a: a cascade trigger (isCasc key) resolves as the engine's cascade; every other entry
 by the card data (with the loop context) -/
 def effLoop0 (s : FC) (R : Rules) (k : Nat × Nat) : EffI :=
   if isCasc k = true then Dig.cascLoop R s.cc.c.ps.s.g s.chs k.1
-  else
-    let original := (s.cc.c.ps.s.spellCopies.lookup k.1).map (·.original)
-    R.effCtx s.pos.active R.table.n k (effChosen R s.chs s.kicks k s.dvs original)
+  else R.effCtx s.pos.active R.table.n k (spellEffects s R k)
 
 /-- The controller of the resolving spell or the recorded controller
 of the particular ability entry supplies its influence. -/

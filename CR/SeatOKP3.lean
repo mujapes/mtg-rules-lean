@@ -205,16 +205,25 @@ theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n 
   unfold effLoop0; split
   · exact cascLoop_seatOK _ _ _ _
   refine hR.2.2.2.1 _ _ _ _ ?_
-  simp only [effChosen]
-  split
-  · split
+  let original := (s.cc.c.ps.s.spellCopies.lookup k.1).map (·.original)
+  have chosen (chs : List (Nat × (Nat × Nat × List Tgt))) :
+      (effChosen R chs s.kicks k s.dvs original).seatOK n := by
+    simp only [effChosen]
+    split
     · split
       · split
+        · split
+          · exact hR.2.1 _ _ _ _
+          · exact hR.2.2.1 _ _ _ _ _
         · exact hR.2.1 _ _ _ _
-        · exact hR.2.2.1 _ _ _ _ _
-      · exact hR.2.1 _ _ _ _
+      · exact hR.1 _
     · exact hR.1 _
-  · exact hR.1 _
+  unfold spellEffects
+  dsimp only
+  split
+  · exact chosen _
+  · exact ⟨chosen _, chosen _⟩
+
 
 theorem seats_objs {n : Nat} {g g' : Game} (e : g'.objs = g.objs) (h : Seats n g) : Seats n g' :=
   fun o ho => h o (e ▸ ho)

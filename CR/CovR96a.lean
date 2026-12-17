@@ -525,4 +525,39 @@ theorem mdfc_land_must_be_land (R ctr cpy dest tgt legal X a) (s : FC) (j : Nat)
     simp [fcstep, hd, hm, faceIn_done]
   rw [this]; simp [faceBack, faceIn_fresh]
 
+#guard
+  let startFace : SB.Perm :=
+    { id := 1, name := 10, ctrl := 0, tough := 0, damage := 0, dt := false,
+      legend := false, ctype := 2 ^ SB.CT.sorcery }
+  let left := { startFace with name := 11 }
+  let right := { startFace with name := 12 }
+  let fused : GO :=
+    { zone := .hand, p := startFace, nrm := some startFace, alt := [left, right], lay := Lay.fuse }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let ext := fun tag : Nat => if tag = fusedResolutionTag then ([[10, 11, 12, 1, 2]] : List (List Int)) else []
+  let board : Game := { objs := [fused], pls := [player, player], fresh := 2, ext }
+  let leftDone := Event.ext 79 [1]
+  let rightDone := Event.ext 79 [2]
+  let log (event : Event) : EffI :=
+    .book (fun g => { g with evs := g.evs ++ [event] }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
+      effMX := fun _ mode x _ =>
+        if x != 2 then .prims 0 []
+        else if mode == 1 then log leftDone
+        else .look (fun g => if g.evs.contains leftDone then 1 else 0)
+          (fun seen => if seen == 1 then log rightDone else .prims 0 [])
+      cost := fun _ => { colored := {}, generic := 0 }, sorc := fun _ => true,
+      xs := fun name => if name == 11 then 1 else 0,
+      ab := fun _ => [], mab := fun _ => [], main := true }
+  let priority : PS := { s := { g := board }, active := 0, holder := 0, passes := 0 }
+  let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps := priority, pools := [{ c := 2 }, {}] } } }
+  let step := fcstepF rules (fun _ => none) (fun _ => none)
+    (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) {} false
+  let spell := step start (.castC 1 0 2 [])
+  let resolved := step (step spell (.m .pass)) (.m .pass)
+  let events := resolved.cc.c.ps.s.g.evs
+  spell.cc.c.ps.s.stack == [(2, 0)] && (spell.cc.c.pools.head?).any (·.c == 0) &&
+    (events.filter (fun event => event == leftDone || event == rightDone)) == [leftDone, rightDone]
+
 end CR.CovR96a

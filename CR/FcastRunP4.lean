@@ -161,15 +161,24 @@ theorem effLoop_NG (R : Rules) (hctx : ∀ ap np k e, NG P e → NG P (R.effCtx 
   unfold effLoop0; split
   · exact cascLoop_NG _ _ _ _ hP
   refine hctx _ _ _ _ ?_
-  simp only [effChosen]
-  split
-  · split
+  let original := (s.cc.c.ps.s.spellCopies.lookup y.1).map (·.original)
+  have chosen (chs : List (Nat × (Nat × Nat × List Tgt))) :
+      NG P (effChosen R chs s.kicks y s.dvs original) := by
+    simp only [effChosen]
+    split
     · split
       · split
+        · split
+          · exact hmx _ _ _ _
+          · exact hdv _ _ _ _ _
         · exact hmx _ _ _ _
-        · exact hdv _ _ _ _ _
-      · exact hmx _ _ _ _
+      · exact hR _
     · exact hR _
-  · exact hR _
+  unfold spellEffects
+  dsimp only
+  split
+  · exact chosen _
+  · exact ⟨chosen _, chosen _⟩
+
 
 end CR.FcastRun
