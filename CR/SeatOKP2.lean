@@ -56,6 +56,7 @@ theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.s
   | .leave t z, _ => by unfold EffI.mask; split <;> trivial
   | .token _, he => he
   | .tokenOf _, he => he
+  | .offerCopy _ _, he => by unfold EffI.mask; split; exact he; trivial
   | .prepareCopy _ _, he => he
   | .emblem _, he => he
   | .first _ _, _ => trivial

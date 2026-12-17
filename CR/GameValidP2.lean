@@ -436,6 +436,50 @@ def emblemG (g : Game) (pl : Nat) : Game :=
 def drewG (g : Game) (pl : Nat) : Game :=
   { g with pls := g.pls.modify pl fun p => { p with drewEmpty := true } }
 
+/-- 707.12 / 709.3c: copy the card in its current zone under a fresh
+identity. The normal profile and each alternative profile remain distinct. -/
+def castableCardCopy (g : Game) (player : Nat) (source : GO) : GO :=
+  let printed := (nrmP source source.p).reborn
+  { source with
+    owner := player
+    copy := true
+    cvo := none
+    cmdr := none
+    rgn := []
+    p := { printed with id := g.fresh, ctrl := player, ts := g.fresh } }
+
+def offerFreeCardCopy (g : Game) (player source : Nat) : Option Game := do
+  let original ← objById g source
+  if !original.token && !original.copy && !original.emblem && !original.p.nontrad && liveP g player &&
+      original.zone != .stack && original.zone != .battlefield &&
+      original.zone != .phased && original.zone != .outside then
+    some { g with
+      objs := g.objs ++ [castableCardCopy g player original]
+      fresh := g.fresh + 1
+      fcast := g.fcast ++ [(player, g.fresh, none)] }
+  else none
+
+def offerFreeCopyRun (g : Game) (player source : Nat) : Game :=
+  (offerFreeCardCopy g player source).getD g
+
+theorem offerFreeCopyRun_cases (g : Game) (player source : Nat) :
+    offerFreeCopyRun g player source = g ∨
+      ∃ original, (original.zone ≠ .stack ∧ original.zone ≠ .outside) ∧
+        offerFreeCopyRun g player source =
+          { g with objs := g.objs ++ [castableCardCopy g player original]
+                   fresh := g.fresh + 1
+                   fcast := g.fcast ++ [(player, g.fresh, none)] } := by
+  unfold offerFreeCopyRun offerFreeCardCopy
+  cases found : objById g source with
+  | none => simp
+  | some original =>
+    dsimp
+    split
+    · rename_i allowed
+      simp only [Bool.and_eq_true, bne_iff_ne] at allowed
+      exact .inr ⟨original, ⟨allowed.1.1.1.2, allowed.2⟩, rfl⟩
+    · exact .inl rfl
+
 inductive EffI where
   | prims (src : Nat) (ps : List Prim)
   | primsK (src : Nat) (ps : List Prim)   -- R8 core item 5 (120.3, 702.2 deathtouch, 702.15 lifelink, 702.80 wither, 702.90 infect): card-effect damage with its source's keywords (DmgLoop.primD, source read once: DmgResult.srcOf, last known information when gone)
@@ -469,6 +513,7 @@ inductive EffI where
       (depth : Nat := 0)   -- order selected library cards at the bottom or after depth unselected library cards
   | choose (pl k : Nat) (imp : Bool) (d n : Nat) (feas : Game → Nat → Bool) (opts : Nat → EffI)   -- 608.2d: pl chooses one of n options (choice key k) while the effect resolves; feas = possible now; imp = may pick an impossible one (701.55b); d = option when none is possible
   | prepareCopy (source : Nat) (profile : Game → GO → Option SB.Perm)
+  | offerCopy (player source : Nat)
   | emblem (pl : Nat)   -- 114.1 (R19): pl gets an emblem (emblemG: a new command-zone object, no event)
   | look (r : Game → Nat) (k : Nat → EffI)   -- R13: read a number from the game as the effect resolves and go on with k: 706 a die result (Game.dieO), 705 a flip (Game.coinO), 607.2 the linked-ability ledger (Game.links)
   | lookToken (r : Game → Option SB.Perm) (k : Option SB.Perm → EffI)

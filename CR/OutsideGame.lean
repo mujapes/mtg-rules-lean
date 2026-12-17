@@ -183,6 +183,9 @@ theorem run_outside_eq : ∀ (e : EffI) (g : Game), ¬ BringsIn e → (e.run g).
   | .prepareCopy source profile, g, _ => by
       rcases PrepareOne.ensureCopy_cases profile g source with same | ⟨_, _, _, same⟩ <;>
         simp only [EffI.run, same]
+  | .offerCopy player source, g, _ => by
+      rcases offerFreeCopyRun_cases g player source with same | ⟨_, _, same⟩ <;>
+        simp only [EffI.run, same]
   | .emblem _, g, _ => rfl
   | .first q z, g, _ => by simp only [EffI.run, StickerClock.renewSelected]; split; rfl; exact (entZ_outside _ _ _).trans (moveFirst_out _ _ _)
   | .move t z, g, _ => by simp only [EffI.run]; split; rfl; exact (entZ_outside _ _ _).trans (moveFirst_out _ _ _)
@@ -228,6 +231,9 @@ theorem run_outside_sub : ∀ (e : EffI) (g : Game), (e.run g).outside.Sublist g
   | .tokenOf pk, g => by rw [run_outside_eq (.tokenOf pk) g (fun h => h)]; exact .refl _
   | .prepareCopy source profile, g => by
       rw [run_outside_eq (.prepareCopy source profile) g (fun h => h)]
+      exact .refl _
+  | .offerCopy player source, g => by
+      rw [run_outside_eq (.offerCopy player source) g (fun h => h)]
       exact .refl _
   | .emblem pl, g => by rw [run_outside_eq (.emblem pl) g (fun h => h)]; exact .refl _
   | .first q z, g => by rw [run_outside_eq (.first q z) g (fun h => h)]; exact .refl _

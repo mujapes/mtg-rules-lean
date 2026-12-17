@@ -881,6 +881,14 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
         rcases member with old | rfl
         · exact ⟨o, old, rfl, zone⟩
         · cases zone
+  | .offerCopy player source, g => by
+      intro o member zone
+      rcases offerFreeCopyRun_cases g player source with same | ⟨original, outsideStack, same⟩
+      · exact ⟨o, by simpa only [EffI.run, same] using member, rfl, zone⟩
+      · simp only [EffI.run, same, List.mem_append, List.mem_singleton] at member
+        rcases member with old | rfl
+        · exact ⟨o, old, rfl, zone⟩
+        · exact False.elim (outsideStack.1 zone)
   | .emblem pl, g => by
       intro o ho hoz
       simp only [EffI.run, emblemG, List.mem_append, List.mem_singleton] at ho

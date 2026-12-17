@@ -1152,7 +1152,7 @@ def guardEffectRange (protector : Game → Nat → Option Nat) (controller : Nat
   | effect@(.draw player) | effect@(.emblem player) | effect@(.bottom player _)
   | effect@(.arrange player _ _ _ _) | effect@(.fromOut player _ _) =>
     guardInstruction (fun g => combatSeatInRange g controller player) effect
-  | effect@(.control id player) | effect@(.attachP id player) =>
+  | effect@(.control id player) | effect@(.attachP id player) | effect@(.offerCopy player id) =>
     guardInstruction (fun g =>
       primitiveObjectInRange g (protector g) controller id && combatSeatInRange g controller player) effect
   | effect@(.attach id host) | effect@(.putOnto id host) =>

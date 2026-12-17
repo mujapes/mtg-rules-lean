@@ -14,6 +14,7 @@ Game.fcast alone) -/
 def NG (P : Pm → Prop) : EffI → Prop
   | .book f _ => ∀ g, ∀ x ∈ (f g).fcast, x ∈ g.fcast ∨ P x
   | .gen _ b _ _ => ∀ g, ∀ x ∈ (b g).fcast, x ∈ g.fcast ∨ P x
+  | .offerCopy player _ => ∀ (g : Game), P (player, g.fresh, none)
   | .lose _ => True
   | .under e _ => NG P e
   | .bind e k => NG P e ∧ ∀ n, NG P (k n)
@@ -62,6 +63,13 @@ theorem run_fc {P : Pm → Prop} : ∀ (e : EffI) (g : Game), NG P e → ∀ x �
       left
       rcases PrepareOne.ensureCopy_cases profile g source with same | ⟨_, _, _, same⟩ <;>
         simpa only [EffI.run, same] using hx
+  | .offerCopy player source, g, safe, x, hx => by
+      rcases offerFreeCopyRun_cases g player source with same | ⟨_, _, same⟩
+      · exact .inl (by simpa only [EffI.run, same] using hx)
+      · simp only [EffI.run, same, List.mem_append, List.mem_singleton] at hx
+        rcases hx with old | rfl
+        · exact .inl old
+        · exact .inr (safe g)
   | .emblem _, g, _, x, hx => .inl hx
   | .draw _, g, _, x, hx => by
       refine .inl ?_; revert hx; simp only [EffI.run, drawEvG]; split; exact id; split; rw [moveFirst_fc]; exact id; exact id
@@ -117,6 +125,7 @@ theorem mask_NG {P : Pm → Prop} (ok okP : Nat → Bool) : ∀ (e : EffI), NG P
   | .leave t z, _ => by simp only [EffI.mask]; split <;> trivial
   | .token _, _ => trivial
   | .tokenOf _, _ => trivial
+  | .offerCopy _ _, h => by simp only [EffI.mask]; split; exact h; trivial
   | .prepareCopy _ _, _ | .emblem _, _ => trivial
   | .first _ _, _ => trivial
   | .move t z, _ => by simp only [EffI.mask]; split <;> trivial

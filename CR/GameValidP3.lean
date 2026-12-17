@@ -390,6 +390,7 @@ def EffI.run : EffI → Game → Game
   | .look r k, g => (k (r g)).run g
   | .lookToken r k, g => (k (r g)).run g
   | .prepareCopy source profile, g => PrepareOne.ensureCopy profile g source
+  | .offerCopy player source, g => offerFreeCopyRun g player source
   | .emblem pl, g => emblemG g pl
   | .bottom pl q, g => commitReorder g (fun o => isZ .library pl o && q o) (botObjs g pl q)
   | .arrange pl q tp k depth, g =>
@@ -557,6 +558,18 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
           simp
           omega
         have issued := freshMove g.objs g.fresh g.fresh (PrepareOne.copyObject g original inset) rfl h.1 h.2
+        rwa [untouched] at issued
+  | .offerCopy player source, g, h => by
+      rcases offerFreeCopyRun_cases g player source with same | ⟨original, _, same⟩
+      · simpa only [EffI.run, same] using h
+      · simp only [EffI.run, same]
+        have untouched : g.objs.filter (fun o => o.p.id != g.fresh) = g.objs := by
+          apply List.filter_eq_self.mpr
+          intro o member
+          have issued := h.1 o member
+          simp
+          omega
+        have issued := freshMove g.objs g.fresh g.fresh (castableCardCopy g player original) rfl h.1 h.2
         rwa [untouched] at issued
   | .emblem pl, g, h => by
       have hf : g.objs.filter (fun x => x.p.id != g.fresh) = g.objs := by

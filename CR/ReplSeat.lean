@@ -120,7 +120,7 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .putOntoC _, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
   | .bottom _ _, h => h
   | .arrange _ _ _ _ _, h => h
-  | .prepareCopy _ _, h | .emblem _, h => h
+  | .prepareCopy _ _, h | .offerCopy _ _, h | .emblem _, h => h
 
 private theorem guardInstruction_seat (n : Nat) (allowed : Game → Bool)
     (effect : EffI) (safe : effect.seatOK n) : (guardInstruction allowed effect).seatOK n := by
@@ -151,7 +151,7 @@ theorem guardEffectRange_seat (n : Nat) (protector : Game → Nat → Option Nat
   | .lookToken read next, h => fun i => guardEffectRange_seat n protector controller (next (read i)) (h i)
   | .leave _ _, h | .move _ _, h | .tap _ _, h | .animate _, h | .typeC _ _ _ _ _ _ _ _, h
   | .joinAtk _ _ _, h | .desig _ _ _, h | .destroy _ _, h | .sacrifice _ _, h | .putOntoC _, h
-  | .draw _, h | .emblem _, h | .prepareCopy _ _, h | .bottom _ _, h | .arrange _ _ _ _ _, h | .fromOut _ _ _, h
+  | .draw _, h | .emblem _, h | .prepareCopy _ _, h | .offerCopy _ _, h | .bottom _ _, h | .arrange _ _ _ _ _, h | .fromOut _ _ _, h
   | .control _ _, h | .attachP _ _, h | .attach _ _, h | .putOnto _ _, h =>
     guardInstruction_seat n _ _ h
   | .book _ _, h | .gen _ _ _ _, h | .lose _, h | .token _, h | .tokenOf _, h

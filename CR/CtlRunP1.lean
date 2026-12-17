@@ -44,6 +44,9 @@ theorem run_ctl_sub : ∀ (e : EffI) (g : Game), ∀ x ∈ g.ctleffs, x ∈ (e.r
   | .prepareCopy source profile, g, x, h => by
       rcases PrepareOne.ensureCopy_cases profile g source with same | ⟨_, _, _, same⟩ <;>
         simpa only [EffI.run, same] using h
+  | .offerCopy player source, g, x, h => by
+      rcases offerFreeCopyRun_cases g player source with same | ⟨_, _, same⟩ <;>
+        simpa only [EffI.run, same] using h
   | .emblem _, g, x, h => h
   | .first q z, g, x, h => by simp only [EffI.run, StickerClock.renewSelected]; split; exact h; rw [entZ_ctleffs, moveFirst_ctl]; exact h
   | .move t z, g, x, h => by simp only [EffI.run, StickerClock.renewMoved]; split; exact h; rw [entZ_ctleffs, moveFirst_ctl]; exact h
@@ -100,6 +103,9 @@ theorem run_ctl_eq : ∀ (e : EffI) (g : Game), ¬ HasCtl e → (e.run g).ctleff
   | .tokenOf pk, g, _ => by simp only [EffI.run]; split <;> rfl
   | .prepareCopy source profile, g, _ => by
       rcases PrepareOne.ensureCopy_cases profile g source with same | ⟨_, _, _, same⟩ <;>
+        simp only [EffI.run, same]
+  | .offerCopy player source, g, _ => by
+      rcases offerFreeCopyRun_cases g player source with same | ⟨_, _, same⟩ <;>
         simp only [EffI.run, same]
   | .emblem _, g, _ => rfl
   | .first q z, g, _ => by simp only [EffI.run, StickerClock.renewSelected]; split; rfl; exact (entZ_ctleffs _ _ _).trans (moveFirst_ctl _ _ _)

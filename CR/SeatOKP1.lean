@@ -269,6 +269,7 @@ theorem step_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (Gm.step g) :=
 def _root_.CR.GameValid.EffI.seatOK (n : Nat) : EffI → Prop
   | .token p => p.ctrl < n
   | .tokenOf pk => ∀ g p, pk g = some p → p.ctrl < n
+  | .offerCopy player _ => player < n
   | .prepareCopy _ _ => True
   | .emblem pl => pl < n
   | .control _ pl => pl < n
@@ -368,6 +369,14 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
         rcases member with member | rfl
         · exact h o member
         · exact ⟨(h original old).2, (h original old).2⟩
+  | .offerCopy player source, g, seat, h => by
+      rcases offerFreeCopyRun_cases g player source with same | ⟨original, _, same⟩
+      · simpa only [EffI.run, same] using h
+      · intro o member
+        simp only [EffI.run, same, List.mem_append, List.mem_singleton] at member
+        rcases member with old | rfl
+        · exact h o old
+        · exact ⟨seat, seat⟩
   | .emblem pl, g, he, h => by
       intro x hx
       simp only [EffI.run, emblemG, List.mem_append, List.mem_singleton] at hx

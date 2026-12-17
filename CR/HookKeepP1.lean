@@ -188,6 +188,9 @@ theorem run_hk : ∀ (e : EffI) (g : Game), HKD e → HK g (e.run g)
   | .prepareCopy source profile, g, _ => by
       rcases PrepareOne.ensureCopy_cases profile g source with same | ⟨_, _, _, same⟩ <;>
         simp only [EffI.run, same] <;> exact XE.hk ⟨rfl, rfl, rfl⟩
+  | .offerCopy player source, g, _ => by
+      rcases offerFreeCopyRun_cases g player source with same | ⟨_, _, same⟩ <;>
+        simp only [EffI.run, same] <;> exact XE.hk ⟨rfl, rfl, rfl⟩
   | .emblem _, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
   | .draw _, g, _ => by
       simp only [EffI.run, drawEvG]; split

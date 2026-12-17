@@ -29,6 +29,7 @@ def EffI.mask (ok okP : Nat → Bool) : EffI → EffI
   | .leave t z => if ok t then .leave t z else .prims t []
   | .token p => .token p
   | .tokenOf pk => .tokenOf pk
+  | .offerCopy player source => if ok source then .offerCopy player source else .prims source []
   | .prepareCopy source profile => .prepareCopy source profile
   | .emblem pl => .emblem pl   -- no target: "you get an emblem" (114.1)
   | .first q z => .first q z
@@ -68,7 +69,7 @@ def primTg (p : Prim) : List Tgt := ((primObj p).map Tgt.obj).toList ++ ((primPl
 def EffI.Acts : EffI → Tgt → Prop
   | .prims _ ps, t => t ∈ ps.flatMap primTg
   | .primsK _ ps, t => t ∈ ps.flatMap primTg
-  | .leave i _, t | .tap i _, t | .control i _, t | .desig i _ _, t | .destroy i _, t | .sacrifice i _, t | .animate i, t | .typeC i _ _ _ _ _ _ _, t | .joinAtk i _ _, t | .move i _, t | .attach _ i, t | .putOnto _ i, t => t = .obj i
+  | .leave i _, t | .tap i _, t | .control i _, t | .desig i _ _, t | .destroy i _, t | .sacrifice i _, t | .animate i, t | .typeC i _ _ _ _ _ _ _, t | .joinAtk i _ _, t | .move i _, t | .attach _ i, t | .putOnto _ i, t | .offerCopy _ i, t => t = .obj i
   | .attachP _ q, t => t = .pl q
   | .draw _, _ | .bottom _ _, _ | .arrange _ _ _ _ _, _ | .token _, _ | .tokenOf _, _ | .emblem _, _ | .prepareCopy _ _, _ | .first _ _, _ | .delay _ _ _ _ _, _ | .book _ _, _ | .gen _ _ _ _, _ | .lose _, _ | .putOntoC _, _ | .fromOut _ _ _, _ => False
   | .under e _, t => e.Acts t
@@ -135,6 +136,8 @@ theorem mask_acts (ok okP : Nat → Bool) : ∀ (e : EffI) (t : Tgt), (e.mask ok
   | .gen _ _ _ _, t, h => by simp [EffI.mask, EffI.Acts] at h
   | .delay _ _ _ _ _, t, h => by simp [EffI.mask, EffI.Acts] at h
   | .first _ _, t, h => by simp [EffI.mask, EffI.Acts] at h
+  | .offerCopy _ _, t, h => by
+    unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
   | .move t' z, t, h => by
     unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
   | .tap t' on, t, h => by
@@ -213,6 +216,7 @@ theorem mask_all_legal (tgt : List Tgt) (legal : Tgt → Bool) (hl : ∀ t ∈ t
   | leave t z => simp [EffI.mask, hok]
   | token _ => rfl
   | tokenOf _ => rfl
+  | offerCopy _ _ => simp [EffI.mask, hok]
   | prepareCopy _ _ => rfl
   | emblem _ => rfl
   | book _ _ => rfl
@@ -282,6 +286,7 @@ theorem mask_nontargets (tgt : List Tgt) (legal : Tgt → Bool) :
   | leave t z => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
   | token _ => intro _; rfl
   | tokenOf _ => intro _; rfl
+  | offerCopy _ t => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
   | prepareCopy _ _ => intro _; rfl
   | emblem _ => intro _; rfl
   | book _ _ => intro _; rfl

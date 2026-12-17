@@ -334,6 +334,11 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .lookToken r k, g, h => EffI.keeps (k (r g)) g h
   | .prepareCopy source profile, g, _ =>
       fun o ho hz => ⟨o, PrepareOne.ensureCopy_mem profile g source o ho, rfl, hz⟩
+  | .offerCopy player source, g, _ => by
+      intro o ho hz
+      rcases offerFreeCopyRun_cases g player source with same | ⟨_, _, same⟩
+      · exact ⟨o, by simpa only [EffI.run, same] using ho, rfl, hz⟩
+      · exact ⟨o, by simp only [EffI.run, same]; exact List.mem_append_left _ ho, rfl, hz⟩
   | .emblem pl, g, _ => fun o ho hz => ⟨o, by simp [EffI.run, emblemG, ho], rfl, hz⟩
   | .bottom pl q, g, _ => fun o ho hz =>
       ⟨o, commitReorder_keep _ _ _ _ (botObjs_perm g pl q) ho (by rw [hz]; decide), rfl, hz⟩

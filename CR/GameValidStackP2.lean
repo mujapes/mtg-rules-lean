@@ -43,6 +43,14 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
         rcases member with old | rfl
         · exact h o old
         · simp [PrepareOne.copyObject]
+  | .offerCopy player source, g, h => by
+      rcases offerFreeCopyRun_cases g player source with same | ⟨original, outsideStack, same⟩
+      · simpa only [EffI.run, same] using h
+      · intro o member
+        simp only [EffI.run, same, List.mem_append, List.mem_singleton] at member
+        rcases member with old | rfl
+        · exact h o old
+        · exact ⟨fun stack => False.elim (outsideStack.1 stack), outsideStack.2⟩
   | .emblem pl, g, h => by
       intro o ho
       simp only [EffI.run, emblemG, List.mem_append, List.mem_singleton] at ho

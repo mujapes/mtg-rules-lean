@@ -1,5 +1,4 @@
 import CR.Discover
-import CR.CardWords
 /-!
 # 608.2g: casting a spell while another spell or ability resolves (GAPS 128, discover/cascade/free casts)
 
@@ -22,33 +21,14 @@ Every whole-game theorem (lrun_all, lrun_seats, lrun_targets_ok, ...) covers it.
 namespace CR.FreeCast
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
 
-/-- 707.12 / 709.3c: copy the card in its current zone under a fresh
-identity. The normal profile and each alternative profile remain distinct. -/
-def castableCardCopy (g : Game) (player : Nat) (source : GO) : GO :=
-  let printed := (nrmP source source.p).reborn
-  { source with
-    owner := player
-    copy := true
-    cvo := none
-    cmdr := none
-    rgn := []
-    p := { printed with id := g.fresh, ctrl := player, ts := g.fresh } }
+abbrev castableCardCopy := GameValid.castableCardCopy
 
 /-- 112.2a: ownership of the offered copy follows the player who
 creates it and receives the permission. -/
 theorem castableCardCopy_owner (g : Game) (player : Nat) (source : GO) :
     (castableCardCopy g player source).owner = player := rfl
 
-def offerFreeCardCopy (g : Game) (player source : Nat) : Option Game := do
-  let original ← objById g source
-  if CardWords.isCard original && !original.p.nontrad && liveP g player &&
-      original.zone != .stack && original.zone != .battlefield &&
-      original.zone != .phased && original.zone != .outside then
-    some { g with
-      objs := g.objs ++ [castableCardCopy g player original]
-      fresh := g.fresh + 1
-      fcast := g.fcast ++ [(player, g.fresh, none)] }
-  else none
+abbrev offerFreeCardCopy := GameValid.offerFreeCardCopy
 
 theorem offered_copy_preserves_profiles (g offered : Game) (player source : Nat)
     (original : GO) (found : objById g source = some original)
@@ -58,16 +38,16 @@ theorem offered_copy_preserves_profiles (g offered : Game) (player source : Nat)
       copy.nrm = original.nrm ∧ copy.alt = original.alt ∧ copy.lay = original.lay ∧
       copy.zone = original.zone ∧ freeFor offered player g.fresh = true := by
   have originalMem := List.mem_of_find?_eq_some found
-  simp [offerFreeCardCopy, found] at copied
+  simp [GameValid.offerFreeCardCopy, found] at copied
   rcases copied with ⟨_, rfl⟩
-  simp [castableCardCopy, originalMem, freeFor, List.any_append]
+  simp [GameValid.castableCardCopy, originalMem, freeFor, List.any_append]
 
 theorem offer_card_copy_valid (g offered : Game) (player source : Nat)
     (valid : Valid12 g) (copied : offerFreeCardCopy g player source = some offered) : Valid12 offered := by
   cases found : objById g source with
-  | none => simp [offerFreeCardCopy, found] at copied
+  | none => simp [GameValid.offerFreeCardCopy, found] at copied
   | some original =>
-    simp [offerFreeCardCopy, found] at copied
+    simp [GameValid.offerFreeCardCopy, found] at copied
     rcases copied with ⟨_, rfl⟩
     have untouched : g.objs.filter (fun o => o.p.id != g.fresh) = g.objs := by
       apply List.filter_eq_self.mpr
@@ -82,7 +62,7 @@ theorem offer_card_copy_valid (g offered : Game) (player source : Nat)
 /-- 707.12a: every source yields a separate casting permission and copy.
 A source that cannot be copied skips only that offer. -/
 def offerFreeCardCopies (g : Game) (player : Nat) (sources : List Nat) : Game :=
-  sources.foldl (fun state source => (offerFreeCardCopy state player source).getD state) g
+  sources.foldl (fun state source => offerFreeCopyRun state player source) g
 
 theorem offer_card_copies_valid (player : Nat) (sources : List Nat) (g : Game)
     (valid : Valid12 g) : Valid12 (offerFreeCardCopies g player sources) := by
@@ -92,8 +72,22 @@ theorem offer_card_copies_valid (player : Nat) (sources : List Nat) (g : Game)
     unfold offerFreeCardCopies
     rw [List.foldl_cons]
     cases created : offerFreeCardCopy g player source with
-    | none => exact next g valid
-    | some offered => exact next offered (offer_card_copy_valid g offered player source valid created)
+    | none => simpa [offerFreeCardCopies, offerFreeCopyRun, created] using next g valid
+    | some offered =>
+      simpa [offerFreeCardCopies, offerFreeCopyRun, created] using
+        next offered (offer_card_copy_valid g offered player source valid created)
+
+/-- A resolving instruction can offer each requested card copy. -/
+def offerFreeCardCopiesEffect (player : Nat) : List Nat → EffI
+  | [] => .prims 0 []
+  | source :: rest => .seq (.offerCopy player source) (offerFreeCardCopiesEffect player rest)
+
+theorem offerFreeCardCopiesEffect_run (player : Nat) (sources : List Nat) (g : Game) :
+    (offerFreeCardCopiesEffect player sources).run g = offerFreeCardCopies g player sources := by
+  induction sources generalizing g with
+  | nil => rfl
+  | cons source rest next =>
+    exact next (offerFreeCopyRun g player source)
 
 private def splitCopyExample : Game :=
   let left : SB.Perm :=
@@ -114,37 +108,50 @@ example :
 
 #guard
   let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
-  let board := { splitCopyExample with pls := [player, player] }
-  let offered := offerFreeCardCopies board 0 [0, 0]
-  let ps : PS := { s := { g := { offered with faceCh := fun id => if id == 1 then 1 else 2 } },
+  let instruction : SB.Perm :=
+    { id := 1, name := 20, ctrl := 0, tough := 0, damage := 0, dt := false,
+      legend := false, ctype := 2 ^ SB.CT.sorcery }
+  let board := { splitCopyExample with
+    objs := splitCopyExample.objs ++ [{ zone := .stack, p := instruction }],
+    pls := [player, player], fresh := 2 }
+  let ps : PS := { s := { g := board, stack := [(1, 0)] },
                    active := 0, holder := 0, passes := 0 }
   let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps, pools := [{}, {}] } } }
   let rules : Rules :=
-    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
+    { table := ⟨2, by decide⟩, abil := fun _ => []
+      eff := fun entry => if entry == (1, 0) then offerFreeCardCopiesEffect 0 [0, 0] else .prims 0 []
       cost := fun _ => { colored := {}, generic := 5 }, sorc := fun _ => true
       ab := fun _ => [], mab := fun _ => [], main := true }
   let step := lstep rules (fun _ => none) (fun _ => none)
     (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) {} false
-  let first := step start (.castC 1 0 0 [])
-  let second := step first (.castC 2 0 0 [])
-  let close := step first (.m .pass)
-  let onlyRight := step start (.castC 2 0 0 [])
-  let closeRight := step onlyRight (.m .pass)
-  let firstGame := first.cc.c.ps.s.g
-  let secondGame := second.cc.c.ps.s.g
-  let closedGame := close.cc.c.ps.s.g
-  first.cc.c.ps.s.stack == [(3, 0)] &&
-    (objById firstGame 3).any (fun o => o.zone == .stack && o.p.name == 11 && o.copy) &&
-    freeFor firstGame 0 2 &&
-    (objById firstGame 2).any (fun o => o.zone == .exile && o.copy) &&
-    second.cc.c.ps.s.stack == [(4, 0), (3, 0)] &&
-    (objById secondGame 4).any (fun o => o.zone == .stack && o.p.name == 12 && o.copy) &&
-    closedGame.fcast.isEmpty && (objById closedGame 2).isNone &&
-    (objById closedGame 0).any (fun o => o.zone == .exile && !o.copy) &&
-    close.cc.c.ps.s.stack == [(3, 0)] &&
-    freeFor onlyRight.cc.c.ps.s.g 0 1 &&
-    (objById closeRight.cc.c.ps.s.g 1).isNone &&
-    (objById closeRight.cc.c.ps.s.g 3).any (fun o => o.zone == .stack && o.p.name == 12 && o.copy)
+  let offered := step (step start (.m .pass)) (.m .pass)
+  match offered.cc.c.ps.s.g.fcast with
+  | [(0, left, none), (0, right, none)] =>
+    let ready := { offered with cc.c.ps.s.g.faceCh := fun id => if id == left then 1 else 2 }
+    let firstSpell := ready.cc.c.ps.s.g.fresh
+    let first := step ready (.castC left 0 0 [])
+    let secondSpell := first.cc.c.ps.s.g.fresh
+    let second := step first (.castC right 0 0 [])
+    let close := step first (.m .pass)
+    let onlyRight := step ready (.castC right 0 0 [])
+    let closeRight := step onlyRight (.m .pass)
+    let firstGame := first.cc.c.ps.s.g
+    let secondGame := second.cc.c.ps.s.g
+    let closedGame := close.cc.c.ps.s.g
+    first.cc.c.ps.s.stack == [(firstSpell, 0)] &&
+      (objById firstGame firstSpell).any (fun o => o.zone == .stack && o.p.name == 11 && o.copy) &&
+      freeFor firstGame 0 right &&
+      (objById firstGame right).any (fun o => o.zone == .exile && o.copy) &&
+      second.cc.c.ps.s.stack == [(secondSpell, 0), (firstSpell, 0)] &&
+      (objById secondGame secondSpell).any (fun o => o.zone == .stack && o.p.name == 12 && o.copy) &&
+      closedGame.fcast.isEmpty && (objById closedGame right).isNone &&
+      (objById closedGame 0).any (fun o => o.zone == .exile && !o.copy) &&
+      close.cc.c.ps.s.stack == [(firstSpell, 0)] &&
+      freeFor onlyRight.cc.c.ps.s.g 0 left &&
+      (objById closeRight.cc.c.ps.s.g left).isNone &&
+      (objById closeRight.cc.c.ps.s.g firstSpell).any
+        (fun o => o.zone == .stack && o.p.name == 12 && o.copy)
+  | _ => false
 
 /-! ## core casting -/
 
