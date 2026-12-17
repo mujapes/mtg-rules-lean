@@ -3856,6 +3856,18 @@ theorem attractionCancellation_trace (g : Game) (event : REv) (intrinsic : Rep R
   · contradiction
   · split <;> rfl
 
+theorem attractionEmpty_trace (g : Game) (event : REv) (intrinsic : Rep REv)
+    (found : attractionRule g event = some intrinsic) (empty : traceG g event = []) :
+    replG g event = some event := by
+  simp only [traceG, found] at empty
+  simp only [replG, found]
+  unfold attractionReplacement at empty ⊢
+  simp only [show 2 * (rows g).length + 1 = Nat.succ (2 * (rows g).length) from rfl,
+    replaceWithAttraction] at empty ⊢
+  split at empty
+  · rfl
+  · split at empty <;> contradiction
+
 def attractionInactive (g : Game) (event : REv) : Bool :=
   (attractionRule g event).all fun rule => !rule.applies event
 

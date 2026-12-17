@@ -268,11 +268,16 @@ theorem resolveWardPart_payE (pl : Nat) (g : Game) (e : REv) (orig : EffI) (deco
 theorem resolveWardPart_original (g : Game) (e : REv) (orig : EffI) (decode : REv → EffI)
     (ht : ReplGame.traceG g e = []) :
     resolveWardPart g e orig decode = some orig := by
-  have htags : ReplGame.traceTags (ReplGame.pickG g) (ReplGame.rows g).length (ReplGame.rows g) e = [] := by
-    change (ReplGame.traceG g e).map (·.1) = []
-    simp [ht]
-  have h : ReplGame.replG g e = some e :=
-    congrArg Prod.fst (ReplGame.empty_trace_unchanged _ _ _ _ htags)
+  have h : ReplGame.replG g e = some e := by
+    cases found : ReplGame.attractionRule g e with
+    | some intrinsic => exact ReplGame.attractionEmpty_trace g e intrinsic found ht
+    | none =>
+      have htags : ReplGame.traceTags (ReplGame.pickG g) (ReplGame.rows g).length (ReplGame.rows g) e = [] := by
+        unfold ReplGame.traceTags
+        rw [← ReplGame.traceG_ordinary _ _ found, ht]
+        rfl
+      rw [ReplGame.replG_ordinary _ _ found]
+      exact congrArg Prod.fst (ReplGame.empty_trace_unchanged _ _ _ _ htags)
   simp [resolveWardPart, ReplGame.costEvent, h, ht]
 
 /-- A return cost uses the resolved zone for that move. -/
