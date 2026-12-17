@@ -291,7 +291,9 @@ theorem off_stack_normal (g : Game) (t : Nat) (z : Zone) (o : GO) (n : SB.Perm)
   have e : entCopyZ g o z (entS g o z (entO g o z ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn)) =
       wear n (({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn) := by
     simp [entCopyZ_off _ _ _ _ hz, entS, entO, hz, nrmP, hn]
-  rw [e] at h; exact h
+  simp only [stackMovedCard] at h
+  rw [e] at h
+  simpa [stackEntryCopy, hz] using h
 
 /-- THEOREM (712.6e / 719.3b for the permanent, general form): a permanent spell that resolves
 keeps the set of characteristics it had on the stack: the permanent has the same name. -/
