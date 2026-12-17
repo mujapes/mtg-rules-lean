@@ -1,6 +1,6 @@
 import CR.GameValidAllP5
 /-!
-# Alternative-cost keywords on the loop's castC: 702.148 cleave, 702.137 spectacle, 702.160 prototype (cost part) (R29)
+# Alternative-cost keywords on the loop's castC: 702.148 cleave and 702.137 spectacle (R29)
 
 The loop's cast input (`FIn.castC`) offers the card's alternative costs `Rules.alts nm` (118.9,
 601.2b: at most one chosen, `costChoiceOK`), pays the chosen one as the base of the total cost
@@ -13,14 +13,14 @@ rather than pay this spell's mana cost" is card data appending one entry to `alt
 * 702.137a spectacle [cost]: the cost part is the same (`altR`); the condition "if an opponent lost
   life this turn" is GAPS 336 (`alts` is per card, not per game state). Spectacle's condition is
   stated here on the game's event log (`lostLifeThisTurn`) for the day `alts` reads the game.
-* 702.160 prototype: the alternative characteristics are CR/Prototype + CR/ProtoCopy (719); its cost
-  part is an alternative cost of the same shape (alt_cost).
+* 702.160 prototype selects a different printed mana cost in the face-selection step.
+  The standard cast can then use any separately permitted alternative cost.
 * 118.9a: an alternative cost can't be combined with a free cast (alt_not_free).
 -/
 namespace CR.KwAltLoop
 open CR CR.Gm CR.GameValid CR.GameValidAll
 
-/-- card data: card nm offers one more alternative cost c (cleave, spectacle, prototype, ...) -/
+/-- card data: card nm offers one more alternative cost c (cleave, spectacle, ...) -/
 def altR (R : Rules) (nm : Nat) (c : Cost) : Rules :=
   { R with alts := fun n => if n = nm then R.alts n ++ [c] else R.alts n }
 

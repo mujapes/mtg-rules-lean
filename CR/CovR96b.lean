@@ -229,10 +229,9 @@ theorem prototype_choice (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) 
       faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j k) (.castC j md x tg alt adds dv fd)) :=
   two_choices R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n f k hd ho hn (Or.inr (Or.inr hl)) hb hk h1
 
-/-- THEOREM (719.3b + 719.2a): both a prototyped spell and the permanent it becomes have only the
-alternative set: the spell the loop's cast puts on the stack carries it, the permanent the resolving
-spell becomes keeps the set that was on the stack (same name key, with the printed sets and layout
-still on the object), and the loop's copy of the spell has it too. -/
+/-- 719.2a and 719.3b: the casting loop puts the selected
+prototype characteristics on the stack. A resolving spell carries its cost
+key and printed profiles onto the battlefield, and a spell copy retains them. -/
 theorem prototype_spell_and_permanent (g g' : Game) (t : Nat) (o sp : GO) (f : SB.Perm) (hb : o.alt = [f])
     (hf : g'.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some sp) (hcp : g'.entCp sp = 0) (s : WG) (c : Option Nat)
     (faceUp : downNow s.g sp.p.id = false) :
@@ -250,10 +249,16 @@ theorem prototype_uses_inset_stats (o : GO) (normal inset : SB.Perm)
     (o.showAlt 1).p = wear (prototypePrinted normal inset) o.p := by
   simp [GO.showAlt, GO.castAlternate, layout, base, alt]
 
+/-- 702.160a: prototype selects a printed mana cost without adding an
+entry to the spell's alternative-cost choices. -/
+theorem prototype_uses_printed_mana_cost : ckTable ckPrototype = none := by
+  rfl
+
 #guard
   let normal : SB.Perm :=
     { id := 1, name := 30, ctrl := 0, tough := 6, power := 6, damage := 0, dt := false,
-      legend := true, ctype := 2 ^ SB.CT.artifact, creatureOrBattle := true, sup := 4 }
+      legend := true, ctype := 2 ^ SB.CT.artifact, creatureOrBattle := true, sup := 4,
+      kwp := [(ckPrototype, 2)] }
   let inset : SB.Perm :=
     { normal with name := 31, power := 2, tough := 3, color := 4, legend := false, sup := 0,
                   ctype := 0, creatureOrBattle := false }
@@ -266,6 +271,7 @@ theorem prototype_uses_inset_stats (o : GO) (normal inset : SB.Perm)
   let rules : Rules :=
     { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
       cost := fun name => { colored := {}, generic := if name == 31 then 2 else 6 },
+      alts := fun name => if name == 31 then [{ colored := {}, generic := 1 }] else [],
       sorc := fun _ => true, ab := fun _ => [], mab := fun _ => [], main := true }
   let ps : PS := { s := { g := board }, active := 0, holder := 0, passes := 0 }
   let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps, pools := [{ c := 2 }, {}] } } }
@@ -273,6 +279,10 @@ theorem prototype_uses_inset_stats (o : GO) (normal inset : SB.Perm)
     (fun _ => .battlefield) (fun _ => []) (fun _ _ => true) {} false
   let after := step start (.castC 1 0 0 [])
   let failed := step { start with cc.c.ps.s.g.faceCh := fun _ => 0 } (.castC 1 0 0 [])
+  let alternate := step start (.castC 1 0 0 [] (some 0))
+  let refused := step start (.castC 1 0 0 [] (some 1))
+  let free := step { start with cc.c.ps.s.g.objs := [{ card with zone := .exile }],
+                                cc.c.ps.s.g.fcast := [(0, 1, none)] } (.castC 1 0 0 [])
   let check (g : Game) (o : GO) : Bool :=
     let ty := tyGT g o
     o.p.name == 31 && o.p.legend && o.p.sup == 4 && colNow g o.p == 4 &&
@@ -282,7 +292,11 @@ theorem prototype_uses_inset_stats (o : GO) (normal inset : SB.Perm)
   let resolved := step (step after (.m .pass)) (.m .pass)
   let stackGame := after.cc.c.ps.s.g
   let permanentGame := resolved.cc.c.ps.s.g
-  failed.cc.c.ps.s.g.fresh == 2 &&
+  failed.cc.c.ps.s.g.fresh == 2 && refused.cc.c.ps.s.g.fresh == 2 &&
+    (alternate.cc.c.pools.head?).any (·.c == 1) &&
+    (objById alternate.cc.c.ps.s.g 2).any (check alternate.cc.c.ps.s.g) &&
+    (free.cc.c.pools.head?).any (·.c == 2) &&
+    (objById free.cc.c.ps.s.g 2).any (check free.cc.c.ps.s.g) &&
     namesMatch stackGame 31 30 && namesMatch permanentGame 31 30 &&
     (after.cc.c.pools.head?).any (·.c == 0) &&
     (objById stackGame 2).any (fun o => o.zone == .stack && check stackGame o) &&

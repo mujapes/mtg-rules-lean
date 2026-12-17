@@ -2316,7 +2316,7 @@ rule	class	status	theorem	needs	note
 702.159a	behaviour	proved	KwEventsLoop.visit_fires		
 702.159b	behaviour	open		BK/702.159-Visit	cited only in module header KwVisitLoop
 702.160	heading	open			cited only in module header KwAltLoop
-702.160a	behaviour	partial	CovR96b.prototype_choice; CovR96b.prototype_uses_inset_stats	BK/702.160-Prototype	The normal cast loop can select and pay the prototype cost and carry its stats onto the battlefield. Its interaction with other alternative costs still needs coverage.
+702.160a	behaviour	proved-guarded	CovR96b.prototype_choice; CovR96b.prototype_uses_inset_stats; CovR96b.prototype_uses_printed_mana_cost	BK/702.160-Prototype	The cast loop selects and pays the prototype profile’s printed mana cost. It also accepts a separately offered alternate cost or a free-cast permission while retaining the prototype characteristics. The prototype keyword itself adds no alternate-cost entry.
 702.161	heading	open			
 702.161a	behaviour	proved	KwLivingMetalLoop.lm_creature_loop_on_turn		Living metal also applies during the controller’s shared team turn.
 702.162	heading	open			cited only in module header KwVisitLoop

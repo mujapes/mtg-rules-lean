@@ -148,7 +148,7 @@ theorem ckRed_eq (g : Game) (o : GO) (pl : Nat) : ckRed g o pl = (o.p.kwp.map (r
 
 theorem redOne_und (g : Game) (pl p : Nat) : redOne g pl (ckUndaunted, p) = oppsIn g pl := by
   simp [redOne, ckTable, ckUndaunted, ckKicker, ckBuyback, ckEntwine, ckSquad, ckOffspring, ckReplicate,
-    ckDash, ckEvoke, ckBlitz, ckOverload, ckBestow, ckPrototype, ckEmerge, ckCleave, ckImpending, ckAwaken]
+    ckDash, ckEvoke, ckBlitz, ckOverload, ckBestow, ckEmerge, ckCleave, ckImpending, ckAwaken]
 
 /-- THEOREM (702.125a): undaunted, through the cast input's reduction: for an object whose only
 reduction keyword instances are k undaunted instances, the reduction the cast input applies

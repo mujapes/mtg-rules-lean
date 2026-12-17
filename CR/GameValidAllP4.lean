@@ -1038,7 +1038,7 @@ def affCount (g : Game) (pl n : Nat) : Nat :=
 def ckTable (f : Nat) : Option CostKw :=
   if f = ckKicker ∨ f = ckBuyback ∨ f = ckEntwine ∨ f = ckSquad ∨ f = ckOffspring ∨ f = ckReplicate then
     some { kind := .opt }
-  else if f = ckDash ∨ f = ckEvoke ∨ f = ckBlitz ∨ f = ckOverload ∨ f = ckBestow ∨ f = ckPrototype ∨
+  else if f = ckDash ∨ f = ckEvoke ∨ f = ckBlitz ∨ f = ckOverload ∨ f = ckBestow ∨
       f = ckEmerge ∨ f = ckCleave ∨ f = ckImpending ∨ f = ckAwaken then
     some { kind := .alt }
   else if f = ckUndaunted then some { kind := .red, red := fun g pl _ => oppsIn g pl }
