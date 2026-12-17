@@ -16,7 +16,10 @@ open CR CR.Gm CR.GameValid
 def cpH (t src : Nat) (exc : SB.Perm → SB.Perm → SB.Perm) (g : Game) (o : GO) : GO :=
   if o.p.id == t && onBf o then
     match objById g src with
-    | some s => { o with cvo := some (o.cvo.getD o.p), p := wear (exc (cvKey s (l1k g s)) o.p) o.p }
+    | some s => { o with
+        cvo := some (o.cvo.getD o.p)
+        p := wear (exc (cvKey s (l1k g s)) o.p) o.p
+        copiedInset := some (copyInsetValues g s o.p.id) }
     | none => o
   else o
 
@@ -40,6 +43,20 @@ theorem copy_values (t src : Nat) (exc : SB.Perm → SB.Perm → SB.Perm) (g : G
     (hi : o.p.id = t) (hb : onBf o = true) (hs : objById g src = some s) :
     ∃ x ∈ ((copyE t src exc).run g).objs, x.p = wear (exc (cvKey s (l1k g s)) o.p) o.p ∧ x.cvo = some (o.cvo.getD o.p) ∧ x.zone = o.zone :=
   ⟨cpH t src exc g o, List.mem_map_of_mem ho, by simp [cpH, hi, hb, hs], by simp [cpH, hi, hb, hs], by simp [cpH, hi, hb, hs]⟩
+
+/-- The copy effect takes the source's inset without changing the target card's layout. -/
+theorem copy_inset (t src : Nat) (exc : SB.Perm → SB.Perm → SB.Perm) (g : Game) (o s : GO)
+    (identified : o.p.id = t) (present : onBf o = true) (source : objById g src = some s)
+    (up : downNow g s.p.id = false) :
+    (cpH t src exc g o).insetValues = s.insetValues ∧ (cpH t src exc g o).lay = o.lay := by
+  simp [cpH, identified, present, source, GO.insetValues, copyInsetValues, up, wear]
+
+/-- A face-down source supplies the face-down characteristics without an inset. -/
+theorem copy_inset_faceDown (t src : Nat) (exc : SB.Perm → SB.Perm → SB.Perm) (g : Game) (o s : GO)
+    (identified : o.p.id = t) (present : onBf o = true) (source : objById g src = some s)
+    (down : downNow g s.p.id = true) :
+    (cpH t src exc g o).insetValues = (0, none) := by
+  simp [cpH, identified, present, source, GO.insetValues, copyInsetValues, down, wear]
 
 /-- the copiable fields copied, the status fields kept: the content of `wear` (707.2, 613.2c) -/
 theorem wear_fields (f p : SB.Perm) :
@@ -92,5 +109,21 @@ theorem copy_ends_on_leave (g : Game) (t : Nat) (z : Zone) (o : GO) (c : SB.Perm
       x.p.subs = c.subs ∧ x.p.kwp = c.kwp ∧ x.cvo = none :=
   ⟨{ o with zone := z, cvo := none, rgn := [], p := (leaveP o { o.p with id := g.fresh, attached := none, ctrl := zctl o z, ts := g.fresh }).reborn }, by simp [moveBf, hf], by simp, by simp [leaveP, nrmP, hc, hn, wear], by simp [leaveP, nrmP, hc, hn, wear],
     by simp [leaveP, nrmP, hc, hn, wear], by simp [leaveP, nrmP, hc, hn, wear], by simp [leaveP, nrmP, hc, hn, wear], rfl⟩
+
+#guard
+  let body : SB.Perm :=
+    { id := 1, name := 10, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false }
+  let inset := { body with name := 11 }
+  let source : GO := { zone := .battlefield, p := body, lay := Lay.adventure, alt := [inset] }
+  let target : GO := { zone := .battlefield, p := { body with id := 2, name := 20 } }
+  let board : Game := { objs := [source, target], fresh := 3, pls := [] }
+  let becameCopy := (copyE 2 1 (fun printed _ => printed)).run board
+  let faceDownCopy := (copyE 2 1 (fun printed _ => printed)).run
+    { board with down := [(1, (2, 2), 0)] }
+  let gone := moveBf becameCopy 2 .exile
+  (findBf becameCopy 2).any (fun o =>
+    o.lay == 0 && o.insetValues.1 == Lay.adventure && o.insetValues.2.any (·.name == 11)) &&
+    (findBf faceDownCopy 2).any (fun o => o.insetValues.2.isNone) &&
+    (objById gone 3).any (fun o => o.insetValues.2.isNone)
 
 end CR.CovW1_K11

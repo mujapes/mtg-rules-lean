@@ -19,20 +19,19 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.CovR96a
 /-- Read the printed inset for a face-up object independently of the
 profile selected for casting or currently used on the stack. -/
 private def insetProfile (layout : Nat) (g : Game) (o : GO) : Option SB.Perm :=
-  if o.lay == layout && !downNow g o.p.id then o.alt[0]? else none
+  if o.insetValues.1 == layout && !downNow g o.p.id then o.insetValues.2 else none
 
 private theorem insetProfile_showAlt (layout : Nat) (g : Game) (o : GO) (face : Nat) :
     insetProfile layout g (o.showAlt face) = insetProfile layout g o := by
-  rw [insetProfile, insetProfile, (showAlt_data o face).2.2.1,
-    (showAlt_data o face).2.1, (showAlt_kept face o).1]
+  rw [insetProfile, insetProfile, GO.showAlt_insetValues, (showAlt_kept face o).1]
 
 /-- 716.2a: the reader for effects that refer to an object that has an
 Adventure. The card and its Adventure spell both expose the inset. -/
 def adventureProfile (g : Game) (o : GO) : Option SB.Perm :=
   insetProfile Lay.adventure g o
 
-theorem adventureProfile_faceUp (g : Game) (o : GO) (layout : o.lay = Lay.adventure)
-    (up : downNow g o.p.id = false) : adventureProfile g o = o.alt[0]? := by
+theorem adventureProfile_faceUp (g : Game) (o : GO) (layout : o.insetValues.1 = Lay.adventure)
+    (up : downNow g o.p.id = false) : adventureProfile g o = o.insetValues.2 := by
   simp [adventureProfile, insetProfile, layout, up]
 
 theorem adventureProfile_showAlt (g : Game) (o : GO) (face : Nat) :
@@ -43,8 +42,8 @@ theorem adventureProfile_showAlt (g : Game) (o : GO) (face : Nat) :
 def omenProfile (g : Game) (o : GO) : Option SB.Perm :=
   insetProfile Lay.omen g o
 
-theorem omenProfile_faceUp (g : Game) (o : GO) (layout : o.lay = Lay.omen)
-    (up : downNow g o.p.id = false) : omenProfile g o = o.alt[0]? := by
+theorem omenProfile_faceUp (g : Game) (o : GO) (layout : o.insetValues.1 = Lay.omen)
+    (up : downNow g o.p.id = false) : omenProfile g o = o.insetValues.2 := by
   simp [omenProfile, insetProfile, layout, up]
 
 theorem omenProfile_showAlt (g : Game) (o : GO) (face : Nat) :
@@ -278,8 +277,8 @@ characteristics currently displayed by the preparation card. -/
 def prepareProfile (g : Game) (o : GO) : Option SB.Perm :=
   insetProfile Lay.prepare g o
 
-theorem prepareProfile_faceUp (g : Game) (o : GO) (layout : o.lay = Lay.prepare)
-    (up : downNow g o.p.id = false) : prepareProfile g o = o.alt[0]? := by
+theorem prepareProfile_faceUp (g : Game) (o : GO) (layout : o.insetValues.1 = Lay.prepare)
+    (up : downNow g o.p.id = false) : prepareProfile g o = o.insetValues.2 := by
   simp [prepareProfile, insetProfile, layout, up]
 
 def preparedDesignation : SB.Desig := .other 7233

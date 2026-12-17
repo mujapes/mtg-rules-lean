@@ -33,6 +33,12 @@ inductive Tgt where
   | obj (id : Nat) | pl (seat : Nat)
 deriving DecidableEq, Repr
 
+/-- A permanent can copy an inset spell independently of its physical card layout. -/
+structure CopiedInset where
+  id : Nat
+  layout : Nat
+  profile : Option Perm
+
 structure GO where
   zone  : Zone
   token : Bool := false
@@ -47,6 +53,7 @@ structure GO where
   rgn : List Nat := []       -- W1 (701.19a/614.8): regeneration shields on this permanent, each by the Game.cleanups value when created ("the next time it would be destroyed this turn": only one made this turn, 514.2, is alive); a new object (400.7) has none
   partOf : Option Nat := none   -- W1b (GO.parts, 713.4, 713.8, 731.2, 731.3): this card is a component of the melded or merged permanent with id i (that object carries the characteristics, 713.4/731.2); a component sits in zone .phased, which every reader of the battlefield already treats as not there, and goes to the zone the permanent went to when it leaves the battlefield (the SBA round, Gm.act)
   lay : Nat := 0             -- R96: the card's layout (Gm.Lay: 0 = ordinary, split, fuse split, flip, nonmodal DFC, modal DFC, adventurer, omen, prototype, preparation, meld)
+  copiedInset : Option CopiedInset := none
 
 /-- 603.7 a delayed triggered ability waiting in the game: controller, source, which of the source's
 triggered abilities it is (its effect), lasting (stated duration, 603.7b), born (Game.evs length when
@@ -1153,6 +1160,25 @@ def kwPEffsOf (g : Game) (o : GO) : List (CEff (List (Nat × Nat))) :=
 
 /-- 708.2a (R27, GAPS 330a): object id i is face down now (listed in Game.down) -/
 def downNow (g : Game) (i : Nat) : Bool := g.down.any (·.1 == i)
+
+/-- Inset data copied on the battlefield expires with the old object identity. -/
+def GO.insetValues (o : GO) : Nat × Option Perm :=
+  match o.copiedInset with
+  | some old => if old.id == o.p.id then (old.layout, old.profile) else (o.lay, o.alt.head?)
+  | none => (o.lay, o.alt.head?)
+
+theorem GO.showAlt_insetValues (face : Nat) (o : GO) :
+    (o.showAlt face).insetValues = o.insetValues := by
+  unfold GO.showAlt
+  split
+  · rfl
+  · cases normal : o.nrm <;> simp [GO.insetValues, nrmP, normal, wear]
+
+/-- Snapshot the source's copiable inset for a new copy effect. -/
+def copyInsetValues (g : Game) (source : GO) (target : Nat) : CopiedInset :=
+  if downNow g source.p.id then ⟨target, 0, none⟩ else
+    let (layout, profile) := source.insetValues
+    ⟨target, layout, profile⟩
 
 def faceDownSpellCopyTag : Nat := 152
 
