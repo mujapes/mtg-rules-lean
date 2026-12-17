@@ -237,7 +237,7 @@ open CR CR.Gm CR.ReplOne CR.ReplGame
 
 /-- THEOREM (614.10, R8): a turn whose beginning the one step replaces by nothing is skipped: its untap step
 is skipped and the turn is marked, so every later step of it is skipped as well, until its cleanup step -/
-theorem turn_skipped (g : Game) (pl : Nat) (h : replG g (.skip pl turnCode) = none) :
+theorem turn_skipped (g : Game) (pl : Nat) (h : skipOutcome g pl turnCode = none) :
     skipNow g pl .untap = true ∧ mkTurn g pl ∈ (skipWb g pl .untap).ext skTag := by
   have ht : turnSkip g pl .untap = true := by simp [turnSkip, h, skd]
   refine ⟨by simp [skipNow, ht], ?_⟩
@@ -262,7 +262,7 @@ theorem marked_skipped (g : Game) (pl : Nat) (st : Step) (h : marked g pl st = t
 
 /-- THEOREM (614.10, R8): a phase whose first step the one step replaces by nothing is skipped as a whole -/
 theorem phase_skipped (g : Game) (pl : Nat) (st : Step) (hf : phaseFirst st = true)
-    (h : replG g (.skip pl (phaseCode st)) = none) : skipNow g pl st = true := by
+    (h : skipOutcome g pl (phaseCode st) = none) : skipNow g pl st = true := by
   have : phaseSkip g pl st = true := by simp [phaseSkip, hf, h, skd]
   simp [skipNow, this]
 

@@ -1344,6 +1344,54 @@ def phaseLast (st : Step) : Bool := st == .draw || st == .main1 || st == .endCom
 def phaseCode (st : Step) : Nat := 20 + phaseOf st
 def turnCode : Nat := 30
 
+inductive SkipUnit where
+  | turn
+  | phase (step : Step)
+  | step (step : Step)
+
+def SkipUnit.code : SkipUnit → Nat
+  | .turn => turnCode
+  | .phase position => phaseCode position
+  | .step position => stepCode position
+
+/-- Team rows keep their team when the representative changes. Only a
+skip event interprets them as its current seat's replacement. -/
+def teamSkipPattern : Nat := 21
+
+def skipNextForPlayers (players : List Nat) (unit : SkipUnit) : EffI :=
+  .book (fun g =>
+    let shared := teamTurns g
+    let recipients := if shared then (players.map (teamOf g)).eraseDups else players.eraseDups
+    let rows := recipients.map fun recipient =>
+      [-1, 0, Int.ofNat (if shared then teamSkipPattern else 9), Int.ofNat recipient,
+        Int.ofNat unit.code, -1, 0, 0, 0, -1, 1]
+    { g with ext := fun tag => if tag = rTag then g.ext tag ++ rows else g.ext tag })
+    (fun g => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+theorem shared_skip_grant_rows (players : List Nat) (unit : SkipUnit) (g : Game) (shared : teamTurns g = true) :
+    ((skipNextForPlayers players unit).run g).ext rTag =
+      g.ext rTag ++ ((players.map (teamOf g)).eraseDups.map fun team =>
+        [-1, 0, Int.ofNat teamSkipPattern, Int.ofNat team, Int.ofNat unit.code, -1, 0, 0, 0, -1, 1]) := by
+  simp [skipNextForPlayers, EffI.run, shared]
+
+private def skipRowForSeat (g : Game) (player : Nat) (row : List Int) : List Int :=
+  match row with
+  | source :: self :: pattern :: team :: rest =>
+    if pattern == Int.ofNat teamSkipPattern && team == Int.ofNat (teamOf g player) then
+      source :: self :: 9 :: Int.ofNat player :: rest
+    else row
+  | _ => row
+
+/-- Interpret team skip rows for the requested seat without changing row
+positions, so the trace can consume the original one-shot registration. -/
+def skipRulesGame (g : Game) (player : Nat) : Game :=
+  if teamTurns g then
+    { g with ext := fun tag => if tag = rTag then (g.ext tag).map (skipRowForSeat g player) else g.ext tag }
+  else g
+
+def skipOutcome (g : Game) (player code : Nat) : Option REv :=
+  replG (skipRulesGame g player) (.skip player code)
+
 /-- R8: the store tag of the skips in progress: rows [player, 0 turn / 1 phase, phase, turn tag (Game.cleanups)] -/
 def skTag : Nat := 90
 
@@ -1369,13 +1417,13 @@ def thenOf : Option REv → List (List Int)
   | _ => []
 /-- 614.10: a turn is skipped when its beginning (its untap step) is replaced by nothing; a phase when its
 first step begins (once started, it can no longer be skipped: the skip waits, 614.10) -/
-def turnSkip (g : Game) (pl : Nat) (st : Step) : Bool := st == .untap && skd (replG g (.skip pl turnCode))
-def phaseSkip (g : Game) (pl : Nat) (st : Step) : Bool := phaseFirst st && skd (replG g (.skip pl (phaseCode st)))
+def turnSkip (g : Game) (pl : Nat) (st : Step) : Bool := st == .untap && skd (skipOutcome g pl turnCode)
+def phaseSkip (g : Game) (pl : Nat) (st : Step) : Bool := phaseFirst st && skd (skipOutcome g pl (phaseCode st))
 
 /-- 614.10 / 500.11: a step of player pl is skipped when the one step on the game's rows replaces it, its phase
 or its turn by nothing (one-shot "skip your next ..." rows included: the step advance writes them back, skipWb) -/
 def skipNow (g : Game) (pl : Nat) (st : Step) : Bool :=
-  skd (replG g (.skip pl (stepCode st))) || marked g pl st || turnSkip g pl st || phaseSkip g pl st
+  skd (skipOutcome g pl (stepCode st)) || marked g pl st || turnSkip g pl st || phaseSkip g pl st
 
 /-- 614.7 and 614.10a: a containing turn or phase is considered first.
 A step that never starts cannot use up its own pending replacement. -/
@@ -1384,7 +1432,7 @@ def winningSkipCode (g : Game) (pl : Nat) (st : Step) : Option Nat :=
   else if turnSkip g pl st then some turnCode
   else if phaseMarked g pl st then none
   else if phaseSkip g pl st then some (phaseCode st)
-  else if skd (replG g (.skip pl (stepCode st))) then some (stepCode st)
+  else if skd (skipOutcome g pl (stepCode st)) then some (stepCode st)
   else none
 
 /-- Preserve a skip mark through its last step and only record a
@@ -1396,11 +1444,11 @@ def marks (g : Game) (pl : Nat) (st : Step) : List (List Int) :=
   let l2 := if skip == some (phaseCode st) then l1 ++ [mkPhase g pl st] else l1
   let l3 := if phaseLast st then l2.filter (· != mkPhase g pl st) else l2
   let l4 := if st == .cleanup then l3.filter (· != mkTurn g pl) else l3
-  l4 ++ thenOf (skip.bind fun code => replG g (.skip pl code))
+  l4 ++ thenOf (skip.bind fun code => skipOutcome g pl code)
 
 /-- Only the replacement that skipped the unit is consumed. -/
 def skipWb (g : Game) (pl : Nat) (st : Step) : Game :=
-  let tr := ((winningSkipCode g pl st).map fun code => traceG g (.skip pl code)).getD []
+  let tr := ((winningSkipCode g pl st).map fun code => traceG (skipRulesGame g pl) (.skip pl code)).getD []
   { g with ext := fun s => if s = skTag then marks g pl st else (wbG tr g).ext s }
 
 #guard
@@ -1415,6 +1463,17 @@ def skipWb (g : Game) (pl : Nat) (st : Step) : Game :=
   turnSkipped.ext rTag == [untapRow, upkeepRow] &&
     upkeepSkipped.ext rTag == [untapRow, upkeepRow] &&
     (skipWb cleanup 0 .untap).ext rTag == [upkeepRow]
+
+#guard
+  let seat : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let before : Game :=
+    { objs := [], pls := List.replicate 4 seat, fresh := 0, team := some (· / 2), sharedTurnOption := true }
+  let queued := (skipNextForPlayers [0, 1] .turn).run before
+  let changedRepresentative := { queued with pls := [{ seat with lost := true }, seat, seat, seat] }
+  let skipped := skipWb changedRepresentative 1 .untap
+  (queued.ext rTag).length == 1 && turnSkip changedRepresentative 1 .untap &&
+    !turnSkip changedRepresentative 2 .untap &&
+    (skipped.ext rTag).isEmpty && turnMarked skipped 1
 
 /-- R9 (614.10, item E): the skip marks cleared. Applied when a step is NOT skipped: a step that is taken
 means no turn or phase skip of its player is in progress (a marked turn / phase skips every step of it),

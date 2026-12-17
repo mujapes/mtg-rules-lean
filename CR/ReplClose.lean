@@ -126,14 +126,14 @@ theorem skip_then_pending (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (seat code
       (pnext R a fs) = some seat)
     (hcode : winningSkipCode (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g
       seat (pnext R a fs).step = some code)
-    (hs : replG (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g
-      (.skip seat code) = some (.act src 2)) :
+    (hs : skipOutcome (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g
+      seat code = some (.act src 2)) :
     skipsAt R a fs = true ∧ [-1, (src : Int)] ∈ (advStepX R X a fs).ps.s.g.ext skTag := by
   let p := pnext R a fs
   let g := (withXqT (pnextQ R a fs).2 R.table.n p fs).g
   change skipReplacement g p = some seat at hseat
   change winningSkipCode g seat p.step = some code at hcode
-  change replG g (.skip seat code) = some (.act src 2) at hs
+  change skipOutcome g seat code = some (.act src 2) at hs
   have hk : skipsAt R a fs = true := by
     unfold skipsAt
     change (_ || (skipReplacement g p).isSome) = true
